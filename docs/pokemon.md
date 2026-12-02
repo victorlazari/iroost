@@ -5,8 +5,8 @@ what the panel already knows. Every session gets one of the first 151 Pokémon. 
 
 | State (already tracked by the panel) | In the cards | In the browser strip |
 |---|---|---|
-| working (`▶`) | no mood | walks back and forth at 70 px/s, facing where it goes |
-| waiting on you (`⧗`) | `!` | stops under a pulsing `!` |
+| working (`▸▹▹`) | no mood | walks back and forth at 70 px/s, facing where it goes |
+| waiting on you (`❯`) | `!` | stops under a pulsing `!` |
 | finished, not looked at yet (`✱` done) | `✓` | stops under a `✓` |
 | idle | no mood | strolls at 32 px/s with long pauses |
 | idle for 3 minutes or more | `zZz` | lies down: `z`, `zZ`, `zZz` |

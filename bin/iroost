@@ -92,13 +92,15 @@ load() {
 
 # Sidebar layout state ($CONFIG/layout.conf): custom profile order, per-profile vertical spacing (blank lines),
 # pull requests sash position (pr_gap) and visible height (pr_max), and sessions visible height cap (sess_max).
+# split=PERCENT replaces all three when set: the pull requests section takes that share of the panel (1: collapsed to its
+# heading), at the bottom, and keeps it when the panel is resized. Without split, the three apply as they always did.
 LAYOUT=$CONFIG/layout.conf
 typeset -gA L_GAP
 typeset -ga L_ORDER
-typeset -gi L_PR_GAP=3 L_PR_MAX=10 L_SESS_MAX=0
+typeset -gi L_PR_GAP=3 L_PR_MAX=10 L_SESS_MAX=0 L_SPLIT=0
 
 layout_load() {
-  L_GAP=() L_ORDER=() L_PR_GAP=3 L_PR_MAX=10 L_SESS_MAX=0
+  L_GAP=() L_ORDER=() L_PR_GAP=3 L_PR_MAX=10 L_SESS_MAX=0 L_SPLIT=0
   [[ -r $LAYOUT ]] || return 0
   local k v kv
   while IFS='=' read -r k v; do
@@ -108,6 +110,7 @@ layout_load() {
       pr_gap)   [[ $v == <-> ]] && (( v <= 12 )) && L_PR_GAP=$v ;;
       pr_max)   [[ $v == <-> ]] && (( v <= 20 )) && L_PR_MAX=$v ;;
       sess_max) [[ $v == <-> ]] && (( v <= 30 )) && L_SESS_MAX=$v ;;
+      split)    [[ $v == <-> ]] && (( v >= 1 && v <= 100 )) && L_SPLIT=$v ;;
     esac
   done <$LAYOUT
 }
@@ -116,8 +119,34 @@ layout_save() {
   local k; local -a gs
   for k in ${(ko)L_GAP}; do [[ ${L_GAP[$k]} == <-> ]] && gs+=( "$k:${L_GAP[$k]}" ); done
   mkdir -p $CONFIG
-  print -rl -- "order=${(j:,:)L_ORDER}" "gaps=${(j:,:)gs}" "pr_gap=$L_PR_GAP" "pr_max=$L_PR_MAX" "sess_max=$L_SESS_MAX" >$LAYOUT.$$ &&
+  print -rl -- "order=${(j:,:)L_ORDER}" "gaps=${(j:,:)gs}" "pr_gap=$L_PR_GAP" "pr_max=$L_PR_MAX" "sess_max=$L_SESS_MAX" "split=$L_SPLIT" >$LAYOUT.$$ &&
     mv -f $LAYOUT.$$ $LAYOUT
+}
+
+# The panel's height for the list: fzf's header, footer and their borders take 5 of the lines it reports (FZF_LINES).
+split_avail() { REPLY=$(( ${FZF_LINES:-0} - 5 )); (( REPLY >= 8 )) || REPLY=0; }
+
+# split_calc PROFILE_LINES: with a split and a known panel height, the pull requests' visible rows (a row is two
+# lines) and the sessions' cap (three lines each, after the profile headings and gaps) that give each its share.
+split_calc() {
+  split_avail; local -i av=$REPLY
+  (( L_SPLIT > 0 && av > 0 )) || return 1
+  local -i prl=$(( av * L_SPLIT / 100 ))
+  L_PR_MAX=$(( (prl - 1) / 2 )); (( L_PR_MAX < 0 )) && L_PR_MAX=0
+  L_SESS_MAX=$(( (av - prl - $1) / 3 )); (( L_SESS_MAX < 1 )) && L_SESS_MAX=1
+}
+
+# lines_above ID KEY: the lines of the rows above KEY in the panel's last list (what a click is measured against),
+# into REPLY; 1 when KEY is not in the list
+lines_above() {
+  local it t; local -i n=0
+  local -a its=( "${(@0)$(<$STATE/$1.cache 2>/dev/null)}" )
+  for it in "${(@)its[2,-1]}"; do
+    [[ -n $it ]] || continue
+    [[ ${it%%$'\t'*} == $2 ]] && { REPLY=$n; return 0 }
+    t=${it//[^$'\n']/}; (( n += ${#t} + 1 ))
+  done
+  REPLY=$n; return 1
 }
 
 profiles() {
@@ -585,7 +614,7 @@ _ago() {
 }
 
 # A PR row's key is +pr/URL; the section heading's is +pr/; scrollbar step rows are +pr:up/ and +pr:dn/.
-pr_rows() {  # pr_rows WIDTH [ID]: the PR section's fzf items, after the sessions (Option A split-pane sash + scrollbar)
+pr_rows() {  # pr_rows WIDTH [ID [USED]]: the PR section's fzf items, after the sessions' USED lines (Option A split-pane sash + scrollbar)
   [[ ${IROOST_PRS:-1} == 0 || ! -s $STATE/prs ]] && return
   local W=$1 id=$2 D=$'\e[90m' B=$'\e[1m' C=$'\e[36m' Y=$'\e[33m' G=$'\e[32m' E=$'\e[31m' M=$'\e[37m' R=$'\e[0m'
   local -a got=( ${(f)"$(<$STATE/prs)"} )
@@ -594,6 +623,7 @@ pr_rows() {  # pr_rows WIDTH [ID]: the PR section's fzf items, after the session
   IFS=$'\037' read -r login src <<<"${got[1]}"
   zmodload zsh/datetime; local TZ=UTC  # GitHub's times are UTC
   layout_load
+  split_calc 0  # with a split, the section's rows come from its share of the panel
   local vis=$total pscroll=0 gap_nl=${(pl:L_PR_GAP::\n:)} cnt
   if [[ -n $id ]]; then
     (( L_PR_MAX == 0 )) && vis=0
@@ -604,13 +634,25 @@ pr_rows() {  # pr_rows WIDTH [ID]: the PR section's fzf items, after the session
     (( pscroll < 0 )) && pscroll=0
     print -rn -- $pscroll >$STATE/$id.pscroll
   fi
+  # With a split the section ends at the bottom of the panel: what the sessions leave, less its own lines, is the gap.
+  if (( L_SPLIT > 0 )); then
+    split_avail
+    if (( REPLY > 0 )); then
+      local -i arrows=0; (( vis > 0 )) && arrows=$(( (pscroll > 0) + (total > vis && pscroll + vis < total) ))
+      L_PR_GAP=$(( REPLY - 1 - 2 * vis - arrows - ${3:-0} )); (( L_PR_GAP < 0 )) && L_PR_GAP=0
+      gap_nl=${(pl:L_PR_GAP::\n:)}
+    fi
+  fi
   if (( vis == 0 )); then cnt="$total · collapsed"
   elif (( total > vis )); then cnt="$(( pscroll + 1 ))-$(( pscroll + vis ))/$total"
   else cnt="$total"; fi
-  hd=" ↕ pull requests $login · $src · $cnt "
+  local lbl="$login · $src · $cnt"
+  (( L_SPLIT > 1 )) && lbl+=" · $L_SPLIT%"
+  [[ -n $id && -e $STATE/$id.grab ]] && lbl="held · click a row to start the section there"
+  hd=" ↕ pull requests $lbl "
   fl=$(( W - ${#hd} - 1 )); (( fl < 0 )) && fl=0
   # The sash starts with L_PR_GAP blank lines: dragging the PR section down increases L_PR_GAP and shrinks L_PR_MAX.
-  print -rn -- "+pr/"$'\t'"$gap_nl $C↕$R ${B}pull requests$R $D$login · $src · $cnt ${(l:fl::─:)}$R"$'\0'
+  print -rn -- "+pr/"$'\t'"$gap_nl $C↕$R ${B}pull requests$R $D$lbl ${(l:fl::─:)}$R"$'\0'
   (( vis == 0 )) && return
   if (( total > vis && pscroll > 0 )); then
     print -rn -- "+pr:up/"$'\t'" $C▲$R $D$pscroll earlier pull request${${pscroll:#1}:+s} · click or [ to scroll up$R"$'\0'
@@ -838,6 +880,20 @@ publish() {
   zsystem flock -u $fd
 }
 
+# _glyph STATE WAITFOR DONE: the status glyph of a session in REPLY, always 3 cells (chevron run; colors are the caller's).
+# Working: a chevron runs across; waiting on you: ❯ blinks; the agent exited: ✕; answered and unread (DONE): ✓; idle: ·.
+# GL_TICK (the caller's) counts 300 ms steps, so every redraw shows the frame of its moment; _anim counts its own.
+_glyph() {
+  local -a run=( ▸▹▹ ▹▸▹ ▹▹▸ )
+  case $1 in
+    work) REPLY="$C$run[GL_TICK % 3 + 1]$R" ;;
+    wait) if [[ $2 == *' exited · Enter resumes' ]]; then REPLY=$'\e[31m✕  '$R
+          elif (( GL_TICK / 3 % 2 )); then REPLY='   '
+          else REPLY="$Y❯  $R"; fi ;;
+    *)    [[ -n $3 ]] && REPLY="$G✓  $R" || REPLY="$D·  $R" ;;
+  esac
+}
+
 # Every profile's sessions, listed in parallel, as NUL-separated fzf items: "KEY<tab>display". The first item is
 # the summary heading. A session is three lines (layout A): name with model and age; its task, or what it waits
 # for; its branch and repository. Sized to the panel ($FZF_COLUMNS).
@@ -856,6 +912,8 @@ list_rows() {
     return
   fi
   zmodload zsh/datetime
+  local -i GL_TICK=${IROOST_TICK:-$(( EPOCHREALTIME * 1000 / 300 ))}
+  [[ $IROOST_MOTION == off ]] && GL_TICK=0
   # What this refresh saw is as old as its start; IROOST_SNAP: the start of the collection _refresh made already.
   local tmp=$(mktemp -d) p snap=${IROOST_SNAP:-$EPOCHREALTIME}
   [[ -z $IROOST_CACHED && -z $IROOST_SNAP ]] && collect
@@ -906,6 +964,7 @@ list_rows() {
     got=( ${(f)"$(<$tmp/$p.out)"} )
     (( total_sess += $#got ))
   done
+  [[ -n $1 ]] && split_calc $prof_lines
   local smax=9999 sscroll=0 svis=$total_sess
   if [[ -n $1 && $L_SESS_MAX -gt 0 ]]; then
     smax=$L_SESS_MAX
@@ -962,12 +1021,9 @@ list_rows() {
           else ak=; fi
         fi
       fi
-      case $st in
-        work) (( w++ )); glyph="$C▶$R" ;;
-        wait) (( q++ )); glyph="$Y⧗$R" ;;
-        *)    (( i++ )); glyph="$D·$R" ;;
-      esac
+      case $st in work) (( w++ )) ;; wait) (( q++ )) ;; *) (( i++ )) ;; esac
       mk= u=$STATE/unread/$p/$fn
+      _glyph $st "$waitfor" $([[ $st == idle && ( $ak == done || ( -r $u && $(<$u) == done ) ) ]] && print 1); glyph=$REPLY
       if [[ $pkm != off ]]; then
         _pk_pick $p $fn $p/$name; pkn=$REPLY
         idles=$age; [[ $idles == <-> ]] || idles=0
@@ -983,18 +1039,18 @@ list_rows() {
       (( vis_n++ ))
       _ago $age; age=$REPLY
       right="${model:+$model · }$age"
-      pw=$(( SW - 6 - ${#right} )); [[ -n $mk ]] && (( pw -= 2 ))
+      pw=$(( SW - 8 - ${#right} )); [[ -n $mk ]] && (( pw -= 2 ))
       _cut $name $pw; l1=" $glyph $mk${(r:pw:)REPLY} $C${model}$R${model:+$D · }$D$age$R $( (( att > 0 )) && print -n "$G●$R" || print -n ' ')"
-      if [[ -n $waitfor ]]; then _cut "⧗ $waitfor" $(( SW - 4 - mw )); l2="   $Y${(r:SW-4-mw:)REPLY}$R"
-      elif [[ -n $title ]]; then _cut $title $(( SW - 4 - mw )); l2="   $M${(r:SW-4-mw:)REPLY}$R"
-      else l2="   ${D}${(r:SW-4-mw:)${:-no task yet}}$R"; fi
+      if [[ -n $waitfor ]]; then _cut "⧗ $waitfor" $(( SW - 6 - mw )); l2="     $Y${(r:SW-6-mw:)REPLY}$R"
+      elif [[ -n $title ]]; then _cut $title $(( SW - 6 - mw )); l2="     $M${(r:SW-6-mw:)REPLY}$R"
+      else l2="     ${D}${(r:SW-6-mw:)${:-no task yet}}$R"; fi
       (( mw )) && l2+=" $PK_MC${(l:4:)PK_MOOD}$R"
       pkt=; pkw=0; [[ $pkm == text ]] && { pkt="#${(l:3::0:)pkn} $PK_DEX[$pkn]"; pkw=$(( ${#pkt} + 1 )) }
-      if [[ -n $branch ]]; then _cut "⎇ $branch${${changed:#0}:+ +$changed} · ${dir:t}" $(( SW - 4 - pkw ))
-      else _cut "${dir:t}" $(( SW - 4 - pkw )); fi
-      if [[ -n $pkt ]]; then l3="   $D${(r:SW-4-pkw:)REPLY}$R $M$pkt$R"
-      elif (( total_sess > svis )); then l3="   $D${(r:SW-4:)REPLY}$R"
-      else l3="   $D$REPLY$R"; fi
+      if [[ -n $branch ]]; then _cut "⎇ $branch${${changed:#0}:+ +$changed} · ${dir:t}" $(( SW - 6 - pkw ))
+      else _cut "${dir:t}" $(( SW - 6 - pkw )); fi
+      if [[ -n $pkt ]]; then l3="     $D${(r:SW-6-pkw:)REPLY}$R $M$pkt$R"
+      elif (( total_sess > svis )); then l3="     $D${(r:SW-6:)REPLY}$R"
+      else l3="     $D$REPLY$R"; fi
       if [[ $pkm == sprite ]]; then
         _pk_art_lines $pkn $sleeping; ar=( "${reply[@]}" )
         l1="$ar[1] $l1" l2="$ar[2] $l2" l3="$ar[3] $l3"
@@ -1045,7 +1101,9 @@ list_rows() {
   # ⇄ web was read above: one ps, no cleanup of a stale session file (_remote_live's job), RS local.
   print -rn -- $'\t'"$n sessions · $w▶ $q⧗ $i·${${a:#0}:+ · $a✱}$web"$'\0'
   (( $#items )) && print -rn -- ${(pj:\0:)items}$'\0'
-  pr_rows $W $1
+  local used_it; local -i used=0
+  for used_it in "${(@)items}"; do (( used += ${#${used_it//[^$'\n']/}} + 1 )); done  # the lines the rows above take
+  pr_rows $W $1 $used
 }
 
 # after ID: the fzf actions that follow anything that changed a session or a profile: redraw from the last list at once
@@ -2332,6 +2390,20 @@ _ticker)  # _ticker ID PORT: show the first session in the viewer (a reconnectin
     done ) >/dev/null 2>&1 &!
   ;;
 
+_anim)  # _anim ID PORT: while a session works, redraw the cached panel every 250 ms so the glyphs move (each
+        # ask carries its frame number; no machine is asked). Idle panels, IROOST_MOTION=off and a quit panel cost nothing.
+  [[ $IROOST_MOTION == off ]] && exit 0
+  local id=$2 port=$3
+  ( local -i n=0
+    while sleep 0.25; do
+      [[ -e $STATE/$id.quit ]] && exit 0
+      [[ -e $STATE/$id.rflock ]] && continue  # a refresh draws the panel itself
+      grep -qa $'\037work\037' $STATE/raw-*(N) 2>/dev/null || continue
+      curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$port" \
+        -d "reload(IROOST_CACHED=1 IROOST_TICK=$(( ++n )) $SELF _list $id)" >/dev/null 2>&1 || exit 0
+    done ) >/dev/null 2>&1 &!
+  ;;
+
 _pos)  # _pos ID PORT KEY: move the panel's highlight to KEY once the panel lists it (tries for ~6s)
   local id=$2 port=$3 key=$4 i line api=(curl -s -m 2 -H "x-api-key: $FZF_API_KEY" "localhost:$3")
   local -a its
@@ -2570,6 +2642,8 @@ _enter)  # _enter ID KEY: enter and double-click transform; a profile/sash heade
   case $3 in
     +(pr|sess):(up|dn)/)
       print -r -- "execute-silent($SELF _tap $2 {1} \$FZF_PORT)" ;;
+    +pr/)   # enter and a double-click on the heading: the next size, 1/4, 1/2, 3/4, collapsed
+      print -r -- "execute-silent($SELF _layout $2 \$FZF_PORT cycle +pr/)" ;;
     */)
       if [[ $(mode $2) == tmux && -s $STATE/$2.me ]]; then
         print -r -- "execute($SELF _menu $2 {1})+execute-silent($SELF _unclick $2 $(<$STATE/$2.me))"
@@ -2586,7 +2660,35 @@ _layout)  # _layout ID PORT ACTION [KEY]: Option A live section sash, scrollbar 
   local -a all
   layout_load
   split_key $key
+  # With a split the keys that move or resize the section change its share (steps of 5), and the collapse key toggles it.
+  if [[ $KP == +pr* ]] && (( L_SPLIT > 0 )) && [[ $act == (move-up|move-down|gap-inc|gap-dec|pr-toggle) ]]; then
+    case $act in
+      move-up|gap-inc)   (( L_SPLIT = L_SPLIT + 5 > 100 ? 100 : L_SPLIT + 5 )) ;;
+      move-down|gap-dec) (( L_SPLIT = L_SPLIT - 5 < 1 ? 1 : L_SPLIT - 5 )) ;;
+      pr-toggle)         (( L_SPLIT == 1 )) && L_SPLIT=50 || L_SPLIT=1 ;;
+    esac
+    layout_save; _fast_reload $id "$port" +pr/; exit 0
+  fi
   case $act in
+    grab)   # hold the section, or let it go where it is
+      if [[ -e $STATE/$id.grab ]]; then rm -f $STATE/$id.grab; else : >$STATE/$id.grab; fi
+      _fast_reload $id "$port" +pr/ ;;
+    drop)   # KEY is the row clicked: the section starts there, as a share of the panel
+      rm -f $STATE/$id.grab; split_avail
+      local -i av=$REPLY up
+      if (( av > 0 )) && lines_above $id $key; then
+        up=$REPLY
+        (( L_SPLIT = (av - up) * 100 / av )); (( L_SPLIT < 1 )) && L_SPLIT=1; (( L_SPLIT > 100 )) && L_SPLIT=100
+        layout_save
+      fi
+      _fast_reload $id "$port" +pr/ ;;
+    cycle)  # ¼ → ½ → ¾ → collapsed → ¼; from another share, the next preset above it
+      rm -f $STATE/$id.grab
+      case $L_SPLIT in
+        0|1) L_SPLIT=25 ;;
+        *)   local -i nx=1 pc; for pc in 25 50 75; do (( pc > L_SPLIT )) && { nx=$pc; break }; done; L_SPLIT=$nx ;;
+      esac
+      layout_save; _fast_reload $id "$port" +pr/ ;;
     move-up)
       if [[ $KP == +pr* ]]; then
         (( L_PR_GAP > 0 )) && (( L_PR_GAP-- ))
@@ -2671,7 +2773,7 @@ _lmenu)  # _lmenu ID [KEY]: interactive Option A sidebar layout & spacing organi
       "prup"$'\t'"$C↑$R move pull requests up     ${D}(gap ${L_PR_GAP}L, max ${L_PR_MAX} PRs · Alt-↑)$R"
       "prless"$'\t'"$C-$R fewer visible PR rows     ${D}(now ${L_PR_MAX} · adds scrollbar · -)$R"
       "prmore"$'\t'"$C+$R more visible PR rows      ${D}(now ${L_PR_MAX} · +)$R"
-      "prtoggle"$'\t'"⊟ $( (( L_PR_MAX == 0 )) && print -n 'expand' || print -n 'collapse' ) pull requests"
+      "prtoggle"$'\t'"⊟ $( (( L_SPLIT == 1 || (L_SPLIT == 0 && L_PR_MAX == 0) )) && print -n 'expand' || print -n 'collapse' ) pull requests"
       "sesscap"$'\t'"↕ max visible sessions: $sc ${D}(cycle auto / 3 / 5 / 8)$R"
     )
     for (( i = 1; i <= $#all; i++ )); do
@@ -2862,6 +2964,11 @@ _tap)  # _tap ID KEY [PORT]: a left click on a row; a scroll row scrolls its sec
     +sess:up/) $SELF _layout $2 $4 scroll-up sess; exit 0 ;;
     +sess:dn/) $SELF _layout $2 $4 scroll-down sess; exit 0 ;;
   esac
+  case $3 in
+    +pr/)  $SELF _layout $2 $4 grab +pr/; exit 0 ;;   # a click on the heading holds the section; again lets it go
+  esac
+  # While the section is held, the next click on a row drops it there.
+  [[ -e $STATE/$2.grab ]] && { $SELF _layout $2 $4 drop $3; exit 0 }
   case $3 in +*/*|*/) ;; */?*) $SELF _go $2 $3 ;; esac
   ;;
 
@@ -2929,6 +3036,7 @@ _menu)  # _menu ID KEY: the row's menu (right-click, or m): click an action, or 
       $'prmore\t+ more visible PR rows              (+)'
       $'scrolldn\t▼ scroll pull requests down         (])'
       $'scrollup\t▲ scroll pull requests up           ([)'
+      $'prsize\t◫ next size: 1/4, 1/2, 3/4, collapsed   (enter or double-click)'
       $'prtoggle\t⊟ collapse / expand pull requests'
       $'layout\t⇅ full sidebar layout & spacing     (l)'
       $'all\topen all your pull requests on GitHub'
@@ -3026,6 +3134,7 @@ gh pr checks $num, fix it and push." ;;
     prmore)   $SELF _layout $id - gap-inc +pr/ ;;
     scrolldn) $SELF _layout $id - scroll-down +pr/ ;;
     scrollup) $SELF _layout $id - scroll-up +pr/ ;;
+    prsize)   $SELF _layout $id - cycle +pr/ ;;
     prtoggle) $SELF _layout $id - pr-toggle +pr/ ;;
     pup)      $SELF _layout $id - move-up $key ;;
     pdn)      $SELF _layout $id - move-down $key ;;
@@ -3185,7 +3294,7 @@ _panel)  # _panel ID
     --border=none --header-border=bottom --header-label=' iroost ' \
     --footer=' [≡ menu]  [↻] ' --footer-border=top \
     --color='header:dim,footer:yellow,pointer:yellow,current-fg:bold' \
-    --bind "start:reload(IROOST_CACHED=1 $S _list $id)+execute-silent($S _refresh $id \$FZF_PORT)+execute-silent($S _ticker $id \$FZF_PORT)+execute-silent($S _spotpoll $id \$FZF_PORT $$)$lockstart" \
+    --bind "start:reload(IROOST_CACHED=1 $S _list $id)+execute-silent($S _refresh $id \$FZF_PORT)+execute-silent($S _ticker $id \$FZF_PORT)+execute-silent($S _anim $id \$FZF_PORT)+execute-silent($S _spotpoll $id \$FZF_PORT $$)$lockstart" \
     --bind "resize:transform:[ \$FZF_COLUMNS -gt 2 ] && echo 'reload(IROOST_CACHED=1 $S _list $id)'" $tap \
     --bind "focus:execute-silent($S _select $id {1} &)" \
     --bind "enter:transform:$S _enter $id {1}" \
@@ -3256,6 +3365,8 @@ keys)
   [≡ menu]         the footer menu: lock the keyboard (mouse only), new sessions (agents or a plain terminal), layout, refresh, web, theme, quit
   l                sidebar layout: move pull requests section, reorder profiles & gaps
   Alt-↑ / Alt-↓    move highlighted profile or pull requests section up / down
+  click ↕ heading  hold the pull requests section, then click a row: it starts there (a share of the panel)
+  enter / dbl-click on the ↕ heading: the section's size, 1/4 → 1/2 → 3/4 → collapsed (layout.conf split=)
   + / -            add / reduce space above profile, or grow / shrink pull requests height
   [ / ]            scroll overflowing sessions or pull requests scrollbar (█/░) up / down
   r  or [↻]        refresh now with live progress (it also refreshes every 15s)
@@ -3277,8 +3388,9 @@ keys)
   Terminal's own selection: Cmd-R (macOS Terminal) or Shift-drag (Ghostty), then Cmd-C.
   If the agent exits, its session stays: Enter resumes it.
 
-  glyphs: ▶ working  ⧗ waiting on you  · idle  ● a terminal is attached
+  glyphs: ▸▹▹ working (the chevron runs)  ❯ waiting on you (blinks)  ✓ answered  ✕ exited  · idle  ● a terminal is attached
           ✱ finished or asking since you last looked
+  IROOST_MOTION=off holds the glyphs still
   Pokémon: ! waiting on you  ✓ finished, not looked at yet  zZz idle 3 minutes or more
   PRs:    ✓ checks passed  ✗ failed or changes requested  ⧗ running or review pending  ◌ draft
 
