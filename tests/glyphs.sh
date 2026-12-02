@@ -11,6 +11,9 @@ export IROOST_PRS=0 IROOST_POKEMON=off IROOST_SPOTIFY=off
 SOCK=$T/tmux.sock RT=$(command -v tmux)
 # iroost puts $HOME/.local/bin first on PATH, so the stand-in that keeps tmux on this test's own socket lives there.
 printf '#!/bin/sh\nexec "%s" -S "%s" "$@"\n' "$RT" "$SOCK" >"$HOME/.local/bin/tmux"; chmod +x "$HOME/.local/bin/tmux"
+# iroost only appends $HOME/.local/bin to PATH: a tmux installed on the system would win over the stand-in and the test would
+# read the default server. Putting it first here keeps the test on its own socket.
+PATH="$HOME/.local/bin:$PATH"; export PATH
 tm() { "$RT" -S "$SOCK" -f /dev/null "$@"; }
 mkdir -p "$HOME/.config/iroost/profiles"
 printf 'type=local\nrepos=%s\nonly=%s\n' "$T/w" "$T/w" >"$HOME/.config/iroost/profiles/fx.conf"
