@@ -46,14 +46,14 @@
  iroost ───────────────────────────────────────────────
  3 sessions · 1▶ 1⧗ 1· · 1✱
  oracle-sessions ssh · online · 2 ───────────────────
- ▌ ▶ billing-portal                     opus · 12m ●
- ▌   Docker dev data export and import
- ▌   ⎇ feat/docker-dev-data +3 · billing-portal
-   · garden                            sonnet · 2h
-     Review the tmux layer
-     ⎇ main · garden
+ ▌ ▸▹▹ billing-portal                   opus · 12m ●
+ ▌     Docker dev data export and import
+ ▌     ⎇ feat/docker-dev-data +3 · billing-portal
+   ·   garden                          sonnet · 2h
+       Review the tmux layer
+       ⎇ main · garden
  macbook-pro-sessions local · online · 1 ────────────
-   ⧗ ✱ atlas                             opus · 4m
+   ❯   ✱ atlas                           opus · 4m
      ⧗ Do you want to run make test?
      ⎇ feat/fees +7 · atlas
 
@@ -206,7 +206,7 @@ removes the old command, skill link and shell hook, and installs the new ones. T
 | | |
 |---|---|
 | 🖥 **All your machines** | This computer and any server over SSH, each one a *profile*. A machine that does not answer is left out until it does. |
-| 📋 **Every session, at a glance** | Three lines each: its state (`▶` working, `⧗` waiting on you, `·` idle; `✱` finished or asking since you last looked), name, model and age; what Claude is doing, or the question it is waiting on; its git branch and folder. |
+| 📋 **Every session, at a glance** | Three lines each: its state (a chevron `▸▹▹` that runs while it works, `❯` blinking when it waits on you, `✓` answered, `✕` exited, `·` idle; `IROOST_MOTION=off` holds them still; `✱` finished or asking since you last looked), name, model and age; what Claude is doing, or the question it is waiting on; its git branch and folder. |
 | 🤖 **agy and opencode too** | New `agy` (`--dangerously-skip-permissions`) and `opencode` (`--auto`) sessions start from the same keys, menus and shortcuts, and are listed and alerted like Claude's (models `agy` and `opencode`). |
 | 🔔 **Told when it's your turn** | When a session finishes its reply or asks you something, its row gets `✱`, a tone plays and your system shows a detailed notification with the tmux session name, profile, repo/branch, and the exact agent request or completion summary (macOS and Linux). Looking at it in the viewer clears the mark. |
 | 🔀 **Your pull requests** | Below the sessions, the open PRs of the GitHub account on this computer, found by itself. `✓` checks passed · `✗` failed or changes requested · `⧗` running or waiting for review · `◌` draft. |
@@ -230,6 +230,8 @@ removes the old command, skill link and shell hook, and installs the new ones. T
 | `↑` `↓` | the session shows in the viewer; the keyboard stays in the list |
 | **enter** or double-click | you type in that session (on a PR: it opens in the browser) |
 | **right-click**, or `m` | the row's menu |
+| **click** the `↕ pull requests` heading, then **click** a row | the section starts at that row: it takes that share of the panel, at the bottom, and keeps the share when the panel is resized |
+| **enter** or double-click on the `↕ pull requests` heading | the section's next size: ¼ → ½ → ¾ → collapsed (`split=` in `~/.config/iroost/layout.conf`; delete the line to go back to the fixed gap and rows) |
 | **`[≡ menu]`** (footer) | opens the footer menu list: new Opus / Sonnet / Agy / opencode sessions, refresh, web, full, Pokémon theme, keys, quit (never clips when the sidebar is narrow) |
 | **`[↻]`** (footer), or `r` | refreshes sessions and pull requests with a live spinner (`[⠋ refreshing…]` → `[✓ refreshed]`), plus automatic refresh every 15 seconds |
 | `n` / `s` | a new Opus / Sonnet session (type a name, or click a repository) |
