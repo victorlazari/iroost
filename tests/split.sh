@@ -12,6 +12,9 @@ mkdir -p "$HOME/.local/bin" "$T/w/proj"
 export IROOST_POKEMON=off IROOST_SPOTIFY=off IROOST_MOTION=off FZF_COLUMNS=70
 SOCK=$T/tmux.sock RT=$(command -v tmux)
 printf '#!/bin/sh\nexec "%s" -S "%s" "$@"\n' "$RT" "$SOCK" >"$HOME/.local/bin/tmux"; chmod +x "$HOME/.local/bin/tmux"
+# iroost only appends $HOME/.local/bin to PATH: a tmux installed on the system would win over the stand-in and the test would
+# read the default server. Putting it first here keeps the test on its own socket.
+PATH="$HOME/.local/bin:$PATH"; export PATH
 printf '#!/bin/sh\necho "$*" >>"%s/asks"\n' "$T" >"$HOME/.local/bin/curl"; chmod +x "$HOME/.local/bin/curl"
 tm() { "$RT" -S "$SOCK" -f /dev/null "$@"; }
 mkdir -p "$HOME/.config/iroost/profiles"
