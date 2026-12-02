@@ -230,8 +230,6 @@ removes the old command, skill link and shell hook, and installs the new ones. T
 | `↑` `↓` | the session shows in the viewer; the keyboard stays in the list |
 | **enter** or double-click | you type in that session (on a PR: it opens in the browser) |
 | **right-click**, or `m` | the row's menu |
-| **click** the `↕ pull requests` heading, then **click** a row | the section starts at that row: it takes that share of the panel, at the bottom, and keeps the share when the panel is resized |
-| **enter** or double-click on the `↕ pull requests` heading | the section's next size: ¼ → ½ → ¾ → collapsed (`split=` in `~/.config/iroost/layout.conf`; delete the line to go back to the fixed gap and rows) |
 | **`[≡ menu]`** (footer) | opens the footer menu list: new Opus / Sonnet / Agy / opencode sessions, refresh, web, full, Pokémon theme, keys, quit (never clips when the sidebar is narrow) |
 | **`[↻]`** (footer), or `r` | refreshes sessions and pull requests with a live spinner (`[⠋ refreshing…]` → `[✓ refreshed]`), plus automatic refresh every 15 seconds |
 | `n` / `s` | a new Opus / Sonnet session (type a name, or click a repository) |

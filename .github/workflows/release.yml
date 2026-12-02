@@ -49,7 +49,6 @@ jobs:
           sh tests/pr-cold.sh
           sh tests/freeze.sh
           sh tests/glyphs.sh
-          sh tests/split.sh
 
       - name: Release
         env:
