@@ -192,9 +192,9 @@ func TestTheTerminalsSizeIsTheFirstStreamThatIsOne(t *testing.T) {
 		case os.Stdin.Fd():
 			return 120, 40, nil
 		case os.Stderr.Fd():
-			return 0, 0, nil // a terminal that does not say
+			return 80, 0, nil // a terminal that does not say its height
 		}
-		return 0, 0, os.ErrInvalid
+		return 0, 24, os.ErrInvalid
 	}
 	if w, h := terminalSize(sizeOf, os.Stdout, os.Stdin, os.Stderr); w != 120 || h != 40 || asked != 2 {
 		t.Fatalf("%dx%d after %d asks", w, h, asked)
@@ -213,7 +213,7 @@ func TestACountIsDigitsElseZero(t *testing.T) {
 }
 
 func TestAProcessRunsOrDoesNot(t *testing.T) {
-	if !running(os.Getpid()) || running(0) || running(-1) {
-		t.Fatal("this test runs; process 0 and -1 are nobody's")
+	if !running(os.Getpid()) || !running(1) || running(0) || running(-1) {
+		t.Fatal("this test and process 1 run; process 0 and -1 are nobody's")
 	}
 }

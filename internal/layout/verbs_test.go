@@ -55,15 +55,14 @@ func TestAPanelToldToEndClosesItsViewerThenWaitsToPutTheTerminalBack(t *testing.
 	w := fake(t)
 	w.write("7", "mode", "tmux")
 	exited := told(t, w)
-	start := time.Now()
 	closing(func(b *box, args []string) int {
 		syscall.Kill(os.Getpid(), syscall.SIGHUP)
 		waitExit(t, exited)
 		return 0
 	})(w.box, []string{"7"})
 	w.mustRun("kill-session -t iroost-7")
-	if d := time.Since(start); d < time.Second {
-		t.Errorf("ended after %v, before the panel could restore its terminal", d)
+	if w.slept != time.Second {
+		t.Errorf("ended after %v, before the panel could restore its terminal", w.slept)
 	}
 }
 

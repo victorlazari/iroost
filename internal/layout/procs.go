@@ -95,7 +95,8 @@ func (b *box) close([]string) int {
 func (b *box) quit(args []string) int {
 	id := arg(args, 0)
 	if b.mode(id) != "tmux" {
-		if pid, err := strconv.Atoi(b.read(id, "vpid")); err == nil && pid > 0 {
+		// Never 0 or below (a whole process group) and never 1: only a viewer's own process.
+		if pid, err := strconv.Atoi(b.read(id, "vpid")); err == nil && pid > 1 {
 			b.endChildren(pid)
 			_ = b.signal(pid, syscall.SIGTERM)
 		}

@@ -105,7 +105,9 @@ func TestQuitEndsATmuxLayout(t *testing.T) {
 	w := fake(t)
 	w.write("7", "mode", "tmux")
 	w.answers["list-clients"] = "/dev/ttys004\n/dev/ttys009"
-	w.quit([]string{"7"})
+	if code := w.quit([]string{"7"}); code != 0 {
+		t.Fatal(code)
+	}
 	w.mustRun("kill-session -t iroost-7")
 	if len(w.scripts) != 0 {
 		t.Error("only macOS Terminal's window is closed by hand")
@@ -137,17 +139,23 @@ func TestQuitEndsAGhosttyViewerAndItsAttach(t *testing.T) {
 	w.write("7", "mode", "ghostty")
 	w.write("7", "vpid", "40")
 	w.ps = []proc{{41, 40, "ssh host"}, {42, 1, "x"}, {40, 1, "/opt/iroost _viewer 7"}}
-	w.quit([]string{"7"})
+	if code := w.quit([]string{"7"}); code != 0 {
+		t.Fatal(code)
+	}
 	if want := []string{"41 terminated", "40 terminated"}; !reflect.DeepEqual(w.killed, want) {
 		t.Fatalf("%q", w.killed)
 	}
-	w = fake(t)
-	w.write("7", "mode", "ghostty")
-	w.write("7", "vpid", "none")
-	w.quit([]string{"7"})
-	w.quit(nil)
-	if len(w.killed)+len(w.calls) != 0 {
-		t.Fatalf("no viewer: %q %q", w.killed, w.calls)
+	// What is not a viewer's process is never signalled: 0 and below name whole groups, 1 is the system's.
+	for _, vpid := range []string{"none", "", "0", "-40", "1"} {
+		w = fake(t)
+		w.write("7", "mode", "ghostty")
+		w.write("7", "vpid", vpid)
+		w.ps = []proc{{41, 1, "a"}, {42, 0, "b"}, {43, -40, "c"}}
+		w.quit([]string{"7"})
+		w.quit(nil)
+		if len(w.killed)+len(w.calls) != 0 {
+			t.Fatalf("vpid %q: %q %q", vpid, w.killed, w.calls)
+		}
 	}
 }
 

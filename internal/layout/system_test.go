@@ -53,7 +53,9 @@ func realLayout(t *testing.T) (*box, string, func(args ...string) string) {
 	b.adopter = func() int { return 1 }
 	b.signal = func(int, syscall.Signal) error { return nil }
 	b.osascript = func(string) (string, error) { return "", os.ErrPermission }
-	b.tmux = func(args ...string) (string, error) { return output(nil, append([]string{"tmux", "-L", socket}, args...)...) }
+	b.tmux = func(args ...string) (string, error) {
+		return output(nil, append([]string{"tmux", "-L", socket}, args...)...)
+	}
 	tm := func(args ...string) string {
 		out, _ := exec.Command("tmux", append([]string{"-L", socket}, args...)...).CombinedOutput()
 		return strings.TrimSpace(string(out))

@@ -194,5 +194,11 @@ func number(s string) int {
 	return max(n, 0)
 }
 
-// running reports whether a process with that pid runs.
-func running(pid int) bool { return pid > 0 && syscall.Kill(pid, 0) == nil }
+// running reports whether a process with that pid runs: it can be signalled, or it is there and another's.
+func running(pid int) bool {
+	if pid <= 0 {
+		return false
+	}
+	err := syscall.Kill(pid, 0)
+	return err == nil || err == syscall.EPERM
+}
