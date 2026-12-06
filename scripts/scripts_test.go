@@ -1,6 +1,7 @@
 package scripts
 
 import (
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -25,5 +26,23 @@ func TestScanParsesAsPOSIXSh(t *testing.T) {
 	}
 	if !strings.HasPrefix(Scan(), Exp) {
 		t.Fatal("Scan must start with exp(), which the scan calls")
+	}
+}
+
+// Until phase 2 deletes zsh's _select and viewer_detach, bin/iroost holds its own copy of these two scripts: this
+// fails when one side changes without the other.
+func TestTheViewerScriptsMatchTheCopiesInZsh(t *testing.T) {
+	b, err := os.ReadFile("../bin/iroost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	zsh := strings.Join(strings.Fields(string(b)), " ")
+	for name, s := range map[string]string{"switch.sh": Switch, "detach.sh": Detach} {
+		if !strings.Contains(zsh, strings.Join(strings.Fields(s), " ")) {
+			t.Errorf("%s differs from bin/iroost's copy", name)
+		}
+		if out, err := exec.Command("sh", "-n", "-c", s).CombinedOutput(); err != nil {
+			t.Errorf("%s: sh -n: %v: %s", name, err, out)
+		}
 	}
 }

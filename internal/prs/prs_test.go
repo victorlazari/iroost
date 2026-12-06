@@ -116,8 +116,8 @@ func (w *fakeWorld) fetcher() Fetcher {
 			}
 			return w.ssh, errors.New("exit 1") // GitHub always ends an ssh -T greeting with exit 1
 		},
-		Get:      func(context.Context, string) ([]byte, error) { return []byte(w.httpOut), w.httpErr },
-		Getenv:   func(k string) string { return w.env[k] },
+		Get:    func(context.Context, string) ([]byte, error) { return []byte(w.httpOut), w.httpErr },
+		Getenv: func(k string) string { return w.env[k] },
 		LookPath: func(string) (string, error) {
 			if w.noGh {
 				return "", errors.New("not found")
