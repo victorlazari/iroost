@@ -62,6 +62,11 @@ func realLayout(t *testing.T) (*box, string, func(args ...string) string) {
 	}
 	t.Cleanup(func() {
 		tm("kill-server")
+		tmp := os.Getenv("TMUX_TMPDIR")
+		if tmp == "" {
+			tmp = "/tmp"
+		}
+		os.Remove(filepath.Join(tmp, fmt.Sprintf("tmux-%d", os.Getuid()), socket)) // the server's socket file
 		if out, err := exec.Command("tmux", "-L", socket, "ls").CombinedOutput(); err == nil {
 			t.Errorf("the test's tmux server is still there: %s", out)
 		}
