@@ -74,3 +74,23 @@ var Keys string
 //
 //go:embed clip.sh
 var Clip string
+
+// What the viewer and `iroost attach` run on a session's machine.
+var (
+	// Has succeeds when session $1 is there.
+	//go:embed has.sh
+	Has string
+
+	//go:embed attach.sh
+	attachFile string
+	//go:embed viewer-attach.sh
+	viewerAttachFile string
+	//go:embed viewer-exec.sh
+	viewerExecFile string
+
+	// Attach puts this terminal into session $1 (Ctrl-b d leaves it), after Clip.
+	Attach = Clip + attachFile
+	// ViewerAttach is Attach for panel $1's viewer and session $2: it exits 3 when the session is gone, and notes the
+	// viewer's terminal where Switch and Detach find its tmux client.
+	ViewerAttach = viewerAttachFile + Clip + viewerExecFile
+)
