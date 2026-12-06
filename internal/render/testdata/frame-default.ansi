@@ -1,0 +1,40 @@
+  [2m6 sessions · 1▶ 2⧗ 3· · 2✱[m
+[90m────────────────────────[m iroost [90m────────────────────────[m
+   [90m⠿[m [1mfx[m [90mlocal · [m[90monline[m[90m · 5 ────────────────────────────[m
+   [36m▸▹▹[m billing-portal                       [36mopus[m[90m · [m[90m12m[m [32m●[m
+       [37mDocker dev data export and import               [m
+       [90m⎇ feat/docker-dev-data +3 · billing-portal[m
+[1;33;48;5;236m▌[m[48;5;236m [m[1;48;5;236m [m[33;1;48;5;236m❯  [m[1;48;5;236m [m[1;33;1;48;5;236m✱ [m[1;48;5;236matlas                               [m[36;1;48;5;236mopus[m[90;1;48;5;236m · [m[90;1;48;5;236m4m[m[1;48;5;236m [m[1;48;5;236m [m
+[1;33;48;5;236m▌[m[48;5;236m [m[1;48;5;236m     [m[33;1;48;5;236m⧗ Do you want to run make test?                 [m[48;5;236m [m
+[1;33;48;5;236m▌[m[48;5;236m [m[1;48;5;236m     [m[90;1;48;5;236m⎇ feat/fees +7 · atlas[m[48;5;236m                           [m
+   [90m·  [m calm                                 [36mshell[m[90m · [m[90m2h[m  
+       [90mno task yet                                     [m
+       [90mr[m
+   [32m✓  [m [1;33m✱ [ma-very-long-session-name-that-wi… [36msonnet[m[90m · [m[90m1d[m  
+       [37mReview the tmux layer and a very long title tha…[m
+       [90m⎇ main · garden[m
+   [31m✕  [m bye                                          [90m5s[m  
+       [33m⧗ Claude exited · Enter resumes                 [m
+       [90mx[m
+
+   [90m⠿[m [1msrv[m [90mssh · [m[33mstale[m[90m · 1 ──────────────────────────────[m
+   [90m·  [m garden                             [36msonnet[m[90m · [m[90m30s[m  
+       [37mReview the tmux layer                           [m
+       [90m⎇ main · garden[m
+
+
+
+   [36m↕[m [1mpull requests[m [90mvictorlazari · gh · 4 ──────────────[m
+   [33m⧗[m [37m#906 fix(auth): refresh expired tokens silent…[m [90m2h[m
+     [90mbilling-portal · ⎇ fix/token-refresh · [m[33mreview req…[m
+   [32m✓[m [37m#1398 chore: bump dependencies                [m [90m3d[m
+     [90matlas · ⎇ chore/deps · [m[32mchecks passed · approved[m
+   [90m◌[m [37m#7 wip                                       [m [90m50s[m
+     [90mweb · [m[90mdraft[m
+   [31m✗[m [37m#12 broken                                   [m [90m11m[m
+     [90mapi · ⎇ fix/x · [m[31mchecks failed[m
+
+
+
+[90m────────────────────────────────────────────────────────[m
+  [33m [≡ menu]  [↻] [m

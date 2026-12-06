@@ -1,0 +1,12 @@
+  6 sessions · 1▶ 2⧗ 3· · 2✱|
+──────────────────────── iroost ────────────────────────|
+▌      ⧗ Do you want to run make test?                  |
+▌      ⎇ feat/fees +7 · atlas                           |
+   ·   calm                                 shell · 2h  |
+       no task yet                                     |
+       r|
+   ✓   ✱ a-very-long-session-name-that-wi… sonnet · 1d  |
+       Review the tmux layer and a very long title tha…|
+       ⎇ main · garden|
+────────────────────────────────────────────────────────|
+   [≡ menu]  [↻] |
