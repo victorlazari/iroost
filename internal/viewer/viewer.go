@@ -93,16 +93,20 @@ func Decide(s Snapshot, key string, force bool) Step {
 		return Respawn
 	case s.Target == key:
 		return Ignore
-	case force:
+	case force || s.follows(key):
 		return Show
-	// Right after a new session, the panel briefly re-sends the old row: ignored.
-	case s.Hold != "" && s.Hold != key:
-		return Ignore
-	// The session the viewer was detached from comes back only on enter or a click.
-	case s.Detached == key:
-		return Ignore
 	}
-	return Show
+	return Ignore
+}
+
+// follows reports whether the viewer goes where the highlight went.
+func (s Snapshot) follows(key string) bool {
+	// Right after a new session, the panel briefly re-sends the old row: ignored.
+	if s.Hold != "" && s.Hold != key {
+		return false
+	}
+	// The session the viewer was detached from comes back only on enter or a click.
+	return s.Detached != key
 }
 
 // Viewer acts on picks. Its function fields are the outside world.

@@ -84,42 +84,59 @@ func (m Model) Init() tea.Cmd {
 
 // Update is the model's one writer.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	var cmd tea.Cmd
+	if cmd, ok := m.person(msg); ok {
+		return m, cmd
+	}
+	if cmd, ok := m.clock(msg); ok {
+		return m, cmd
+	}
+	return m, m.updateRefresh(msg)
+}
+
+// person is what the person did: a key, a click, the wheel, a resize.
+func (m *Model) person(msg tea.Msg) (tea.Cmd, bool) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		cmd = m.rebuild()
+		cmd := m.rebuild()
 		m.reveal()
+		return cmd, true
 	case tea.KeyPressMsg:
-		cmd = m.key(msg.String())
+		return m.key(msg.String()), true
 	case tea.MouseClickMsg:
-		cmd = m.click(msg.X, msg.Y, msg.Button)
+		return m.click(msg.X, msg.Y, msg.Button), true
 	case tea.MouseWheelMsg:
-		cmd = m.wheel(msg.Button)
+		return m.wheel(msg.Button), true
 	case wheelMsg:
 		m.flushWheel()
+		return nil, true
 	case pickMsg:
-		cmd = m.picked(msg)
+		return m.picked(msg), true
+	}
+	return nil, false
+}
+
+// clock is what the timers and the work the panel started bring back, other than a refresh.
+func (m *Model) clock(msg tea.Msg) (tea.Cmd, bool) {
+	switch msg := msg.(type) {
 	case tickMsg:
-		cmd = m.poll()
+		return m.poll(), true
 	case pollMsg:
-		cmd = m.polled(msg)
+		return m.polled(msg), true
 	case animMsg:
-		cmd = m.animate()
+		return m.animate(), true
 	case shownMsg:
 		m.target, m.unread = msg.target, msg.unread
-		cmd = m.rebuild()
+		return m.rebuild(), true
 	case prsMsg:
 		m.prs = msg.list
-		cmd = m.rebuild()
+		return m.rebuild(), true
 	case verbDoneMsg:
-		cmd = afterVerbCmd(m.world)
+		return afterVerbCmd(m.world), true
 	case afterVerbMsg:
-		cmd = m.afterVerb(msg)
-	default:
-		cmd = m.updateRefresh(msg)
+		return m.afterVerb(msg), true
 	}
-	return m, cmd
+	return nil, false
 }
 
 // View draws the frame. Bubble Tea is the terminal's only writer: it also turns the mouse on and restores the

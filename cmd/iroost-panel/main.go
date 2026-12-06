@@ -56,15 +56,25 @@ func settings(args []string, getenv func(string) string) (config, error) {
 	return c, nil
 }
 
-func main() {
-	c, err := settings(os.Args[1:], os.Getenv)
+// run is main without the process: the exit code, and what went wrong on stderr.
+func run(args []string, getenv func(string) string, stderr io.Writer, start func(config) error) int {
+	c, err := settings(args, getenv)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "iroost-panel:", err)
-		os.Exit(2)
+		fmt.Fprintln(stderr, "iroost-panel:", err)
+		return 2
 	}
-	world := legacy.New(c.paths, c.home, c.options.ID, c.self)
-	if _, err := tea.NewProgram(panel.New(world, c.options)).Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "iroost-panel:", err)
-		os.Exit(1)
+	if err := start(c); err != nil {
+		fmt.Fprintln(stderr, "iroost-panel:", err)
+		return 1
 	}
+	return 0
 }
+
+// start runs the panel on this terminal until it is closed.
+func start(c config) error {
+	world := legacy.New(c.paths, c.home, c.options.ID, c.self)
+	_, err := tea.NewProgram(panel.New(world, c.options)).Run()
+	return err
+}
+
+func main() { os.Exit(run(os.Args[1:], os.Getenv, os.Stderr, start)) }

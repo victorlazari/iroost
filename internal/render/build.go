@@ -176,49 +176,67 @@ type sessions struct {
 }
 
 func (b *sessions) build(l *List) {
-	d := b.d
 	total := 0
-	for _, r := range d.Rows {
+	for _, r := range b.d.Rows {
 		total += len(r.Sessions)
 	}
-	visible, sw := total, b.w
-	var sb *bar
-	if d.Layout.SessMax > 0 && total > d.Layout.SessMax {
-		visible = d.Layout.SessMax
-		l.SessScroll = clamp(d.SessScroll, 0, total-visible)
-		sw = b.w - 2
-		nb := newBar(visible, total, l.SessScroll, 3)
-		sb = &nb
-		if l.SessScroll > 0 {
-			l.Items = append(l.Items, stepRow("+sess:up/", "▲", l.SessScroll, "earlier session", "click or [ to scroll up"))
+	if b.d.Layout.SessMax == 0 || total <= b.d.Layout.SessMax {
+		b.all(l)
+		return
+	}
+	b.window(l, total, b.d.Layout.SessMax)
+}
+
+// all lists every session under its profile's heading.
+func (b *sessions) all(l *List) {
+	d := b.d
+	for i, r := range d.Rows {
+		l.Items = append(l.Items, heading(r, d.Layout.Gap(r.Profile, i+1), i, b.w))
+		for _, s := range r.Sessions {
+			l.Items = append(l.Items, Item{Key: r.Profile + "/" + s.Name, Lines: card(s, b.note(r.Profile, s), d.Tick, b.w, false)})
 		}
+	}
+}
+
+// window lists visible of the sessions, from the scroll position: more than the layout's cap. Every heading
+// stays; a scrollbar runs beside the cards, and a row to click sits above and below them.
+func (b *sessions) window(l *List, total, visible int) {
+	d := b.d
+	l.SessScroll = clamp(d.SessScroll, 0, total-visible)
+	sb := newBar(visible, total, l.SessScroll, 3)
+	if l.SessScroll > 0 {
+		l.Items = append(l.Items, stepRow("+sess:up/", "▲", l.SessScroll, "earlier session", "click or [ to scroll up"))
 	}
 	shown := 0
 	for i, r := range d.Rows {
 		l.Items = append(l.Items, heading(r, d.Layout.Gap(r.Profile, i+1), i, b.w))
 		for _, s := range r.Sessions {
-			b.n++
-			b.count(s)
-			mark := d.Unread[r.Profile+"/"+s.Name]
-			if mark != "" {
-				b.unread++
-			}
-			if sb != nil && (b.n <= l.SessScroll || b.n > l.SessScroll+visible) {
+			mark := b.note(r.Profile, s)
+			if b.n <= l.SessScroll || b.n > l.SessScroll+visible {
 				continue
 			}
-			lines := card(s, mark, d.Tick, sw, sb != nil)
-			if sb != nil {
-				lines[0] = append(lines[0], Span{" ", Plain}, sb.at(shown*3))
-				lines[1] = append(lines[1], Span{"  ", Plain}, sb.at(shown*3+1))
-				lines[2] = append(lines[2], Span{"  ", Plain}, sb.at(shown*3+2))
-			}
+			lines := card(s, mark, d.Tick, b.w-2, true)
+			lines[0] = append(lines[0], Span{" ", Plain}, sb.at(shown*3))
+			lines[1] = append(lines[1], Span{"  ", Plain}, sb.at(shown*3+1))
+			lines[2] = append(lines[2], Span{"  ", Plain}, sb.at(shown*3+2))
 			shown++
 			l.Items = append(l.Items, Item{Key: r.Profile + "/" + s.Name, Lines: lines})
 		}
 	}
-	if rest := total - l.SessScroll - visible; sb != nil && rest > 0 {
+	if rest := total - l.SessScroll - visible; rest > 0 {
 		l.Items = append(l.Items, stepRow("+sess:dn/", "▼", rest, "more session", "click or ] to scroll down"))
 	}
+}
+
+// note counts a session for the summary, shown or scrolled away, and returns why it is unread, if it is.
+func (b *sessions) note(profile string, s collect.Session) alert.Kind {
+	b.n++
+	b.count(s)
+	mark := b.d.Unread[profile+"/"+s.Name]
+	if mark != "" {
+		b.unread++
+	}
+	return mark
 }
 
 func (b *sessions) count(s collect.Session) {
@@ -271,49 +289,56 @@ func glyph(s collect.Session, mark alert.Kind, tick int) Span {
 // card is a session's three lines: its name with model and age; its task, or what it waits for; its branch and
 // repository. padded keeps the last line as wide as the others, for a scrollbar beside it.
 func card(s collect.Session, mark alert.Kind, tick, w int, padded bool) []Line {
-	age := Ago(s.IdleSecs)
-	right := age
-	if s.Model != "" {
-		right = s.Model + " · " + age
-	}
-	nameW := w - 8 - ansi.StringWidth(right)
-	l1 := Line{{" ", Plain}, glyph(s, mark, tick), {" ", Plain}}
-	if mark != "" {
-		nameW -= 2
-		l1 = append(l1, Span{"✱ ", BoldYellow})
-	}
-	l1 = append(l1, Span{fit(s.Name, nameW) + " ", Plain})
-	if s.Model != "" {
-		l1 = append(l1, Span{s.Model, Cyan}, Span{" · ", Dim})
-	}
-	l1 = append(l1, Span{age, Dim}, Span{" ", Plain})
-	if s.Attached > 0 {
-		l1 = append(l1, Span{"●", Green})
-	} else {
-		l1 = append(l1, Span{" ", Plain})
-	}
-
 	const indent = "     "
-	task := Span{fit("no task yet", w-6), Dim}
-	if s.WaitFor != "" {
-		task = Span{fit("⧗ "+s.WaitFor, w-6), Yellow}
-	} else if s.Title != "" {
-		task = Span{fit(s.Title, w-6), White}
-	}
-
-	where := s.Repo()
-	if s.Branch != "" {
-		where = "⎇ " + s.Branch
-		if s.Changed != "" && s.Changed != "0" {
-			where += " +" + s.Changed
-		}
-		where += " · " + s.Repo()
-	}
-	where = cut(where, w-6)
+	where := cut(place(s), w-6)
 	if padded {
 		where = fit(where, w-6)
 	}
-	return []Line{l1, {{indent, Plain}, task}, {{indent, Plain}, {where, Dim}}}
+	return []Line{cardHead(s, mark, tick, w), {{indent, Plain}, task(s, w-6)}, {{indent, Plain}, {where, Dim}}}
+}
+
+// cardHead is a card's first line: the state glyph, the unread mark, the name, then the model, the age and whether
+// a terminal is attached, at the right edge.
+func cardHead(s collect.Session, mark alert.Kind, tick, w int) Line {
+	age := Ago(s.IdleSecs)
+	right := Line{{age, Dim}, {" ", Plain}}
+	if s.Model != "" {
+		right = append(Line{{s.Model, Cyan}, {" · ", Dim}}, right...)
+	}
+	nameW := w - 7 - right.Width()
+	l := Line{{" ", Plain}, glyph(s, mark, tick), {" ", Plain}}
+	if mark != "" {
+		nameW -= 2
+		l = append(l, Span{"✱ ", BoldYellow})
+	}
+	l = append(append(l, Span{fit(s.Name, nameW) + " ", Plain}), right...)
+	if s.Attached > 0 {
+		return append(l, Span{"●", Green})
+	}
+	return append(l, Span{" ", Plain})
+}
+
+// task is a card's second line: the question it waits on, else what it is doing.
+func task(s collect.Session, w int) Span {
+	switch {
+	case s.WaitFor != "":
+		return Span{fit("⧗ "+s.WaitFor, w), Yellow}
+	case s.Title != "":
+		return Span{fit(s.Title, w), White}
+	}
+	return Span{fit("no task yet", w), Dim}
+}
+
+// place is a card's third line: the branch, the files changed, and the repository.
+func place(s collect.Session) string {
+	if s.Branch == "" {
+		return s.Repo()
+	}
+	where := "⎇ " + s.Branch
+	if s.Changed != "" && s.Changed != "0" {
+		where += " +" + s.Changed
+	}
+	return where + " · " + s.Repo()
 }
 
 var toneStyle = map[prs.Tone]Style{prs.Dim: Dim, prs.Good: Green, prs.Pending: Yellow, prs.Bad: Red}
@@ -324,47 +349,55 @@ func buildPRs(l *List, d Data, w int) {
 		return
 	}
 	all := d.PRs.PRs
-	total, visible := len(all), len(all)
-	if d.Layout.PRMax == 0 {
-		visible = 0
-	} else if total > d.Layout.PRMax {
-		visible = d.Layout.PRMax
-	}
+	total := len(all)
+	visible := prsVisible(total, d.Layout.PRMax)
 	l.PRScroll = clamp(d.PRScroll, 0, total-visible)
-	count := fmt.Sprintf("%d", total)
-	if visible == 0 {
-		count += " · collapsed"
-	} else if total > visible {
-		count = fmt.Sprintf("%d-%d/%d", l.PRScroll+1, l.PRScroll+visible, total)
-	}
-	who := fmt.Sprintf("%s · %s · %s ", d.PRs.Login, d.PRs.Source, count)
+	who := fmt.Sprintf("%s · %s · %s ", d.PRs.Login, d.PRs.Source, prCount(total, visible, l.PRScroll))
 	rule := strings.Repeat("─", max(w-ansi.StringWidth(" ↕ pull requests "+who)-1, 0))
 	l.Items = append(l.Items, Item{Key: "+pr/", Gap: d.Layout.PRGap, Lines: []Line{{{" ", Plain}, {"↕", Cyan}, {" ", Plain},
 		{"pull requests", Bold}, {" ", Plain}, {who + rule, Dim}}}})
 	if visible == 0 {
 		return
 	}
-	pw := w
-	var sb *bar
-	if total > visible {
-		pw = w - 2
-		nb := newBar(visible, total, l.PRScroll, 2)
-		sb = &nb
-		if l.PRScroll > 0 {
-			l.Items = append(l.Items, stepRow("+pr:up/", "▲", l.PRScroll, "earlier pull request", "click or [ to scroll up"))
+	if total == visible {
+		for _, p := range all {
+			l.Items = append(l.Items, Item{Key: "+pr/" + p.URL, Lines: prLines(p, d.Now, w, false)})
 		}
+		return
+	}
+	// More than fit: a scrollbar beside them, and a row to click above and below.
+	sb := newBar(visible, total, l.PRScroll, 2)
+	if l.PRScroll > 0 {
+		l.Items = append(l.Items, stepRow("+pr:up/", "▲", l.PRScroll, "earlier pull request", "click or [ to scroll up"))
 	}
 	for i, p := range all[l.PRScroll : l.PRScroll+visible] {
-		lines := prLines(p, d.Now, pw, sb != nil)
-		if sb != nil {
-			lines[0] = append(lines[0], Span{" ", Plain}, sb.at(i*2))
-			lines[1] = append(lines[1], Span{" ", Plain}, sb.at(i*2+1))
-		}
+		lines := prLines(p, d.Now, w-2, true)
+		lines[0] = append(lines[0], Span{" ", Plain}, sb.at(i*2))
+		lines[1] = append(lines[1], Span{" ", Plain}, sb.at(i*2+1))
 		l.Items = append(l.Items, Item{Key: "+pr/" + p.URL, Lines: lines})
 	}
-	if rest := total - l.PRScroll - visible; sb != nil && rest > 0 {
+	if rest := total - l.PRScroll - visible; rest > 0 {
 		l.Items = append(l.Items, stepRow("+pr:dn/", "▼", rest, "more pull request", "click or ] to scroll down"))
 	}
+}
+
+// prsVisible is how many pull requests show: all of them up to the layout's cap; a cap of 0 collapses the section.
+func prsVisible(total, cap int) int {
+	if cap == 0 {
+		return 0
+	}
+	return min(total, cap)
+}
+
+// prCount is the heading's count: 7, "7 · collapsed", or the window shown, 2-4/7.
+func prCount(total, visible, scroll int) string {
+	switch {
+	case visible == 0:
+		return fmt.Sprintf("%d · collapsed", total)
+	case total > visible:
+		return fmt.Sprintf("%d-%d/%d", scroll+1, scroll+visible, total)
+	}
+	return fmt.Sprintf("%d", total)
 }
 
 // prLines is a pull request's two lines: its mark, number, title and age; its repository, branch and status.

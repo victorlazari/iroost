@@ -120,68 +120,72 @@ func (m *Model) key(k string) tea.Cmd {
 	if m.locked {
 		return nil // only the mouse works: the footer's menu unlocks
 	}
-	id, key := m.opts.ID, m.selKey
-	switch k {
-	case "q", "esc":
-		return tea.Quit
-	case "up":
-		return m.moveTo(m.selIdx - 1)
-	case "down":
-		return m.moveTo(m.selIdx + 1)
-	case "pgup":
-		return m.page(-1)
-	case "pgdown":
-		return m.page(+1)
-	case "home", "alt+s":
-		return m.moveTo(0)
-	case "end":
-		return m.moveTo(len(m.list.Items) - 1)
-	case "alt+p":
-		if i := m.index("+pr/"); i >= 0 {
-			return m.moveTo(i)
+	if form, ok := verbKeys[k]; ok {
+		return m.verb(m.args(form)...)
+	}
+	if form, ok := quietKeys[k]; ok {
+		return m.quietly(m.args(form)...)
+	}
+	if act, ok := panelKeys[k]; ok {
+		return act(m)
+	}
+	return nil
+}
+
+// The keys that run a bin/iroost verb: ID is the panel's, KEY the highlighted row's. verbKeys take the terminal (a
+// menu, a prompt, the help); quietKeys need none.
+var (
+	verbKeys = map[string]string{
+		"m": "_menu ID KEY", "l": "_lmenu ID KEY", "p": "_pokemon ID KEY", "x": "_kill KEY ID", "w": "_web ID", "?": "_keyhelp",
+		"n": "_new opus ID KEY", "s": "_new sonnet ID KEY", "a": "_new agy ID KEY", "c": "_new opencode ID KEY",
+	}
+	quietKeys = map[string]string{"t": "_tab ID KEY", "o": "_open_url KEY", "f": "_full ID"}
+)
+
+// args fills a verb's form in. A row's key is one argument whatever it holds.
+func (m *Model) args(form string) []string {
+	args := strings.Fields(form)
+	for i, a := range args {
+		switch a {
+		case "ID":
+			args[i] = m.opts.ID
+		case "KEY":
+			args[i] = m.selKey
 		}
-	case "enter":
-		return m.enter(key)
-	case "r":
-		return m.startRefresh(loud)
-	case "m":
-		return m.verb("_menu", id, key)
-	case "l":
-		return m.verb("_lmenu", id, key)
-	case "p":
-		return m.verb("_pokemon", id, key)
-	case "n":
-		return m.verb("_new", "opus", id, key)
-	case "s":
-		return m.verb("_new", "sonnet", id, key)
-	case "a":
-		return m.verb("_new", "agy", id, key)
-	case "c":
-		return m.verb("_new", "opencode", id, key)
-	case "x":
-		return m.verb("_kill", key, id)
-	case "w":
-		return m.verb("_web", id)
-	case "?":
-		return m.verb("_keyhelp")
-	case "t":
-		return m.quietly("_tab", id, key)
-	case "o":
-		return m.quietly("_open_url", key)
-	case "f":
-		return m.quietly("_full", id)
-	case "alt+up", "shift+up":
-		return m.arrange(func() bool { return m.move(-1) })
-	case "alt+down", "shift+down":
-		return m.arrange(func() bool { return m.move(+1) })
-	case "+", "=":
-		return m.arrange(func() bool { return m.space(+1) })
-	case "-":
-		return m.arrange(func() bool { return m.space(-1) })
-	case "[":
-		return m.scroll(key, -1)
-	case "]":
-		return m.scroll(key, +1)
+	}
+	return args
+}
+
+// The keys the panel answers itself.
+var panelKeys = map[string]func(*Model) tea.Cmd{
+	"q":      func(*Model) tea.Cmd { return tea.Quit },
+	"esc":    func(*Model) tea.Cmd { return tea.Quit },
+	"up":     func(m *Model) tea.Cmd { return m.moveTo(m.selIdx - 1) },
+	"down":   func(m *Model) tea.Cmd { return m.moveTo(m.selIdx + 1) },
+	"pgup":   func(m *Model) tea.Cmd { return m.page(-1) },
+	"pgdown": func(m *Model) tea.Cmd { return m.page(+1) },
+	"home":   func(m *Model) tea.Cmd { return m.moveTo(0) },
+	"alt+s":  func(m *Model) tea.Cmd { return m.moveTo(0) },
+	"end":    func(m *Model) tea.Cmd { return m.moveTo(len(m.list.Items) - 1) },
+	"alt+p":  (*Model).toPRs,
+	"enter":  func(m *Model) tea.Cmd { return m.enter(m.selKey) },
+	"r":      func(m *Model) tea.Cmd { return m.startRefresh(loud) },
+	// The layout: move a profile or the pull requests, add or remove space, scroll a section.
+	"alt+up":     func(m *Model) tea.Cmd { return m.arrange(m.move(-1)) },
+	"shift+up":   func(m *Model) tea.Cmd { return m.arrange(m.move(-1)) },
+	"alt+down":   func(m *Model) tea.Cmd { return m.arrange(m.move(+1)) },
+	"shift+down": func(m *Model) tea.Cmd { return m.arrange(m.move(+1)) },
+	"+":          func(m *Model) tea.Cmd { return m.arrange(m.space(+1)) },
+	"=":          func(m *Model) tea.Cmd { return m.arrange(m.space(+1)) },
+	"-":          func(m *Model) tea.Cmd { return m.arrange(m.space(-1)) },
+	"[":          func(m *Model) tea.Cmd { return m.scroll(m.selKey, -1) },
+	"]":          func(m *Model) tea.Cmd { return m.scroll(m.selKey, +1) },
+}
+
+// toPRs puts the highlight on the pull requests' heading.
+func (m *Model) toPRs() tea.Cmd {
+	if i := m.index("+pr/"); i >= 0 {
+		return m.moveTo(i)
 	}
 	return nil
 }
@@ -225,8 +229,8 @@ func (m *Model) scroll(key string, delta int) tea.Cmd {
 }
 
 // arrange applies a layout change and saves it.
-func (m *Model) arrange(change func() bool) tea.Cmd {
-	if !change() {
+func (m *Model) arrange(changed bool) tea.Cmd {
+	if !changed {
 		return nil
 	}
 	w, l := m.world, m.layout

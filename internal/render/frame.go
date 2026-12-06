@@ -147,20 +147,13 @@ func (l List) Frame(v View) Frame {
 
 	height := ListHeight(v.Height)
 	f.Offset = min(max(v.Offset, 0), l.MaxOffset(v.Height))
-	n := 0 // the list line being laid out
-	for i, it := range l.Items {
-		for g := 0; g < it.Gap; g, n = g+1, n+1 {
-			if n >= f.Offset && n < f.Offset+height {
-				add("", i)
-			}
+	l.window(f.Offset, height, func(item int, ln Line) {
+		if ln == nil {
+			add("", item) // an item's gap: never highlighted
+			return
 		}
-		for _, ln := range it.Lines {
-			if n >= f.Offset && n < f.Offset+height {
-				add(row(ln, v.Width, i == v.Selected), i)
-			}
-			n++
-		}
-	}
+		add(row(ln, v.Width, item == v.Selected), item)
+	})
 	for len(f.Lines) < min(headerLines+height, v.Height) {
 		add("", -1)
 	}
@@ -170,6 +163,21 @@ func (l List) Frame(v View) Frame {
 		add("", -1)
 	}
 	return f
+}
+
+// window calls emit for each of the list's lines from offset on, height of them at most, with the item it belongs
+// to. A blank line above an item (its gap) is a nil line of that item.
+func (l List) window(offset, height int, emit func(item int, ln Line)) {
+	n := 0
+	for i, it := range l.Items {
+		lines := append(make([]Line, it.Gap, it.Gap+len(it.Lines)), it.Lines...)
+		for _, ln := range lines {
+			if n >= offset && n < offset+height {
+				emit(i, ln)
+			}
+			n++
+		}
+	}
 }
 
 // ItemAt returns the item drawn on screen line y.

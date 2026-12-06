@@ -95,12 +95,7 @@ func (t Tracker) Track(rows []collect.Rows, current string, snap time.Time, seed
 		return nil, false
 	}
 	defer t.Store.unlock()
-	at := float64(snap.UnixNano()) / 1e9
-	type write struct {
-		profile, name string
-		s             collect.Session
-	}
-	var keep []write
+	pass := tracking{t: t, at: float64(snap.UnixNano()) / 1e9, current: current, seeded: seeded}
 	for _, r := range rows {
 		if r.Health != collect.Online {
 			continue
@@ -108,31 +103,51 @@ func (t Tracker) Track(rows []collect.Rows, current string, snap time.Time, seed
 		live := map[string]bool{}
 		for _, s := range r.Sessions {
 			live[fileName(s.Name)] = true
-			key := r.Profile + "/" + s.Name
-			if key == current {
-				t.Store.Read(r.Profile, s.Name)
-			}
-			prev := t.Store.seen(r.Profile, s.Name, t.Now())
-			if prev.at > at {
-				continue // a newer refresh already recorded it
-			}
-			if seeded || !prev.fresh {
-				keep = append(keep, write{r.Profile, s.Name, s})
-			}
-			k := judge(prev, s)
-			if k == "" || !seeded {
-				continue
-			}
-			alerts = append(alerts, newAlert(k, r.Profile, s))
-			if key != current {
-				t.Store.markUnread(r.Profile, s.Name, k)
-			}
+			pass.session(r.Profile, s)
 		}
 		t.Store.sweep(r.Profile, live)
 	}
 	// The new states are kept last: a refresh killed before here repeats an alert, never loses one.
-	for _, w := range keep {
-		t.Store.writeSeen(w.profile, w.name, at, w.s, t.Now())
+	for _, w := range pass.keep {
+		t.Store.writeSeen(w.profile, w.s.Name, pass.at, w.s, t.Now())
 	}
-	return alerts, true
+	return pass.alerts, true
+}
+
+// tracking is one refresh being compared with the recorded states.
+type tracking struct {
+	t       Tracker
+	at      float64 // when the refresh started, in seconds
+	current string  // the session in the viewer
+	seeded  bool
+	alerts  []Alert
+	keep    []seenWrite
+}
+
+type seenWrite struct {
+	profile string
+	s       collect.Session
+}
+
+// session compares one session with its recorded state.
+func (p *tracking) session(profile string, s collect.Session) {
+	store, key := p.t.Store, profile+"/"+s.Name
+	if key == p.current {
+		store.Read(profile, s.Name)
+	}
+	prev := store.seen(profile, s.Name, p.t.Now())
+	if prev.at > p.at {
+		return // a newer refresh already recorded it
+	}
+	if p.seeded || !prev.fresh {
+		p.keep = append(p.keep, seenWrite{profile, s})
+	}
+	k := judge(prev, s)
+	if k == "" || !p.seeded {
+		return
+	}
+	p.alerts = append(p.alerts, newAlert(k, profile, s))
+	if key != p.current {
+		store.markUnread(profile, s.Name, k)
+	}
 }
