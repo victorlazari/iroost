@@ -14,6 +14,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/cli"
 	"github.com/victorlazari/iroost/internal/clip"
+	"github.com/victorlazari/iroost/internal/tmuxctl"
 )
 
 // Notify shows one alert of the remote (a login, a lockout, why it turned off) on this computer: a title, a
@@ -70,7 +71,7 @@ func newSystem(e *cli.Env) *system {
 	if bin == "" {
 		bin = tailscaleBin(exec.LookPath, head2, executable)
 	}
-	socket := orDefault(e.Getenv("IROOST_TMUX_SOCKET"), "iroost")
+	socket := tmuxctl.Socket(e.Getenv)
 	return &system{e: e, rdir: filepath.Join(e.Paths.State, "remote"), goos: runtime.GOOS, now: time.Now, sleep: time.Sleep,
 		args: psArgs, me: os.Getpid(), root: os.Geteuid() == 0, tsBin: bin,
 		signal: func(pid int, sig syscall.Signal) { _ = syscall.Kill(pid, sig) },
