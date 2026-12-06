@@ -59,13 +59,14 @@ type box struct {
 	adopter  func() int // the process that takes orphans in
 	alive    func(pid int) bool
 	forever  func() bool // false ends the viewer's loop: a test's way out
+	exit     func(code int)
 }
 
 func system(e *cli.Env) *box {
 	host := machine.Host{Home: e.Home}
 	b := &box{e: e, goos: runtime.GOOS, pid: os.Getpid(), sleep: time.Sleep, now: time.Now, has: onPath,
 		signal: syscall.Kill, replace: become, environ: os.Environ, procs: processes, adopter: adopter, alive: running,
-		forever: func() bool { return true }}
+		forever: func() bool { return true }, exit: os.Exit}
 	saved, _ := os.ReadFile(filepath.Join(e.Paths.Config, "pokemon"))
 	b.sizes = settings(e.Getenv, string(saved), onPath)
 	b.tmux = func(args ...string) (string, error) { return output(nil, tmuxctl.Argv(e.Getenv, args...)...) }

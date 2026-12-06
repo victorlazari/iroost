@@ -2,6 +2,7 @@ package layout
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -293,7 +294,7 @@ func TestABrowsersLayoutKeepsItsPickAndNamesItWithItsState(t *testing.T) {
 	w.write("7", "remote", "../../x")
 	os.MkdirAll(w.state("remote"), 0o755)
 	w.remoteLast("7", "mac/s1")
-	if exists(w.state("x.last")) {
+	if exists(filepath.Join(w.e.Home, "x.last")) {
 		t.Error("a remote's mark is a UUID, never a path")
 	}
 }

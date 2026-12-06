@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -44,9 +43,6 @@ ps -o ppid= -p $$ | tr -d " "`
 // adopter is the process an orphan's parent becomes: PID 1, or on Linux the user's service manager when it adopts
 // orphans (systemd --user). Found by leaving a process of our own behind and reading who took it.
 func adopter() int {
-	if runtime.GOOS == "darwin" {
-		return 1
-	}
 	out, _ := exec.Command("sh", "-c", `sh -c "$0" sh $$ &`, orphanScript).Output()
 	if pid, err := strconv.Atoi(strings.TrimSpace(string(out))); err == nil && pid > 0 {
 		return pid

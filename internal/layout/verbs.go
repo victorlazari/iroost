@@ -24,23 +24,24 @@ func Verbs() map[string]cli.Verb {
 	}
 }
 
-// ended runs do when this process is told to end (its window closed, `iroost close`), then ends it. The second
-// it waits is the panel's, to put its terminal back first.
-func ended(do func(), wait time.Duration) {
+// ended runs do when this process is told to end (its window closed, `iroost close`), then ends it. The wait is the
+// panel's, to put its terminal back first.
+func ended(do func(), wait time.Duration, exit func(code int)) {
 	told := make(chan os.Signal, 1)
 	signal.Notify(told, syscall.SIGHUP, syscall.SIGTERM, syscall.SIGINT)
 	go func() {
 		<-told
+		signal.Stop(told)
 		do()
 		time.Sleep(wait)
-		os.Exit(0)
+		exit(0)
 	}()
 }
 
 // closing: a panel that is ended closes its viewer too, as one that is closed with q does.
 func closing(panel func(*box, []string) int) func(*box, []string) int {
 	return func(b *box, args []string) int {
-		ended(func() { b.quit(args) }, time.Second)
+		ended(func() { b.quit(args) }, time.Second, b.exit)
 		return panel(b, args)
 	}
 }
@@ -48,7 +49,7 @@ func closing(panel func(*box, []string) int) func(*box, []string) int {
 // tidy: a viewer that is ended leaves none of its files.
 func tidy(viewer func(*box, []string) int) func(*box, []string) int {
 	return func(b *box, args []string) int {
-		ended(func() { b.remove(arg(args, 0), viewerFiles...) }, 0)
+		ended(func() { b.remove(arg(args, 0), viewerFiles...) }, 0, b.exit)
 		return viewer(b, args)
 	}
 }
