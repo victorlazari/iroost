@@ -59,12 +59,16 @@ type Profile struct {
 	Root  string
 	Repos string
 	Only  string // list only the sessions inside this folder
+	// The agents' programs on that machine: a path, or a name found on its PATH. Only Claude is required there.
+	Claude   string
+	Agy      string
+	Opencode string
 }
 
 // Parse reads a profile's KEY=value lines as data. A leading ~ in key= is home; other paths keep theirs, because
 // the profile's own machine expands them.
 func Parse(name string, r io.Reader, home string) (Profile, error) {
-	p := Profile{Name: name}
+	p := Profile{Name: name, Claude: "claude", Agy: "agy", Opencode: "opencode"}
 	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		k, v, _ := strings.Cut(sc.Text(), "=")
@@ -101,6 +105,12 @@ func (p *Profile) set(k, v, home string) {
 		p.Repos = v
 	case "only":
 		p.Only = v
+	case "claude":
+		p.Claude = v
+	case "agy":
+		p.Agy = v
+	case "opencode":
+		p.Opencode = v
 	}
 }
 

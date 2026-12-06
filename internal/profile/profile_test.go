@@ -31,7 +31,8 @@ func TestParseReadsKeyValueLinesAsData(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Profile{Name: "srv", Type: SSH, Host: "ubuntu@203.0.113.10", Key: "/h/.ssh/k", Port: "2222", Repos: "~/r", Root: "~/r", Only: "~/r=x"}
+	want := Profile{Name: "srv", Type: SSH, Host: "ubuntu@203.0.113.10", Key: "/h/.ssh/k", Port: "2222", Repos: "~/r", Root: "~/r", Only: "~/r=x",
+		Claude: "/bin/claude", Agy: "agy", Opencode: "opencode"}
 	if p != want {
 		t.Fatalf("got %+v\nwant %+v", p, want)
 	}
