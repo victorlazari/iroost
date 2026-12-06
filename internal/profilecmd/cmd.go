@@ -49,18 +49,11 @@ func Verbs() map[string]cli.Verb {
 	}}
 }
 
-func word(args []string, i int) string {
-	if i < len(args) {
-		return args[i]
-	}
-	return ""
-}
-
 func (c cmd) profile(args []string) int {
 	c.in = bufio.NewReader(c.e.Stdin)
 	subs := map[string]func([]string) int{"": c.list, "list": c.list, "ls": c.list, "show": c.show, "add": c.add, "edit": c.edit,
 		"test": c.test, "remove": c.remove, "rm": c.remove}
-	sub, ok := subs[word(args, 0)]
+	sub, ok := subs[cli.Arg(args, 0)]
 	if !ok {
 		fmt.Fprint(c.e.Stdout, help)
 		return 0
@@ -106,7 +99,7 @@ func onlyPart(only string) string {
 }
 
 func (c cmd) show(args []string) int {
-	if _, err := c.load(word(args, 0)); err != nil {
+	if _, err := c.load(cli.Arg(args, 0)); err != nil {
 		return c.e.Die("%v", err)
 	}
 	c.say("# %s", c.path(args[0]))
@@ -120,7 +113,7 @@ func (c cmd) show(args []string) int {
 }
 
 func (c cmd) remove(args []string) int {
-	name := word(args, 0)
+	name := cli.Arg(args, 0)
 	if !fileName.MatchString(name) || os.Remove(c.path(name)) != nil {
 		return c.e.Die("no profile '%s'", name)
 	}
@@ -132,7 +125,7 @@ func (c cmd) remove(args []string) int {
 var fileName = regexp.MustCompile(`^[^/]+$`)
 
 func (c cmd) test(args []string) int {
-	p, err := c.load(word(args, 0))
+	p, err := c.load(cli.Arg(args, 0))
 	if err != nil {
 		return c.e.Die("%v", err)
 	}

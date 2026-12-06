@@ -286,3 +286,39 @@ func TestRunSaysWhatIsWrongAndStartsNothing(t *testing.T) {
 		t.Fatalf("no claude: code %d, said %q", code, said(d.e))
 	}
 }
+
+func TestTheRealComputerBehindRun(t *testing.T) {
+	t.Setenv("TMUX", "/x,1,0")
+	t.Setenv("IROOST_T", "1")
+	keeps := func(env []string, kv string) bool {
+		for _, e := range env {
+			if e == kv {
+				return true
+			}
+		}
+		return false
+	}
+	if env := environ(false); keeps(env, "TMUX=/x,1,0") || !keeps(env, "IROOST_T=1") {
+		t.Error("outside tmux: TMUX goes, the rest stays")
+	}
+	if !keeps(environ(true), "TMUX=/x,1,0") {
+		t.Error("inside tmux: TMUX stays")
+	}
+	if out, err := apart("sh", "-c", `printf %s "${TMUX-unset}"`).Output(); err != nil || string(out) != "unset" {
+		t.Errorf("a command apart saw TMUX=%q (%v)", out, err)
+	}
+	dir := t.TempDir()
+	if !isDir(dir, ".") || !isDir("/nowhere", dir) || isDir(dir, "nope") || isDir(dir, "/nowhere") {
+		t.Error("isDir reads a relative path from the folder iroost was started in")
+	}
+	if w, h := size(); w <= 0 || h <= 0 { // a test has no terminal: tmux's usual size
+		t.Errorf("size %d by %d", w, h)
+	}
+	if err := become([]string{"/nowhere/claude"}, true); err == nil {
+		t.Error("a program that is not there cannot be run")
+	}
+	e, out, _ := world(t, "type=local\nrepos=HOME/repos\n")
+	if code := run(e, []string{"--agy", "--opencode"}); code != 1 || out.String() != "iroost: run: choose either --agy or --opencode\n" {
+		t.Errorf("the command is wired: code %d, %q", code, out)
+	}
+}

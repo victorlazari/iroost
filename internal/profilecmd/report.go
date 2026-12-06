@@ -40,20 +40,11 @@ func (r Report) OK() bool {
 	return r.Reached
 }
 
-func or(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
 // Test reaches the profile's machine and looks for tmux, the agents and the folders.
 func Test(ctx context.Context, e *cli.Env, p profile.Profile) Report {
 	r := Report{Profile: p}
 	out, errs, err := machine.Host{Home: e.Home}.Both(ctx, p, scripts.Exp+scripts.ProfileTest,
-		or(p.Claude, "claude"), or(p.Repos, "~"), or(p.Root, p.Repos, "~"), or(p.Opencode, "opencode"), or(p.Agy, "agy"))
+		cli.First(p.Claude, "claude"), cli.First(p.Repos, "~"), cli.First(p.Root, p.Repos, "~"), cli.First(p.Opencode, "opencode"), cli.First(p.Agy, "agy"))
 	if err != nil {
 		r.UnknownHost = machine.UnknownHost(errs)
 		r.Err = strings.TrimSpace(out + errs)

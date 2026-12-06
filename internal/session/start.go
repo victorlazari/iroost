@@ -57,23 +57,6 @@ func startProblem(model, name string) string {
 	return ""
 }
 
-// word is args[i], or nothing when there are fewer.
-func word(args []string, i int) string {
-	if i < len(args) {
-		return args[i]
-	}
-	return ""
-}
-
-func or(values ...string) string {
-	for _, v := range values {
-		if v != "" {
-			return v
-		}
-	}
-	return ""
-}
-
 // code is a finished command's exit code.
 func code(err error) int {
 	var exit *exec.ExitError
@@ -89,23 +72,23 @@ func code(err error) int {
 // start: PROFILE opus|sonnet|agy|opencode|term NAME [the agent's args]. It prints what the machine says while the
 // session starts: its folder, a trusted repository, Claude's Remote Control link.
 func start(e *cli.Env, args []string) int {
-	p, err := profile.Load(e.Paths.Profiles, word(args, 0), e.Home)
+	p, err := profile.Load(e.Paths.Profiles, cli.Arg(args, 0), e.Home)
 	if err != nil {
 		return e.Die("%v", err)
 	}
-	model, name := word(args, 1), word(args, 2)
+	model, name := cli.Arg(args, 1), cli.Arg(args, 2)
 	if problem := startProblem(model, name); problem != "" {
 		return e.Die("%s", problem)
 	}
 	cmd, agent := startCommand(p, model, name, args[3:], e.Getenv("IROOST_PROMPT"))
 	fmt.Fprintf(e.Stdout, "starting: %s on %s\n", name, p.Name)
 	return code(machine.Host{Home: e.Home}.Exec(context.Background(), p, e.Stdout, e.Stderr, scripts.Exp+scripts.Start,
-		name, cmd, or(p.Root, p.Repos, "~"), p.Repos, model, agent, e.Getenv("IROOST_DIR")))
+		name, cmd, cli.First(p.Root, p.Repos, "~"), p.Repos, model, agent, e.Getenv("IROOST_DIR")))
 }
 
 // attach: PROFILE NAME. This terminal into a session (Ctrl-b d leaves it).
 func attach(e *cli.Env, args []string) int {
-	if word(args, 1) == "" {
+	if cli.Arg(args, 1) == "" {
 		return e.Die("usage: iroost attach PROFILE NAME")
 	}
 	p, err := profile.Load(e.Paths.Profiles, args[0], e.Home)

@@ -1,6 +1,7 @@
 package profilecmd
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -31,7 +32,7 @@ func flags(args []string) (p profile.Profile, force bool, err error) {
 				p.Type = profile.SSH
 			}
 			i++
-			*value[a] = word(args, i)
+			*value[a] = cli.Arg(args, i)
 		case a == "--root" || a == "--only":
 			return p, false, fmt.Errorf("profile add: --root and --only are gone: a profile opens and lists sessions inside --repos")
 		default:
@@ -110,39 +111,51 @@ func problem(p profile.Profile) string {
 	return ""
 }
 
-// add makes a profile: guided with no arguments, else from its flags. The profile is tested before it is saved: a
-// typo leaves nothing behind, so the same command, corrected, never finds that the name "exists".
-func (c cmd) add(args []string) int {
-	var p profile.Profile
-	var force bool
-	var err error
+// asked is the profile add was asked for: guided with no arguments, else from its flags.
+func (c cmd) asked(args []string) (p profile.Profile, force bool, err error) {
 	if len(args) == 0 {
-		p, err = c.guided()
-		if err != nil {
-			return c.e.Die("profile add: %v", err)
+		if p, err = c.guided(); err != nil {
+			err = fmt.Errorf("profile add: %w", err)
 		}
-	} else {
-		if p, force, err = flags(args); err != nil {
-			return c.e.Die("%v", err)
-		}
-		var why string
-		if p.Name, why = c.clean(p.Name); why != "" {
-			return c.e.Die("%s", why)
-		}
+		return p, false, err
+	}
+	if p, force, err = flags(args); err != nil {
+		return p, force, err
+	}
+	var why string
+	if p.Name, why = c.clean(p.Name); why != "" {
+		err = errors.New(why)
+	}
+	return p, force, err
+}
+
+// programs fills in the agents add was not told: paths that work without a login shell, since tmux starts them
+// with a bare PATH. found is false only when the machine answered and has no Claude Code.
+func (c cmd) programs(p *profile.Profile) (found bool) {
+	if p.Claude != "" && p.Agy != "" && p.Opencode != "" {
+		return true
+	}
+	there, reached := c.agents(*p)
+	p.Claude, p.Agy, p.Opencode = cli.First(p.Claude, there["claude"]), cli.First(p.Agy, there["agy"]), cli.First(p.Opencode, there["opencode"])
+	found = p.Claude != "" || !reached
+	p.Claude = cli.First(p.Claude, "claude") // not reached: the test says why
+	return found
+}
+
+// add makes a profile. It is tested before it is saved: a typo leaves nothing behind, so the same command,
+// corrected, never finds that the name "exists".
+func (c cmd) add(args []string) int {
+	p, force, err := c.asked(args)
+	if err != nil {
+		return c.e.Die("%v", err)
 	}
 	p.Key = c.home(p.Key)
 	if why := problem(p); why != "" {
 		return c.e.Die("%s", why)
 	}
 	p.Only = p.Repos
-	// Paths to claude, agy and opencode that work without a login shell: tmux starts them with a bare PATH.
-	if p.Claude == "" || p.Agy == "" || p.Opencode == "" {
-		found, reached := c.agents(p)
-		p.Claude, p.Agy, p.Opencode = or(p.Claude, found["claude"]), or(p.Agy, found["agy"]), or(p.Opencode, found["opencode"])
-		if reached && p.Claude == "" && !force {
-			return c.e.Die("Claude Code not found on that machine (install it there, or pass --claude PATH)")
-		}
-		p.Claude = or(p.Claude, "claude") // not reached: the test below says why
+	if !c.programs(&p) && !force {
+		return c.e.Die("Claude Code not found on that machine (install it there, or pass --claude PATH)")
 	}
 	failed := c.report(p)
 	if failed != 0 && !force {

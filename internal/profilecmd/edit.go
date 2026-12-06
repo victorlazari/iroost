@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/victorlazari/iroost/internal/alert"
+	"github.com/victorlazari/iroost/internal/cli"
 	"github.com/victorlazari/iroost/internal/profile"
 )
 
@@ -47,7 +48,7 @@ func was(old profile.Profile, repos string) string {
 	if len(parts) == 2 {
 		return parts[0] + ", " + parts[1]
 	}
-	return or(parts...)
+	return cli.First(parts...)
 }
 
 // answers asks edit's questions into p, each showing its current value.
@@ -89,7 +90,7 @@ func (c cmd) answers(p *profile.Profile) error {
 // stay; a missing agy= or opencode= is looked up as add does. A new name writes the new file, then removes the old
 // one and moves the panel's state to it.
 func (c cmd) edit(args []string) int {
-	old, err := c.load(word(args, 0))
+	old, err := c.load(cli.Arg(args, 0))
 	if err != nil {
 		return c.e.Die("%v", err)
 	}

@@ -28,7 +28,7 @@ func parse(args []string) (o options, rest []string) {
 		a := args[0]
 		switch {
 		case value[a] != nil:
-			*value[a] = word(args, 1)
+			*value[a] = cli.Arg(args, 1)
 			args = args[min(2, len(args)):]
 		case flag[a] != nil:
 			*flag[a] = true
@@ -91,7 +91,7 @@ var (
 // plain reports whether the agent's args are not a conversation (print mode, help, version, a subcommand): those
 // run here, without a session.
 func (o options) plain(rest []string, isDir func(string) bool) bool {
-	first := word(rest, 0)
+	first := cli.Arg(rest, 0)
 	switch o.agent() {
 	case "opencode": // any lowercase word that is not a path or a folder is one of its subcommands (run, session...)
 		return has(rest, helps) || first != "" && strings.ContainsAny(first[:1], lowerLetters) && !strings.Contains(first, "/") && !isDir(first)
@@ -111,7 +111,7 @@ func (o options) plainArgv(program string, rest []string) []string {
 		if o.model != "" {
 			argv = append(argv, "--model", o.model)
 		}
-		argv = append(argv, "--dangerously-skip-permissions", "--effort", or(o.effort, "medium"))
+		argv = append(argv, "--dangerously-skip-permissions", "--effort", cli.First(o.effort, "medium"))
 	}
 	return append(argv, rest...)
 }
@@ -130,14 +130,14 @@ func (o options) command(program, name string, rest []string) string {
 	if o.model != "" {
 		p += " --model " + quote(o.model)
 	}
-	p += " --dangerously-skip-permissions --effort " + quote(or(o.effort, "medium")) + " --remote-control " + quote(name)
+	p += " --dangerously-skip-permissions --effort " + quote(cli.First(o.effort, "medium")) + " --remote-control " + quote(name)
 	return keep("Claude", p+with(rest...), p+" --continue")
 }
 
 // freeName is the session's name: the one asked for, else this folder's, with what tmux cannot hold made dashes:
 // lerian-clients, then lerian-clients-2 when that one is taken.
 func freeName(asked, dir string, taken func(string) bool) string {
-	base := strings.NewReplacer(".", "-", ":", "-", "/", "-", "|", "-").Replace(or(asked, filepath.Base(dir)))
+	base := strings.NewReplacer(".", "-", ":", "-", "/", "-", "|", "-").Replace(cli.First(asked, filepath.Base(dir)))
 	name := base
 	for n := 2; taken(name); n++ {
 		name = base + "-" + strconv.Itoa(n)
@@ -175,6 +175,13 @@ func (r runner) run(args []string) int {
 		o.command(program, name, rest)); err != nil {
 		return r.e.Die("cannot start tmux")
 	}
+	r.mark(o, name)
+	r.shell(scripts.Clip)
+	return r.enter(name)
+}
+
+// mark keeps on the session what the panel shows of it.
+func (r runner) mark(o options, name string) {
 	on := "=" + name + ":"
 	r.tmux("set-option", "-t", on, "window-size", "smallest")
 	// The terminal's title is the session's name (it follows a rename), not the process and command line.
@@ -187,9 +194,12 @@ func (r runner) run(args []string) int {
 	if shown != "" {
 		r.tmux("set-option", "-t", on, "@iroost_model", shown)
 	}
-	r.shell(scripts.Clip)
-	// Already inside this machine's own tmux: switch to the session; anywhere else, attach to it.
-	socket, _ := r.tmux("display", "-p", "-t", on, "#{socket_path}")
+}
+
+// enter puts this terminal into the session. Already inside this machine's own tmux: switch to it; anywhere else,
+// attach to it.
+func (r runner) enter(name string) int {
+	socket, _ := r.tmux("display", "-p", "-t", "="+name+":", "#{socket_path}")
 	if inside, _, _ := strings.Cut(r.e.Getenv("TMUX"), ","); inside != "" && inside == strings.TrimSpace(socket) {
 		return r.become([]string{"tmux", "switch-client", "-t", "=" + name}, true)
 	}
@@ -214,40 +224,51 @@ func outside(env []string) []string {
 	return out
 }
 
+// environ is this process's environment; outside the tmux it may be running in unless tmux says to keep it.
+func environ(tmux bool) []string {
+	if tmux {
+		return os.Environ()
+	}
+	return outside(os.Environ())
+}
+
 // become replaces this process with argv.
 func become(argv []string, tmux bool) error {
 	path, err := exec.LookPath(argv[0])
 	if err != nil {
 		return err
 	}
-	env := os.Environ()
-	if !tmux {
-		env = outside(env)
+	return syscall.Exec(path, argv, environ(tmux))
+}
+
+// apart is a command outside the tmux iroost may be running in.
+func apart(name string, args ...string) *exec.Cmd {
+	c := exec.Command(name, args...)
+	c.Env = environ(false)
+	return c
+}
+
+// isDir reports whether path, read from the folder dir, is a folder.
+func isDir(dir, path string) bool {
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(dir, path)
 	}
-	return syscall.Exec(path, argv, env)
+	st, err := os.Stat(path)
+	return err == nil && st.IsDir()
+}
+
+// size is the terminal's, for the new session; tmux's usual 200 by 50 when it cannot be read.
+func size() (columns, lines int) {
+	if w, h, err := term.GetSize(os.Stdout.Fd()); err == nil && w > 0 && h > 0 {
+		return w, h
+	}
+	return 200, 50
 }
 
 func run(e *cli.Env, args []string) int {
-	apart := func(name string, args ...string) *exec.Cmd {
-		c := exec.Command(name, args...)
-		c.Env = outside(os.Environ())
-		return c
-	}
-	return runner{e: e, look: exec.LookPath, exec: become,
-		tty: term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd()),
-		isDir: func(p string) bool {
-			if !filepath.IsAbs(p) {
-				p = filepath.Join(e.Dir, p)
-			}
-			st, err := os.Stat(p)
-			return err == nil && st.IsDir()
-		},
-		size: func() (int, int) {
-			if w, h, err := term.GetSize(os.Stdout.Fd()); err == nil && w > 0 && h > 0 {
-				return w, h
-			}
-			return 200, 50
-		},
+	return runner{e: e, look: exec.LookPath, exec: become, size: size,
+		tty:   term.IsTerminal(os.Stdin.Fd()) && term.IsTerminal(os.Stdout.Fd()),
+		isDir: func(p string) bool { return isDir(e.Dir, p) },
 		tmux: func(args ...string) (string, error) {
 			out, err := apart("tmux", args...).Output()
 			return string(out), err
