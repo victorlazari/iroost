@@ -5,6 +5,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -26,7 +27,9 @@ type config struct {
 	options panel.Options
 	paths   profile.Paths
 	home    string
-	self    string // bin/iroost
+	self    string             // bin/iroost
+	list    *panel.ListOptions // print the list (iroost list, iroost prs) in place of running the panel
+	prsOnly bool
 }
 
 // A panel's ID names files in the state folder: digits from `iroost open`, never a path.
@@ -37,20 +40,29 @@ func settings(args []string, getenv func(string) string) (config, error) {
 	fs := flag.NewFlagSet("iroost-panel", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	id := fs.String("id", "", "the panel's ID")
+	list := fs.Bool("list", false, "print the sessions and the pull requests, and exit")
+	prsOnly := fs.Bool("prs", false, "print the pull requests, asked for now, and exit")
+	width := fs.Int("width", 56, "the columns --list and --prs print for")
 	if err := fs.Parse(args); err != nil {
 		return config{}, err
 	}
-	c := config{home: getenv("HOME"), self: getenv("IROOST_SELF"), paths: profile.PathsFromEnv(getenv)}
+	c := config{home: getenv("HOME"), self: getenv("IROOST_SELF"), paths: profile.PathsFromEnv(getenv), prsOnly: *prsOnly}
+	prs := getenv("IROOST_PRS") != "0"
+	if *list || *prsOnly {
+		c.list = &panel.ListOptions{Width: *width, PRs: prs, Fresh: *prsOnly}
+	}
 	switch {
+	case c.home == "":
+		return config{}, errors.New("HOME is not set")
+	case c.list != nil:
+		return c, nil
 	case !idForm.MatchString(*id):
 		return config{}, errors.New("--id ID is required (iroost open starts the panel)")
 	case c.self == "":
 		return config{}, errors.New("IROOST_SELF must name bin/iroost (iroost open starts the panel)")
-	case c.home == "":
-		return config{}, errors.New("HOME is not set")
 	}
 	lines, _ := strconv.Atoi(getenv("IROOST_WHEEL_LINES")) // not a number: 0
-	c.options = panel.Options{ID: *id, Motion: getenv("IROOST_MOTION") != "off", PRs: getenv("IROOST_PRS") != "0",
+	c.options = panel.Options{ID: *id, Motion: getenv("IROOST_MOTION") != "off", PRs: prs,
 		MenuLeft: getenv("IROOST_MENU_BUTTON") == "left", WheelLines: max(lines, 1),
 		Music: runtime.GOOS == "darwin" && getenv("IROOST_SPOTIFY") != "off"}
 	return c, nil
@@ -70,9 +82,13 @@ func run(args []string, getenv func(string) string, stderr io.Writer, start func
 	return 0
 }
 
-// start runs the panel on this terminal until it is closed.
+// start runs the panel on this terminal until it is closed, or prints the list.
 func start(c config) error {
 	world := legacy.New(c.paths, c.home, c.options.ID, c.self)
+	if c.list != nil {
+		_, err := os.Stdout.WriteString(panel.List(context.Background(), world, *c.list).Print(c.prsOnly))
+		return err
+	}
 	var opts []tea.ProgramOption
 	if world.Pictures() {
 		// A picture's cells name it by their foreground color: on a terminal taken for a 256-color one, the color

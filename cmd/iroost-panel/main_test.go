@@ -91,3 +91,24 @@ func TestRunSaysWhatIsWrongAndExitsNonZero(t *testing.T) {
 		t.Fatalf("a panel that fails: code %d, stderr %q", code, errs.String())
 	}
 }
+
+func TestListAndPrsNeedNoPanel(t *testing.T) {
+	s, err := settings([]string{"--list", "--width", "80"}, env("HOME", "/h"))
+	if err != nil || s.list == nil || s.list.Width != 80 || !s.list.PRs || s.list.Fresh || s.prsOnly {
+		t.Fatalf("%+v %v", s.list, err)
+	}
+	s, err = settings([]string{"--prs"}, env("HOME", "/h"))
+	if err != nil || s.list == nil || s.list.Width != 56 || !s.list.Fresh || !s.prsOnly {
+		t.Fatalf("%+v %v", s.list, err)
+	}
+	s, _ = settings([]string{"--list"}, env("HOME", "/h", "IROOST_PRS", "0"))
+	if s.list.PRs {
+		t.Fatal("IROOST_PRS=0 lists no pull requests")
+	}
+	if _, err := settings([]string{"--list"}, env()); err == nil {
+		t.Fatal("HOME is needed to find the profiles")
+	}
+	if s, _ := settings([]string{"--id", "7"}, env("HOME", "/h", "IROOST_SELF", "/x")); s.list != nil {
+		t.Fatal("a panel prints no list")
+	}
+}

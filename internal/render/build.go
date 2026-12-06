@@ -510,3 +510,26 @@ func (l List) Plain() string {
 	}
 	return b.String()
 }
+
+// Print is the list for a terminal, in color: what `iroost list` prints, or with prsOnly the pull requests alone
+// (`iroost prs`). The art beside the cards is the panel's.
+func (l List) Print(prsOnly bool) string {
+	var b strings.Builder
+	if !prsOnly {
+		b.WriteString(l.Summary + "\n")
+	}
+	first := true
+	for _, it := range l.Items {
+		if prsOnly && !strings.HasPrefix(it.Key, "+pr") {
+			continue
+		}
+		if !prsOnly || !first {
+			b.WriteString(strings.Repeat("\n", it.Gap))
+		}
+		first = false
+		for _, ln := range it.Lines {
+			b.WriteString(spans(ln, "") + "\n")
+		}
+	}
+	return b.String()
+}

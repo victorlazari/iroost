@@ -145,3 +145,37 @@ func TestTheFrameDrawsTheArtBeforeTheCard(t *testing.T) {
 		t.Fatal("a click on the art is a click on its card")
 	}
 }
+
+func TestPrintIsTheListForATerminal(t *testing.T) {
+	l := Build(petsFixture(PetsSprite))
+	out := l.Print(false)
+	var want strings.Builder
+	for _, line := range strings.SplitAfter(l.Plain(), "\n") {
+		_, text, tabbed := strings.Cut(line, "\t") // Plain has each row's key, then a tab
+		if !tabbed {
+			text = line
+		}
+		want.WriteString(text)
+	}
+	if got := ansi.Strip(out); got != want.String() {
+		t.Fatalf("\n got %q\nwant %q", got, want.String())
+	}
+	if !strings.Contains(out, "\x1b[36m▸▹▹\x1b[m") {
+		t.Fatalf("in color: %q", out)
+	}
+	if strings.Contains(out, "AAAAAAAAAA") {
+		t.Fatal("the art is the panel's")
+	}
+}
+
+func TestPrintCanKeepToThePullRequests(t *testing.T) {
+	out := ansi.Strip(Build(fixture()).Print(true))
+	if !strings.HasPrefix(out, " ↕ pull requests victorlazari · gh · 4 ") || strings.Count(out, "\n") != 9 || strings.Contains(out, "sessions") {
+		t.Fatalf("%q", out)
+	}
+	d := fixture()
+	d.PRs = nil
+	if Build(d).Print(true) != "" {
+		t.Fatal("no pull requests, nothing to print")
+	}
+}
