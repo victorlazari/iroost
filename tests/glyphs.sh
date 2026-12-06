@@ -1,6 +1,7 @@
 #!/bin/sh
 # The status glyph in front of each session (chevron run): what the panel draws for working, needs-you, answered,
-# idle and exited sessions, frame by frame (IROOST_TICK picks the frame), and that IROOST_MOTION=off holds it still.
+# idle and exited sessions. They hold still unless IROOST_MOTION=on asks for motion (then IROOST_TICK picks the frame):
+# moving them reloads the list several times a second, and fzf drops keys and clicks during a reload.
 P=$(cd "$(dirname "$0")/.." && pwd)/bin/iroost
 fail=0
 say() { echo "FAIL: $*"; fail=1; }
@@ -29,17 +30,19 @@ mkdir -p "$HOME/.cache/iroost/unread/fx"; printf done >"$HOME/.cache/iroost/unre
 # l1 TICK NAME: the first line of NAME's card, colors stripped, after the tab.
 l1() { IROOST_TICK=$1 zsh "$P" _list 1 2>/dev/null | tr '\0' '\n' | sed 's/\x1b\[[0-9;]*m//g' | grep -a "^fx/$2	" | sed 's/^[^	]*	//'; }
 want() { case "$(l1 "$1" "$2")" in " $3 $2"*) ;; *) say "tick $1, $2: want ' $3 $2…' got '$(l1 "$1" "$2")'" ;; esac; }
+# Still by default, and with IROOST_MOTION=off: every frame is the first one.
+want 7 busy '▸▹▹'; want 3 ask  '❯  '
+export IROOST_MOTION=off
+want 7 busy '▸▹▹'; want 3 ask  '❯  '
+export IROOST_MOTION=on
 want 0 busy '▸▹▹'; want 1 busy '▹▸▹'; want 2 busy '▹▹▸'; want 3 busy '▸▹▹'
 want 0 ask  '❯  '; want 3 ask  '   '; want 6 ask  '❯  '
 want 0 gone '✕  '
 want 0 calm '·  '
 case "$(l1 0 read)" in ' ✓   ✱ read'*) ;; *) say "read: want the answered glyph and the unread mark, got '$(l1 0 read)'" ;; esac
-export IROOST_MOTION=off
-want 7 busy '▸▹▹'; want 3 ask  '❯  '
 
-# _anim: while a session works it asks the panel (fzf's port) for a cached redraw, several a second; with none
-# working, or with IROOST_MOTION=off, it asks for nothing. A curl stand-in records the asks.
-unset IROOST_MOTION
+# _anim, with IROOST_MOTION=on: while a session works it asks the panel (fzf's port) for a cached redraw, several a
+# second; with none working it asks for nothing. Without IROOST_MOTION=on it never asks. A curl stand-in records the asks.
 printf '#!/bin/sh\necho "$*" >>"%s/asks"\n' "$T" >"$HOME/.local/bin/curl"; chmod +x "$HOME/.local/bin/curl"
 S=$HOME/.cache/iroost; mkdir -p "$S"; rm -f "$S"/raw-*
 asks() { : >"$T/asks"; FZF_API_KEY=k zsh "$P" _anim 7 4321; sleep 1.3; wc -l <"$T/asks" | tr -d ' '; }
@@ -53,6 +56,8 @@ grep -q 'reload(IROOST_CACHED=1 IROOST_TICK=[0-9]' "$T/asks" || say "_anim: the 
 rm -f "$S/7.quit"
 IROOST_MOTION=off; export IROOST_MOTION
 [ "$(asks)" = 0 ] || say "_anim ran with IROOST_MOTION=off"
+unset IROOST_MOTION
+[ "$(asks)" = 0 ] || say "_anim ran without IROOST_MOTION=on: the list reloads 4 times a second by default"
 
 tm kill-server 2>/dev/null
 rm -rf "$T"

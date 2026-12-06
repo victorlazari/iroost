@@ -874,7 +874,7 @@ list_rows() {
   fi
   zmodload zsh/datetime
   local -i GL_TICK=${IROOST_TICK:-$(( EPOCHREALTIME * 1000 / 300 ))}
-  [[ $IROOST_MOTION == off ]] && GL_TICK=0
+  [[ $IROOST_MOTION == on ]] || GL_TICK=0  # still unless asked: see _anim
   # What this refresh saw is as old as its start; IROOST_SNAP: the start of the collection _refresh made already.
   local tmp=$(mktemp -d) p snap=${IROOST_SNAP:-$EPOCHREALTIME}
   [[ -z $IROOST_CACHED && -z $IROOST_SNAP ]] && collect
@@ -2351,9 +2351,11 @@ _ticker)  # _ticker ID PORT: show the first session in the viewer (a reconnectin
     done ) >/dev/null 2>&1 &!
   ;;
 
-_anim)  # _anim ID PORT: while a session works, redraw the cached panel every 250 ms so the glyphs move (each
-        # ask carries its frame number; no machine is asked). Idle panels, IROOST_MOTION=off and a quit panel cost nothing.
-  [[ $IROOST_MOTION == off ]] && exit 0
+_anim)  # _anim ID PORT: with IROOST_MOTION=on, while a session works, redraw the cached panel every 250 ms so the
+        # glyphs move (each ask carries its frame number; no machine is asked). Off unless asked for: fzf cannot
+        # repaint one cell, only reload the list, and with --track it drops every key, click and wheel event until
+        # the highlighted row arrives again: the panel was deaf for close to half of each second a session worked.
+  [[ $IROOST_MOTION == on ]] || exit 0
   local id=$2 port=$3
   ( local -i n=0
     while sleep 0.25; do
@@ -3322,9 +3324,9 @@ keys)
   Terminal's own selection: Cmd-R (macOS Terminal) or Shift-drag (Ghostty), then Cmd-C.
   If the agent exits, its session stays: Enter resumes it.
 
-  glyphs: ▸▹▹ working (the chevron runs)  ❯ waiting on you (blinks)  ✓ answered  ✕ exited  · idle  ● a terminal is attached
+  glyphs: ▸▹▹ working  ❯ waiting on you  ✓ answered  ✕ exited  · idle  ● a terminal is attached
           ✱ finished or asking since you last looked
-  IROOST_MOTION=off holds the glyphs still
+  IROOST_MOTION=on makes the glyphs move (the panel then misses some keys and clicks while a session works)
   Pokémon: ! waiting on you  ✓ finished, not looked at yet  zZz idle 3 minutes or more
   PRs:    ✓ checks passed  ✗ failed or changes requested  ⧗ running or review pending  ◌ draft
 
