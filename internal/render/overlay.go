@@ -103,7 +103,7 @@ func (o Overlay) Frame(width, height int) OverlayFrame {
 	}
 	// The highlighted choice always shows: the list starts as late as that takes.
 	for i := max(o.Selected-room+1, 0); i < len(o.Choices) && room > 0; i++ {
-		add(row(o.Choices[i].Line, width, i == o.Selected), i)
+		add(row(o.Choices[i].Line, "", width, i == o.Selected), i)
 		room--
 	}
 	for ; room > 0; room-- {

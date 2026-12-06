@@ -50,7 +50,14 @@ type Model struct {
 	ov     *overlay // the menu, prompt or message over the list; nil: none
 	ovSeq  int      // counts overlays, so a wait's result finds its own
 	ovLine int      // the line the last answer was on: a menu that opens again starts there
+
+	pets  Pets              // the Pokémon theme
+	sent  map[int]time.Time // the pictures the terminal has, by image id, and since when
+	music *render.Music     // what Spotify plays; nil: nothing
 }
+
+// doMsg is work that came back with something to do on the model.
+type doMsg func(*Model) tea.Cmd
 
 // New makes a panel.
 func New(w World, o Options) Model {
@@ -141,6 +148,16 @@ func (m *Model) clock(msg tea.Msg) tea.Cmd {
 		return m.finished(msg)
 	case editedMsg:
 		return m.changed()
+	case doMsg:
+		return msg(m)
+	case petsMsg:
+		return m.themed(msg.pets)
+	case sentMsg:
+		return m.sentPictures(msg)
+	case musicMsg:
+		return m.playing(msg.music)
+	case askMusicMsg:
+		return m.askMusic()
 	}
 	return nil
 }
@@ -160,7 +177,7 @@ func (m Model) View() tea.View {
 
 func (m Model) frame() render.Frame {
 	return m.list.Frame(render.View{Width: m.width, Height: m.height, Selected: m.selIdx, Offset: m.offset,
-		Status: m.status, Locked: m.locked})
+		Status: m.status, Locked: m.locked, Music: m.music})
 }
 
 func (m Model) rows() []collect.Rows { return m.board.Rows(m.names) }
@@ -178,7 +195,8 @@ func (m *Model) rebuild() tea.Cmd {
 		list = nil
 	}
 	m.list = render.Build(render.Data{Width: m.width, Rows: rows, NoProfiles: m.loaded && len(m.names) == 0, Layout: m.layout,
-		PRs: list, Unread: m.unread, Tick: tick, Now: m.world.Now(), Web: m.web, SessScroll: m.sessScroll, PRScroll: m.prScroll})
+		PRs: list, Unread: m.unread, Tick: tick, Now: m.world.Now(), Web: m.web, SessScroll: m.sessScroll, PRScroll: m.prScroll,
+		Pets: m.petsData()})
 	m.sessScroll, m.prScroll = m.list.SessScroll, m.list.PRScroll
 
 	cmds := []tea.Cmd{m.firstPick(rows), m.listed(), m.animation(rows)}
@@ -186,7 +204,7 @@ func (m *Model) rebuild() tea.Cmd {
 		m.selKey, m.input.wanted = m.input.wanted, ""
 	}
 	m.highlight()
-	m.offset = min(m.offset, m.list.MaxOffset(m.height))
+	m.offset = min(m.offset, m.list.MaxOffset(m.room()))
 	return tea.Batch(cmds...)
 }
 
@@ -220,8 +238,8 @@ func (m *Model) reveal() {
 	if m.selIdx == 0 {
 		top = 0
 	}
-	m.offset = render.Fit(m.offset, top, bottom, render.ListHeight(m.height))
-	m.offset = min(max(m.offset, 0), m.list.MaxOffset(m.height))
+	m.offset = render.Fit(m.offset, top, bottom, render.ListHeight(m.room()))
+	m.offset = min(max(m.offset, 0), m.list.MaxOffset(m.room()))
 }
 
 // firstPick shows a session in the viewer once the first rows are in: the one a reconnecting browser showed, else
@@ -319,6 +337,9 @@ func (m *Model) poll() tea.Cmd {
 	cmds := []tea.Cmd{m.opts.After(pollEvery, tickMsg{}), func() tea.Msg { return pollMsg{follow: w.Follow(), locked: w.Locked()} }}
 	if m.input.polls%refreshEvery == 0 {
 		cmds = append(cmds, m.startRefresh(quiet))
+	}
+	if m.input.polls%musicEvery == 0 {
+		cmds = append(cmds, m.askMusic())
 	}
 	return tea.Batch(cmds...)
 }

@@ -102,7 +102,7 @@ func (t Tracker) Track(rows []collect.Rows, current string, snap time.Time, seed
 		}
 		live := map[string]bool{}
 		for _, s := range r.Sessions {
-			live[fileName(s.Name)] = true
+			live[FileName(s.Name)] = true
 			pass.session(r.Profile, s)
 		}
 		t.Store.sweep(r.Profile, live)

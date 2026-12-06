@@ -16,6 +16,7 @@ import (
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
+	"github.com/victorlazari/iroost/internal/render"
 	"github.com/victorlazari/iroost/internal/viewer"
 )
 
@@ -85,7 +86,31 @@ type Hands interface {
 	Theme() Theme
 	SetTheme(mode string)
 	Remote() Remote
+	// Pets gives every session of rows its Pokémon. fresh: the rows are a refresh's, so the browser strip's file is
+	// written and missing art is cut.
+	Pets(rows []collect.Rows, unread map[string]alert.Kind, fresh bool) Pets
+	SetPokemon(profile, session string, n int)
+	// Sprites are the half-block sprites cut so far, by number: the picker's previews.
+	Sprites() map[int][]string
+	// Music is what Spotify plays, nil when nothing; Play is a button of its block: prev, playpause, next, or seek
+	// to a second of the track.
+	Music(ctx context.Context) *render.Music
+	Play(ctx context.Context, action string, secs int)
 }
+
+// Pets is the Pokémon theme as the files, the tools and the terminal allow it.
+type Pets struct {
+	Mode       string         // off, text or sprite
+	SleepAfter int            // seconds idle before a Pokémon sleeps
+	Of         map[string]int // each session's Pokémon, by its key
+	Blocks     map[int]Sprite // their sprites in half blocks, by number
+	// Pictures are their sprites as PNGs by image id (the number, plus 200 asleep), when the terminal draws
+	// pictures (Kitty graphics); nil when it does not.
+	Pictures map[int][]byte
+}
+
+// Sprite is a Pokémon's art for a card: three lines each, nil when not cut.
+type Sprite struct{ Awake, Asleep []string }
 
 // Start is a session to start.
 type Start struct {
@@ -118,6 +143,7 @@ type Options struct {
 	Motion     bool   // the status glyphs move
 	PRs        bool   // list pull requests
 	MenuLeft   bool   // the left button opens a row's menu (IROOST_MENU_BUTTON=left)
+	Music      bool   // ask Spotify what plays (a Mac, and IROOST_SPOTIFY is not off)
 	WheelLines int    // lines per wheel event
 	// After delivers msg after d, and Exec hands the terminal to a command. They default to Bubble Tea's own; a test
 	// replaces them.

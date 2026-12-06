@@ -63,7 +63,7 @@ func (m *Model) page(down bool) tea.Cmd {
 		step = 1
 	}
 	top, _ := m.list.Span(i)
-	screen := render.ListHeight(m.height)
+	screen := render.ListHeight(m.room())
 	// Step until a row starts a screen away, or the list ends.
 	for next := m.row(i + step); next != i; next = m.row(i + step) {
 		i = next
@@ -228,6 +228,9 @@ func (m *Model) click(x, y int, button tea.MouseButton) tea.Cmd {
 		case render.FooterMenu:
 			return m.footerMenu()
 		}
+		if part, secs := f.Music(x, y); part != render.NotMusic {
+			return m.musicClick(part, secs)
+		}
 	}
 	i, ok := f.ItemAt(y)
 	if !ok {
@@ -285,6 +288,6 @@ func (m *Model) wheel(button tea.MouseButton) tea.Cmd {
 }
 
 func (m *Model) flushWheel() {
-	m.offset = min(max(m.offset+m.input.wheel, 0), m.list.MaxOffset(m.height))
+	m.offset = min(max(m.offset+m.input.wheel, 0), m.list.MaxOffset(m.room()))
 	m.input.wheel, m.input.wheelSet = 0, false
 }

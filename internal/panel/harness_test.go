@@ -3,6 +3,7 @@ package panel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os/exec"
 	"reflect"
 	"strings"
@@ -16,6 +17,7 @@ import (
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
+	"github.com/victorlazari/iroost/internal/render"
 	"github.com/victorlazari/iroost/internal/viewer"
 	"github.com/victorlazari/iroost/scripts"
 )
@@ -81,6 +83,14 @@ type fakeWorld struct {
 	theme     Theme
 	themes    []string
 	remote    Remote
+
+	// The Pokémon theme and Spotify.
+	pets    Pets
+	petAsks []bool // each Pets call: was it a refresh's
+	chosen  []string
+	sprites map[int][]string
+	music   *render.Music
+	played  []string
 }
 
 var scriptNames = map[string]string{scripts.Exp + scripts.Repos: "repos", scripts.Rename: "rename", scripts.Interrupt: "interrupt",
@@ -136,6 +146,29 @@ func (w *fakeWorld) SetLocked(l bool)  { w.locks = append(w.locks, l); w.locked 
 func (w *fakeWorld) Theme() Theme      { return w.theme }
 func (w *fakeWorld) SetTheme(m string) { w.themes = append(w.themes, m); w.theme.Mode = m }
 func (w *fakeWorld) Remote() Remote    { return w.remote }
+
+func (w *fakeWorld) Pets(rows []collect.Rows, _ map[string]alert.Kind, fresh bool) Pets {
+	w.petAsks = append(w.petAsks, fresh)
+	return w.pets
+}
+func (w *fakeWorld) SetPokemon(profile, session string, n int) {
+	w.chosen = append(w.chosen, fmt.Sprintf("%s/%s=%d", profile, session, n))
+	if w.pets.Of == nil {
+		w.pets.Of = map[string]int{}
+	}
+	w.pets.Of[profile+"/"+session] = n
+}
+func (w *fakeWorld) Sprites() map[int][]string { return w.sprites }
+func (w *fakeWorld) Music(context.Context) *render.Music {
+	if w.music == nil {
+		return nil
+	}
+	mu := *w.music
+	return &mu
+}
+func (w *fakeWorld) Play(_ context.Context, action string, secs int) {
+	w.played = append(w.played, fmt.Sprintf("%s %d", action, secs))
+}
 
 func newWorld(t *testing.T) *fakeWorld {
 	w := &fakeWorld{t: t, now: time.Unix(4_000_000, 0), names: []string{"fx"}, layout: profile.Layout{PRGap: 3, PRMax: 10},
@@ -227,6 +260,7 @@ type harness struct {
 	timers []timer
 	quit   bool
 	clears int      // tea.ClearScreen commands: a full redraw
+	raw    []string // tea.Raw commands: escape sequences written past the renderer
 	osc52  []string // tea.SetClipboard commands: copies through the terminal
 }
 
@@ -270,6 +304,8 @@ func (h *harness) run(cmd tea.Cmd) {
 		}
 	case tea.QuitMsg:
 		h.quit = true
+	case tea.RawMsg:
+		h.raw = append(h.raw, fmt.Sprint(msg.Msg))
 	default:
 		h.other(msg)
 	}

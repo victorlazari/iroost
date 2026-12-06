@@ -142,7 +142,7 @@ func TestWhenALockCountsAsAbandoned(t *testing.T) {
 
 func TestForgetRemovesWhatWasKeptAboutAProfileOnly(t *testing.T) {
 	dir := t.TempDir()
-	for _, p := range []string{"seen/fx/api", "unread/fx/api", "seen/other/api"} {
+	for _, p := range []string{"seen/fx/api", "unread/fx/api", "pokemon/fx/api", "seen/other/api"} {
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +151,7 @@ func TestForgetRemovesWhatWasKeptAboutAProfileOnly(t *testing.T) {
 		}
 	}
 	Store{Dir: dir}.Forget("fx")
-	for p, want := range map[string]bool{"seen/fx": false, "unread/fx": false, "seen/other/api": true} {
+	for p, want := range map[string]bool{"seen/fx": false, "unread/fx": false, "pokemon/fx": false, "seen/other/api": true} {
 		if _, err := os.Stat(filepath.Join(dir, p)); (err == nil) != want {
 			t.Fatalf("%s: there %v, want %v", p, err == nil, want)
 		}

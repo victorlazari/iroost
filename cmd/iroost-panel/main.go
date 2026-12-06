@@ -1,7 +1,7 @@
-// iroost-panel is the sidebar: the sessions of every profile, the pull requests and the footer, drawn by one
-// process that owns its terminal. `iroost _panel` runs it in place of the fzf panel when it is installed
-// (IROOST_PANEL=fzf keeps fzf). It is not meant to be started by hand: it needs the panel's ID, which `iroost open`
-// makes, and the path of the zsh tool, whose verbs it still runs for menus and prompts.
+// iroost-panel is the sidebar: the sessions of every profile, the pull requests, the footer, and every menu and
+// prompt, drawn by one process that owns its terminal. `iroost _panel` builds and runs it. It is not meant to be
+// started by hand: it needs the panel's ID, which `iroost open` makes, and the path of the zsh tool, whose verbs it
+// runs for what has no screen (the viewer, tmux, ssh, Ghostty, notifications).
 package main
 
 import (
@@ -11,9 +11,11 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"runtime"
 	"strconv"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/colorprofile"
 
 	"github.com/victorlazari/iroost/internal/legacy"
 	"github.com/victorlazari/iroost/internal/panel"
@@ -49,7 +51,8 @@ func settings(args []string, getenv func(string) string) (config, error) {
 	}
 	lines, _ := strconv.Atoi(getenv("IROOST_WHEEL_LINES")) // not a number: 0
 	c.options = panel.Options{ID: *id, Motion: getenv("IROOST_MOTION") != "off", PRs: getenv("IROOST_PRS") != "0",
-		MenuLeft: getenv("IROOST_MENU_BUTTON") == "left", WheelLines: max(lines, 1)}
+		MenuLeft: getenv("IROOST_MENU_BUTTON") == "left", WheelLines: max(lines, 1),
+		Music: runtime.GOOS == "darwin" && getenv("IROOST_SPOTIFY") != "off"}
 	return c, nil
 }
 
@@ -70,7 +73,13 @@ func run(args []string, getenv func(string) string, stderr io.Writer, start func
 // start runs the panel on this terminal until it is closed.
 func start(c config) error {
 	world := legacy.New(c.paths, c.home, c.options.ID, c.self)
-	_, err := tea.NewProgram(panel.New(world, c.options)).Run()
+	var opts []tea.ProgramOption
+	if world.Pictures() {
+		// A picture's cells name it by their foreground color: on a terminal taken for a 256-color one, the color
+		// would be rounded to another picture's. One that draws pictures has every color.
+		opts = append(opts, tea.WithColorProfile(colorprofile.TrueColor))
+	}
+	_, err := tea.NewProgram(panel.New(world, c.options), opts...).Run()
 	return err
 }
 

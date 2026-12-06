@@ -364,11 +364,11 @@ func TestOneRefreshAtATimeAndAnAskMeanwhileRunsOnceAfter(t *testing.T) {
 		t.Fatal("a second refresh must not start while one runs")
 	}
 	step(scanMsg{name: "fx", kind: profile.Local, raw: w.raw["fx"]})
-	cmds := step(trackedMsg{ok: true})
-	if len(cmds) == 0 {
+	// A refresh that ends always asks for its sessions' Pokémon: one command. Anything more is the next refresh.
+	if len(step(trackedMsg{ok: true})) < 2 {
 		t.Fatal("the ask made meanwhile runs once the first is done")
 	}
-	if len(step(trackedMsg{ok: true})) != 0 {
+	if len(step(trackedMsg{ok: true})) != 1 {
 		t.Fatal("and only once")
 	}
 }

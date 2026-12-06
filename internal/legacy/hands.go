@@ -156,7 +156,7 @@ func clipboard(has func(string) bool, getenv func(string) string) []string {
 
 // Copy puts text on this computer's clipboard; false where only the terminal can (OSC 52).
 func (b *Bridge) Copy(text string) bool {
-	argv := clipboard(func(n string) bool { _, err := exec.LookPath(n); return err == nil }, os.Getenv)
+	argv := clipboard(b.Has, b.Getenv)
 	if argv == nil {
 		return false
 	}

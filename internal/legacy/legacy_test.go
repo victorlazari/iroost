@@ -14,6 +14,7 @@ import (
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
+	"github.com/victorlazari/iroost/internal/spotify"
 	"github.com/victorlazari/iroost/internal/viewer"
 )
 
@@ -40,6 +41,7 @@ func newFixture(t *testing.T) fixture {
 	}
 	paths := profile.Paths{Config: filepath.Join(dir, "config"), Profiles: f.profiles, State: f.state}
 	f.Bridge = New(paths, dir, "7", self)
+	f.Player = spotify.Player{} // never this computer's Spotify
 	return f
 }
 

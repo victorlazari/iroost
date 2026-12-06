@@ -11,8 +11,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -22,6 +24,7 @@ import (
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
+	"github.com/victorlazari/iroost/internal/spotify"
 	"github.com/victorlazari/iroost/internal/tmuxctl"
 	"github.com/victorlazari/iroost/internal/viewer"
 )
@@ -39,7 +42,10 @@ type Bridge struct {
 	SetView  func(id, key, state string)                 // a browser layout's title
 	Browsers func(uuid string) int                       // how many browsers have the remote open
 	Getenv   func(string) string
+	Has      func(program string) bool // it is on PATH
+	Player   spotify.Player            // the zero Player: no Spotify on this computer
 
+	pets  sync.Mutex // one Pets at a time: two would give two new sessions the same Pokémon
 	files viewer.Files
 	seen  alert.Store
 	prs   prs.Store
@@ -51,9 +57,22 @@ var _ panel.World = (*Bridge)(nil)
 func New(paths profile.Paths, home, id, self string) *Bridge {
 	return &Bridge{Paths: paths, Home: home, ID: id, Self: self,
 		Runner: machine.Host{Home: home}, Fetch: prs.System().Fetch, Args: processArgs, SetView: tmuxctl.System().SetView,
-		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv,
+		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv, Has: onPath, Player: player(paths.State),
 		files: viewer.Files{State: paths.State, ID: id}, seen: alert.Store{Dir: paths.State},
 		prs: prs.Store{Path: filepath.Join(paths.State, "prs")}}
+}
+
+func onPath(program string) bool {
+	_, err := exec.LookPath(program)
+	return err == nil
+}
+
+// player is Spotify on a Mac whose shell does not say IROOST_SPOTIFY=off.
+func player(state string) spotify.Player {
+	if runtime.GOOS != "darwin" || os.Getenv("IROOST_SPOTIFY") == "off" {
+		return spotify.Player{}
+	}
+	return spotify.System(filepath.Join(state, "spotify"))
 }
 
 func processArgs(pid int) string {
