@@ -234,6 +234,9 @@ func TestWithoutTheToolsThatCutNothingIsCut(t *testing.T) {
 	f := newFixture(t)
 	f.env(map[string]string{"IROOST_POKEMON": "sprite", "IROOST_POKEMON_IMAGES": "halfblocks"})
 	f.Pets(petRows(), nil, true)
+	// Nor for text tags with no browser to show a strip: nobody would see the art.
+	f.env(map[string]string{"IROOST_POKEMON": "text"}, "curl", "magick")
+	f.Pets(petRows(), nil, true)
 	time.Sleep(200 * time.Millisecond)
 	if got := f.called(t); len(got) != 0 {
 		t.Fatalf("%q", got)

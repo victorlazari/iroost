@@ -242,7 +242,7 @@ func Transmit(id int, png []byte) string {
 	b64 := base64.StdEncoding.EncodeToString(png)
 	ctrl := fmt.Sprintf("a=T,f=100,t=d,i=%d,U=1,c=%d,r=%d,q=2", id, Cells, Lines)
 	var out strings.Builder
-	for len(b64) > 0 {
+	for b64 != "" {
 		n, more := min(len(b64), chunk), 0
 		if len(b64) > n {
 			more = 1

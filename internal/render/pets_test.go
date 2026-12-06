@@ -193,3 +193,20 @@ func TestPrintOfThePullRequestsDropsOnlyTheGapAboveTheFirst(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestArtStandsBesideItsOwnLineUnderAGap(t *testing.T) {
+	l := List{Items: []Item{{Key: "fx/api", Gap: 2, Lines: []Line{{{"first", Plain}}, {{"second", Plain}}},
+		Art: []string{"ART-ONE", "ART-TWO"}}}}
+	f := l.Frame(View{Width: 40, Height: 12})
+	for _, c := range [][2]string{{"first", "ART-ONE"}, {"second", "ART-TWO"}} {
+		found := false
+		for _, line := range f.Lines {
+			if s := ansi.Strip(line); strings.Contains(s, c[0]) {
+				found = strings.Contains(s, c[1])
+			}
+		}
+		if !found {
+			t.Errorf("%s has no %s beside it:\n%s", c[0], c[1], ansi.Strip(strings.Join(f.Lines, "\n")))
+		}
+	}
+}

@@ -246,3 +246,12 @@ func TestAPictureOfOneChunkSaysNoMoreFollows(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestASleepingPictureAloneIsNotACutPokemon(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "0007"), 0o755)
+	os.WriteFile(filepath.Join(dir, "0007", "term-sleep.png"), []byte("z"), 0o644)
+	if (Art{Dir: dir}).Cut(7) {
+		t.Fatal("the awake picture is the one every card needs")
+	}
+}
