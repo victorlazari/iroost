@@ -215,7 +215,7 @@ func Ball() []string {
 
 // The Kitty graphics protocol (Ghostty, kitty; not through tmux): a picture is sent once with a virtual placement
 // ten cells by three, and the card's lines hold Unicode placeholders: U+10EEEE with a diacritic for its row and one
-// for its column, the image id in the foreground color. The picture then sits inside the text the renderer draws.
+// for its column, the image id in the foreground color (24 bits: red, green, blue). The picture then sits inside the text the renderer draws.
 var diacritics = []rune{0x0305, 0x030D, 0x030E, 0x0310, 0x0312, 0x033D, 0x033E, 0x033F, 0x0346, 0x034A}
 
 // Placeholder is the three lines of cells that show image id.
@@ -223,7 +223,7 @@ func Placeholder(id int) []string {
 	lines := make([]string, Lines)
 	for row := range lines {
 		var b strings.Builder
-		fmt.Fprintf(&b, "\x1b[38;2;0;0;%dm", id)
+		fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%dm", id>>16&0xFF, id>>8&0xFF, id&0xFF)
 		for col := range Cells {
 			b.WriteRune(0x10EEEE)
 			b.WriteRune(diacritics[row])
