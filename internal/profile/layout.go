@@ -116,7 +116,7 @@ func (l Layout) Gap(name string, idx int) int {
 		}
 		return 1
 	}
-	return min(max(g, 0), maxProfileGap)
+	return min(g, maxProfileGap) // never negative: the file's are parsed unsigned, and a step stops at 0
 }
 
 // MoveProfile moves a profile one place up (delta -1) or down (+1) among names, the current order, and keeps the
@@ -144,20 +144,13 @@ func (l *Layout) StepProfileGap(names []string, name string, delta int) {
 
 // MovePRs moves the pull requests section up (delta -1: one blank line less above it, one more row) or down (+1).
 func (l *Layout) MovePRs(delta int) {
-	if delta < 0 {
-		if l.PRGap > 0 {
-			l.PRGap--
-		}
-		if l.PRMax < maxPRRows {
-			l.PRMax++
-		}
-		return
-	}
-	if l.PRGap < maxPRGapStep {
-		l.PRGap++
-	}
-	if l.PRMax > 1 {
-		l.PRMax--
+	switch {
+	case delta < 0:
+		l.PRGap = max(l.PRGap-1, 0)
+		l.PRMax = min(l.PRMax+1, maxPRRows)
+	case delta > 0:
+		l.PRGap = min(l.PRGap+1, maxPRGapStep)
+		l.PRMax = max(l.PRMax-1, 1)
 	}
 }
 

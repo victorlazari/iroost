@@ -50,7 +50,7 @@ type Model struct {
 
 // New makes a panel.
 func New(w World, o Options) Model {
-	return Model{world: w, opts: o.withDefaults(), board: collect.NewBoard(), status: idleStatus, selIdx: -1}
+	return Model{world: w, opts: o.withDefaults(), board: collect.NewBoard(), status: idleStatus}
 }
 
 type (
@@ -173,36 +173,40 @@ func (m *Model) rebuild() tea.Cmd {
 	m.sessScroll, m.prScroll = m.list.SessScroll, m.list.PRScroll
 
 	cmds := []tea.Cmd{m.firstPick(rows), m.listed(), m.animation(rows)}
-	if i := m.index(m.input.wanted); i >= 0 {
+	if _, listed := m.find(m.input.wanted); listed {
 		m.selKey, m.input.wanted = m.input.wanted, ""
 	}
-	m.selIdx = m.index(m.selKey)
-	if m.selIdx < 0 && len(m.list.Items) > 0 {
-		m.selIdx = min(max(m.input.lastIdx, 0), len(m.list.Items)-1)
-		m.selKey = m.list.Items[m.selIdx].Key
-	}
-	m.input.lastIdx = m.selIdx
+	m.highlight()
 	m.offset = min(m.offset, m.list.MaxOffset(m.height))
 	return tea.Batch(cmds...)
 }
 
-func (m Model) index(key string) int {
-	if key == "" {
-		return -1
-	}
+// find is the listed row with that key.
+func (m Model) find(key string) (int, bool) {
 	for i, it := range m.list.Items {
-		if it.Key == key {
-			return i
+		if it.Key == key && key != "" {
+			return i, true
 		}
 	}
-	return -1
+	return 0, false
+}
+
+// highlight finds the highlighted row again in a new list. When it is gone (its session ended), the highlight
+// stays where it was on the screen: on the row that took its place, or the last one.
+func (m *Model) highlight() {
+	i, listed := m.find(m.selKey)
+	if !listed {
+		i = min(m.selIdx, len(m.list.Items)-1)
+	}
+	m.selIdx = max(i, 0)
+	m.selKey = ""
+	if len(m.list.Items) > 0 {
+		m.selKey = m.list.Items[m.selIdx].Key
+	}
 }
 
 // reveal scrolls the list until the highlighted row shows.
 func (m *Model) reveal() {
-	if m.selIdx < 0 {
-		return
-	}
 	top, bottom := m.list.Span(m.selIdx)
 	if m.selIdx == 0 {
 		top = 0

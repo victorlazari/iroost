@@ -347,7 +347,14 @@ func TestOneRefreshAtATimeAndAnAskMeanwhileRunsOnceAfter(t *testing.T) {
 		return []tea.Cmd{cmd}
 	}
 	step(tea.WindowSizeMsg{Width: 56, Height: 24})
-	step(loadedMsg{Loaded: w.Load()}) // a refresh is running: its scans are out
+	if len(step(refreshMsg{loud})) == 0 {
+		t.Fatal("the first ask starts a refresh")
+	}
+	// It runs from the ask on, before the profiles are even read.
+	if len(step(refreshMsg{loud})) != 0 {
+		t.Fatal("a second refresh must not start while the first reads the profiles")
+	}
+	step(loadedMsg{Loaded: w.Load()}) // its scans are out
 	if len(step(refreshMsg{loud})) != 0 || len(step(refreshMsg{loud})) != 0 {
 		t.Fatal("a second refresh must not start while one runs")
 	}

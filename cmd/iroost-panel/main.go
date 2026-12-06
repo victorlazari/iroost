@@ -47,12 +47,9 @@ func settings(args []string, getenv func(string) string) (config, error) {
 	case c.home == "":
 		return config{}, errors.New("HOME is not set")
 	}
-	lines, err := strconv.Atoi(getenv("IROOST_WHEEL_LINES"))
-	if err != nil || lines < 1 {
-		lines = 1
-	}
+	lines, _ := strconv.Atoi(getenv("IROOST_WHEEL_LINES")) // not a number: 0
 	c.options = panel.Options{ID: *id, Motion: getenv("IROOST_MOTION") != "off", PRs: getenv("IROOST_PRS") != "0",
-		MenuLeft: getenv("IROOST_MENU_BUTTON") == "left", WheelLines: lines}
+		MenuLeft: getenv("IROOST_MENU_BUTTON") == "left", WheelLines: max(lines, 1)}
 	return c, nil
 }
 

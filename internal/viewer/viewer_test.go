@@ -230,3 +230,18 @@ func TestModeAndTarget(t *testing.T) {
 		t.Fatal("mode or target")
 	}
 }
+
+func TestAHoldEndsAtThreeSecondsExactly(t *testing.T) {
+	w := newWorld(t)
+	w.put("vpid", "4242")
+	w.put("hold", "fx/new")
+	st, err := os.Stat(filepath.Join(w.v.State, "7.hold"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.v.Now = func() time.Time { return st.ModTime().Add(3 * time.Second) }
+	w.v.Select(context.Background(), Pick{Key: "fx/api", Force: false})
+	if w.get("target") != "fx/api" {
+		t.Fatal("three seconds after the new session: the highlight is followed again")
+	}
+}

@@ -123,3 +123,29 @@ func TestPRRowsStepBetween0And20(t *testing.T) {
 		t.Fatalf("%d", l.PRMax)
 	}
 }
+
+func TestGapsInTheFileThatAreNotNameColonNumberAreSkipped(t *testing.T) {
+	got := parseGaps("a:2,b,:3,c:x,d:,e:-1,f:0")
+	if len(got) != 2 || got["a"] != 2 || got["f"] != 0 {
+		t.Fatalf("gaps = %v, want only a:2 and f:0", got)
+	}
+	if _, set := got["f"]; !set {
+		t.Fatal("f:0 is a choice (no blank line), not a missing value")
+	}
+}
+
+func TestMovingThePullRequestsUpTakesTheLastBlankLineAndNoMoveChangesNothing(t *testing.T) {
+	l := Layout{PRGap: 1, PRMax: 5}
+	l.MovePRs(-1)
+	if l.PRGap != 0 || l.PRMax != 6 {
+		t.Fatalf("up from one blank line: %+v", l)
+	}
+	l.MovePRs(0)
+	if l.PRGap != 0 || l.PRMax != 6 {
+		t.Fatalf("no move: %+v", l)
+	}
+	l.MovePRs(+1)
+	if l.PRGap != 1 || l.PRMax != 5 {
+		t.Fatalf("down: %+v", l)
+	}
+}

@@ -158,7 +158,7 @@ func (m *Model) scan(msg loadedMsg) tea.Cmd {
 	m.apply(msg.Loaded)
 	m.input.last = msg.last
 	r := &m.refresh
-	r.running, r.snap = true, m.world.Now()
+	r.snap = m.world.Now()
 	cmds := []tea.Cmd{m.rebuild()}
 	w := m.world
 	for _, name := range m.names {

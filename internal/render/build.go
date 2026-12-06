@@ -87,20 +87,13 @@ type Data struct {
 // MinWidth is the narrowest the rows are laid out for: a narrower panel shows their left part.
 const MinWidth = 40
 
-func cut(s string, w int) string {
-	if ansi.StringWidth(s) <= w {
-		return s
-	}
-	return ansi.Truncate(s, w, "…")
-}
+// cut shortens s to w cells, ending in … when it had to.
+func cut(s string, w int) string { return ansi.Truncate(s, w, "…") }
 
 // fit cuts s to w cells and pads it to exactly w.
 func fit(s string, w int) string {
 	s = cut(s, w)
-	if n := w - ansi.StringWidth(s); n > 0 {
-		s += strings.Repeat(" ", n)
-	}
-	return s
+	return s + strings.Repeat(" ", max(w-ansi.StringWidth(s), 0))
 }
 
 func plural(n int) string {

@@ -59,14 +59,11 @@ func (h Host) Run(ctx context.Context, p profile.Profile, script string, args ..
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = time.Second
 	err := cmd.Run()
-	if err == nil && ctx.Err() != nil {
-		err = ctx.Err()
-	}
 	return out.String(), err
 }
 
 func withoutTmux(env []string) []string {
-	out := make([]string, 0, len(env))
+	var out []string
 	for _, kv := range env {
 		if !strings.HasPrefix(kv, "TMUX=") && !strings.HasPrefix(kv, "TMUX_PANE=") {
 			out = append(out, kv)

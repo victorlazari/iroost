@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -299,5 +300,109 @@ func TestABrowsersPickIsKeptForAReconnect(t *testing.T) {
 	}
 	if strings.Join(title, " ") != "7 mac/one wait" {
 		t.Fatalf("title = %q", title)
+	}
+}
+
+// ---- edges mutation testing found unguarded ----
+
+func TestWebNeedsBothAGatewayPidAndTheSessionsUUID(t *testing.T) {
+	f := newFixture(t)
+	f.Args = func(int) string { return "/x/iroost-remote-gw --listen 1 --base // --base /abc-1/ --more" }
+	for name, session := range map[string]string{
+		"no uuid":   "gwpid=4242\n",
+		"no pid":    "uuid=abc-1\n",
+		"pid 0":     "uuid=abc-1\ngwpid=0\n",
+		"pid -1":    "uuid=abc-1\ngwpid=-1\n",
+		"not a pid": "uuid=abc-1\ngwpid=many\n",
+	} {
+		f.put(t, "remote/session", session)
+		if f.Load().Web {
+			t.Errorf("%s: web must be off", name)
+		}
+	}
+	f.put(t, "remote/session", "uuid=abc-1\ngwpid=1\n")
+	if !f.Load().Web {
+		t.Error("any pid from 1 up is asked about")
+	}
+}
+
+func TestAProfileNeverHeardFromHasNoRowsAndIsNotDown(t *testing.T) {
+	f := newFixture(t)
+	f.put(t, "down-mac", "")
+	if raw, down, ok := f.Seed("mac"); ok || down || raw != "" {
+		t.Fatalf("seed = %q %v %v", raw, down, ok)
+	}
+	if s, p, ok := f.ScrollIn(); ok || s != 0 || p != 0 {
+		t.Fatalf("scroll in before any scroll out = %d %d %v", s, p, ok)
+	}
+}
+
+func TestAFileThatCannotBeReplacedLeavesNoTemporaryFile(t *testing.T) {
+	f := newFixture(t)
+	f.put(t, "raw-mac/in-the-way", "") // raw-mac is a folder with something in it: the rename fails
+	f.Keep("mac", "one\x1fwork\n", false)
+	left, _ := filepath.Glob(filepath.Join(f.state, "raw-mac.*"))
+	if len(left) != 0 {
+		t.Fatalf("temporary files left: %v", left)
+	}
+}
+
+func TestProcessArgsAndAlive(t *testing.T) {
+	if got := processArgs(os.Getpid()); got == "" {
+		t.Fatal("this process has a command line")
+	}
+	c := exec.Command("true")
+	if err := c.Run(); err != nil {
+		t.Fatal(err)
+	}
+	gone := c.Process.Pid
+	if got := processArgs(gone); got != "" {
+		t.Fatalf("a process that ended has none: %q", got)
+	}
+	if !alive(os.Getpid()) || alive(gone) || alive(0) || alive(-1) {
+		t.Fatalf("alive: self %v, ended %v, 0 %v, -1 %v", alive(os.Getpid()), alive(gone), alive(0), alive(-1))
+	}
+}
+
+func TestOnlyAUUIDNamesABrowsersFiles(t *testing.T) {
+	f := newFixture(t)
+	f.put(t, "remote/session", "uuid=abc-1\n")
+	f.put(t, "x.last", "mac/secret")
+	f.put(t, "7.remote", "../x") // not a UUID: it must never be joined into a path
+	f.SetView = func(string, string, string) {}
+	if got := f.LastShown(); got != "" {
+		t.Fatalf("read %q through a name that is no UUID", got)
+	}
+	f.Select(viewer.Pick{Key: "mac/one", State: collect.Idle, Force: true})
+	if got := f.get(t, "x.last"); got != "mac/secret" {
+		t.Fatalf("wrote %q through a name that is no UUID", got)
+	}
+}
+
+func TestABrowsersPickIsNotKeptOnceTheRemoteIsOff(t *testing.T) {
+	f := newFixture(t)
+	f.put(t, "7.remote", "abc-1") // the layout is a browser's, but remote/ is gone: remote off removed it
+	f.SetView = func(string, string, string) {}
+	f.Select(viewer.Pick{Key: "mac/one", State: collect.Idle, Force: true})
+	if f.has("remote") {
+		t.Fatal("the remote's folder was made again")
+	}
+}
+
+func TestAlertsRunInASessionOfTheirOwn(t *testing.T) {
+	f := newFixture(t)
+	// The stand-in says its pid and its process group: the leader of a new session has its own.
+	script := "#!/bin/sh\necho \"$$ $(ps -o pgid= -p $$ | tr -d ' ')\" >>" + f.calls + "\n"
+	if err := os.WriteFile(f.Self, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	f.Notify([]alert.Alert{{Kind: alert.Done, Profile: "mac", Session: "one"}})
+	deadline := time.Now().Add(5 * time.Second)
+	for len(f.called(t)) < 1 && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	got := strings.Fields(strings.Join(f.called(t), " "))
+	if len(got) != 2 || got[0] != got[1] {
+		t.Fatalf("pid and process group = %v, want them equal", got)
 	}
 }

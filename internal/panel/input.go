@@ -15,7 +15,6 @@ type inputState struct {
 	started   bool   // the first session went to the viewer
 	last      string // a reconnecting browser: the session it showed
 	wanted    string // the row the highlight goes to once it is listed
-	lastIdx   int    // where the highlight was, for when its row goes away
 	pickSeq   int    // the latest highlight move: older waits are void
 	wheel     int    // lines the wheel asked for since the last redraw
 	wheelSet  bool   // a redraw is armed
@@ -79,7 +78,6 @@ func (m *Model) moveTo(i int) tea.Cmd {
 	}
 	m.selIdx = min(max(i, 0), len(m.list.Items)-1)
 	m.selKey = m.list.Items[m.selIdx].Key
-	m.input.lastIdx = m.selIdx
 	m.input.wanted = ""
 	m.reveal()
 	m.input.pickSeq++
@@ -95,15 +93,13 @@ func (m *Model) picked(msg pickMsg) tea.Cmd {
 
 // page moves the highlight by about a screen.
 func (m *Model) page(dir int) tea.Cmd {
-	if m.selIdx < 0 {
-		return nil
-	}
-	top, _ := m.list.Span(m.selIdx)
-	goal := top + dir*render.ListHeight(m.height)
 	i := m.selIdx
-	for i+dir >= 0 && i+dir < len(m.list.Items) {
-		i += dir
-		if t, _ := m.list.Span(i); (dir > 0 && t >= goal) || (dir < 0 && t <= goal) {
+	top, _ := m.list.Span(i)
+	goal := top + dir*render.ListHeight(m.height)
+	// Step until a row starts a screen away, or the list ends.
+	for next := i + dir; next >= 0 && next < len(m.list.Items); next += dir {
+		i = next
+		if t, _ := m.list.Span(i); (t-goal)*dir >= 0 {
 			break
 		}
 	}
@@ -184,7 +180,7 @@ var panelKeys = map[string]func(*Model) tea.Cmd{
 
 // toPRs puts the highlight on the pull requests' heading.
 func (m *Model) toPRs() tea.Cmd {
-	if i := m.index("+pr/"); i >= 0 {
+	if i, listed := m.find("+pr/"); listed {
 		return m.moveTo(i)
 	}
 	return nil
@@ -221,11 +217,11 @@ func profileOf(key string) string {
 // else the sessions'.
 func (m *Model) scroll(key string, delta int) tea.Cmd {
 	if isPR(key) || m.layout.SessMax == 0 {
-		m.prScroll = max(m.prScroll+delta, 0)
+		m.prScroll += delta
 	} else {
-		m.sessScroll = max(m.sessScroll+delta, 0)
+		m.sessScroll += delta
 	}
-	return m.rebuild()
+	return m.rebuild() // the new list keeps each position inside its section
 }
 
 // arrange applies a layout change and saves it.

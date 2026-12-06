@@ -40,8 +40,8 @@ func (s Store) Expire() {
 func (s Store) Keep(l List, fetchErr error, now time.Time) {
 	old, had := s.Load()
 	if fetchErr != nil || (l.Source == "ssh" && had && old.Source == "gh") {
-		if f, err := os.OpenFile(s.Path, os.O_CREATE|os.O_WRONLY, 0o644); err == nil {
-			f.Close()
+		if _, err := os.Stat(s.Path); err != nil {
+			_ = os.WriteFile(s.Path, nil, 0o644) // no list yet: an empty file, so the next ask still waits its minute
 		}
 	} else {
 		tmp := fmt.Sprintf("%s.%d", s.Path, os.Getpid())

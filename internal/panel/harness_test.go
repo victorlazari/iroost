@@ -53,6 +53,8 @@ type fakeWorld struct {
 	listed     [][]string
 	prAsks     []bool
 	kept       []string
+	keptFailed []bool
+	notifies   int
 	scrollOut  [2]int
 	scrollBack *[2]int
 }
@@ -94,6 +96,7 @@ func (w *fakeWorld) Scan(_ context.Context, p profile.Profile) (string, error) {
 
 func (w *fakeWorld) Keep(name, raw string, failed bool) {
 	w.kept = append(w.kept, name)
+	w.keptFailed = append(w.keptFailed, failed)
 	if !failed {
 		w.seeds[name] = raw
 	}
@@ -102,7 +105,6 @@ func (w *fakeWorld) Keep(name, raw string, failed bool) {
 
 func (w *fakeWorld) Listed(keys []string)                          { w.listed = append(w.listed, keys) }
 func (w *fakeWorld) CachedPullRequests() *prs.List                 { return w.prs }
-func (w *fakeWorld) Notify(a []alert.Alert)                        { w.notified = append(w.notified, a...) }
 func (w *fakeWorld) Target() string                                { return w.target }
 func (w *fakeWorld) LastShown() string                             { return w.last }
 func (w *fakeWorld) Locked() bool                                  { return w.locked }
@@ -160,7 +162,10 @@ type harness struct {
 func start(t *testing.T, w *fakeWorld, opt func(*Options)) *harness {
 	h := &harness{t: t, w: w}
 	o := Options{ID: "7", Motion: true, PRs: true, WheelLines: 1}
-	o.After = func(d time.Duration, msg tea.Msg) tea.Cmd { h.timers = append(h.timers, timer{d, msg}); return nil }
+	// A timer is armed when its command runs, as Bubble Tea would: a command the model drops arms nothing.
+	o.After = func(d time.Duration, msg tea.Msg) tea.Cmd {
+		return func() tea.Msg { h.timers = append(h.timers, timer{d, msg}); return nil }
+	}
 	o.Exec = func(c *exec.Cmd, done func(error) tea.Msg) tea.Cmd {
 		w.execs = append(w.execs, strings.Join(c.Args[1:], " "))
 		return func() tea.Msg { return done(nil) }
@@ -290,4 +295,20 @@ var keys = map[string]tea.KeyPressMsg{
 func (h *harness) click(text string, button tea.MouseButton) {
 	h.t.Helper()
 	h.send(tea.MouseClickMsg{X: 8, Y: h.lineOf(text), Button: button})
+}
+
+func (w *fakeWorld) Notify(a []alert.Alert) {
+	w.notifies++
+	w.notified = append(w.notified, a...)
+}
+
+// delays lists how long the waiting timers of like's type wait.
+func (h *harness) delays(like tea.Msg) []time.Duration {
+	var out []time.Duration
+	for _, tm := range h.timers {
+		if reflect.TypeOf(tm.msg) == reflect.TypeOf(like) {
+			out = append(out, tm.d)
+		}
+	}
+	return out
 }

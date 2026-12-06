@@ -159,9 +159,6 @@ func (l List) Frame(v View) Frame {
 	}
 	add(rule(v.Width, ""), -1)
 	add(clip("  "+paint(" [≡ menu]  ["+v.Status+"] ", "33"), v.Width), -1)
-	for len(f.Lines) < v.Height {
-		add("", -1)
-	}
 	return f
 }
 

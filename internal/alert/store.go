@@ -129,7 +129,7 @@ func abandoned(lock string) bool {
 		return age > time.Second // no pid yet: its owner is between mkdir and the write
 	}
 	pid, _ := strconv.Atoi(strings.TrimSpace(string(b)))
-	return age > 10*time.Second || (pid > 0 && errors.Is(syscall.Kill(pid, 0), syscall.ESRCH))
+	return age > 10*time.Second || errors.Is(syscall.Kill(pid, 0), syscall.ESRCH) // a pid that is no number is 0: never ESRCH
 }
 
 func (s Store) unlock() {

@@ -192,10 +192,8 @@ func (b *Bridge) Notify(alerts []alert.Alert) {
 		args = append(args, a.Record())
 	}
 	c := b.Verb(args...)
-	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	if c.Start() == nil {
-		go func() { _ = c.Wait() }()
-	}
+	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // its own session: it outlives a panel that closes
+	go func() { _ = c.Run() }()
 }
 
 // Select points the viewer at a pick.
@@ -204,10 +202,13 @@ func (b *Bridge) Select(pick viewer.Pick) {
 		Respawn: func() { b.Quiet("_respawn", b.ID) },
 		View:    b.view,
 		Read:    b.seen.Read,
-		Alive:   func(pid int) bool { return pid > 0 && syscall.Kill(pid, 0) == nil },
+		Alive:   alive,
 		Now:     b.Now}
 	v.Select(context.Background(), pick)
 }
+
+// alive reports whether a process with that pid runs.
+func alive(pid int) bool { return pid > 0 && syscall.Kill(pid, 0) == nil }
 
 func isUUID(s string) bool {
 	return s != "" && strings.Trim(s, "0123456789abcdef-") == ""
