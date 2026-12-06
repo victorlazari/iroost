@@ -837,7 +837,7 @@ publish() {
   zmodload zsh/system; : >>$lk
   zsystem flock -t 15 -f fd $lk || return 0
   if [[ -n $3 ]]; then IROOST_BG=1 IROOST_SNAP=$3 $SELF _list $1; else IROOST_BG=1 IROOST_CACHED=1 $SELF _list $1; fi >/dev/null 2>&1
-  curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$2" -d "reload(cat ${(q)STATE}/$1.cache)" >/dev/null 2>&1
+  curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$2" -d "reload(cat ${(qq)STATE}/$1.cache)" >/dev/null 2>&1
   zsystem flock -u $fd
 }
 
@@ -1096,7 +1096,7 @@ _fast_reload() {
         [[ ${line%%$'\t'*} == $key ]] && { pos="+pos($i)"; break }
       done
     fi
-    curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$port" -d "reload(cat ${(q)STATE}/$id.cache)$pos" >/dev/null 2>&1
+    curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$port" -d "reload(cat ${(qq)STATE}/$id.cache)$pos" >/dev/null 2>&1
   else
     rm -f $out
   fi
@@ -1739,7 +1739,7 @@ spot_render() {
 
 # foot_cmd STATUS: fzf's transform-footer command: the Spotify block (if any), then the menu line with STATUS in [ ].
 # A plain shell line, so a refresh's spinner redraws it without starting this script.
-foot_cmd() { print -rn -- "cat ${(q)SPOT}/foot 2>/dev/null; printf ' [≡ menu]  [%s] ' ${(q)1:-↻}"; }
+foot_cmd() { print -rn -- "cat ${(qq)SPOT}/foot 2>/dev/null; printf ' [≡ menu]  [%s] ' ${(qq)1:-↻}"; }
 
 # _suggest: the few commands worth trying first (a bare `iroost`, or one that was mistyped).
 _suggest() {
@@ -2877,6 +2877,10 @@ _spotctl)  # _spotctl prev|playpause|next|seek SECONDS: from a click on the bloc
   [[ -n $FZF_PORT ]] && curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$FZF_PORT" -d "transform-footer($(foot_cmd))" >/dev/null 2>&1
   ;;
 
+_keyhelp)  # _keyhelp: the ? key: the keys, until a key is pressed
+  $SELF keys; read -k1 -s
+  ;;
+
 _keylock)  # _keylock: toggle the keyboard lock (locked: only the mouse works; the footer [≡ menu] unlocks). It only flips
             # the flag: fzf applies it itself, through _keysync, once the menu that called this has closed.
   if [[ -e $STATE/keylock ]]; then rm -f $STATE/keylock; else : >$STATE/keylock; fi
@@ -3210,6 +3214,8 @@ _panel)  # _panel ID
   # as text over the panel, and fzf comes back with mouse reporting off. Nothing but fzf writes to this terminal.
   # The wheel scrolls the view (fzf's own action, no process per wheel event) and the highlight stays where it is, so
   # the viewer does not change session under the pointer.
+  # fzf starts every command below with /bin/sh, not $SHELL: a login shell reads its startup files on each key, click
+  # and reload. So the commands are POSIX sh, and what iroost quotes into them is single-quoted ((qq), never (q)).
   local -a tap=()
   [[ $button != left-click ]] && tap=( --bind "left-click:execute-silent($S _tap $id {1} \$FZF_PORT &)" )
   # The ticker and _pos send reloads through fzf's port, which plain --listen refuses; a per-panel key keeps
@@ -3217,7 +3223,7 @@ _panel)  # _panel ID
   export FZF_API_KEY=$(openssl rand -hex 16)
   # A panel that restarts (or a second one) keeps the lock: its start action locks it again.
   local lockstart=; [[ -e $STATE/keylock ]] && lockstart="+unbind($KEYLOCK_KEYS)+change-header-label( iroost · 🔒 keys locked )"
-  fzf --ansi --read0 --no-input --layout=reverse --no-sort --track --id-nth=1 \
+  fzf --ansi --read0 --no-input --layout=reverse --no-sort --track --id-nth=1 --with-shell '/bin/sh -c' \
     --delimiter=$'\t' --with-nth=2 --header-lines=1 \
     --listen-unsafe --no-scrollbar --info=hidden --pointer='▌' --gutter=' ' --highlight-line \
     --border=none --header-border=bottom --header-label=' iroost ' \
@@ -3252,7 +3258,7 @@ _panel)  # _panel ID
     --bind "f:execute-silent($S _full $id &)" \
     --bind "alt-s:first" --bind "alt-p:transform($S _prpos $id)" \
     --bind "r:execute-silent($S _refresh $id \$FZF_PORT &)" \
-    --bind "?:execute($S keys; read -k1 -s)" \
+    --bind "?:execute($S _keyhelp)" \
     --bind "q:abort,esc:abort" \
     --bind "click-footer:transform:$S _footer $id"
   # q (or esc) closes the viewer too, so the window closes with the panel.
