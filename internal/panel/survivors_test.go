@@ -234,3 +234,14 @@ func TestANewSessionFromARowsMenuIsOnThatRowsMachine(t *testing.T) {
 	}
 	_ = w
 }
+
+func TestAProfileThatCannotMoveFurtherSavesNothing(t *testing.T) {
+	h, w := open(t, func(w *fakeWorld) { w.names = []string{"fx", "gx"}; w.raw["gx"] = session("other", "idle") })
+	h.key("l")
+	m := h.m.(Model)
+	saves := len(w.saved)
+	h.run(m.layoutAct("pup:fx")) // the menu has no such line for the first profile: a stale one
+	if len(w.saved) != saves || strings.Join(m.names, ",") != "fx,gx" {
+		t.Fatalf("fx is the first already: saved %d times, names %v", len(w.saved)-saves, m.names)
+	}
+}
