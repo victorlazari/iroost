@@ -1,7 +1,6 @@
 package remote
 
 import (
-	"encoding/base64"
 	"fmt"
 	"io"
 	"os"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/victorlazari/iroost/internal/cli"
+	"github.com/victorlazari/iroost/internal/clip"
 )
 
 // Notify shows one alert of the remote (a login, a lockout, why it turned off) on this computer: a title, a
@@ -23,30 +23,7 @@ var Notify = func(title, subtitle, body, group string) {}
 
 // Clip puts text on the clipboard of the computer in front of you: pbcopy, wl-copy, xclip, or the terminal's own
 // (OSC 52).
-var Clip = func(text string) {
-	argv := []string{"pbcopy"}
-	switch {
-	case onPath("pbcopy"):
-	case os.Getenv("WAYLAND_DISPLAY") != "" && onPath("wl-copy"):
-		argv = []string{"wl-copy"}
-	case os.Getenv("DISPLAY") != "" && onPath("xclip"):
-		argv = []string{"xclip", "-selection", "clipboard"}
-	default:
-		if tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0); err == nil {
-			fmt.Fprintf(tty, "\x1b]52;c;%s\a", base64.StdEncoding.EncodeToString([]byte(text)))
-			tty.Close()
-		}
-		return
-	}
-	c := exec.Command(argv[0], argv[1:]...)
-	c.Stdin = strings.NewReader(text)
-	_ = c.Run()
-}
-
-func onPath(program string) bool {
-	_, err := exec.LookPath(program)
-	return err == nil
-}
+var Clip = clip.Copy
 
 // process is a program to leave running after this command ends.
 type process struct {
@@ -107,7 +84,8 @@ func newSystem(e *cli.Env) *system {
 			out, err := exec.Command("tmux", append([]string{"-L", socket}, args...)...).Output()
 			return string(out), err
 		},
-		has: onPath, start: start}
+		has:   func(program string) bool { _, err := exec.LookPath(program); return err == nil },
+		start: start}
 }
 
 // head2 is a file's first two bytes.
@@ -138,7 +116,9 @@ func psArgs(pid int) string {
 func start(p process) (int, error) {
 	c := exec.Command(p.argv[0], p.argv[1:]...)
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	c.Stdin = p.stdin // nil: /dev/null
+	if p.stdin != nil { // else /dev/null (a nil *os.File in the interface would be a bad descriptor, not /dev/null)
+		c.Stdin = p.stdin
+	}
 	flags := os.O_WRONLY | os.O_CREATE | os.O_APPEND
 	if p.fresh {
 		flags = os.O_WRONLY | os.O_CREATE | os.O_TRUNC

@@ -75,7 +75,11 @@ func (s *system) checkTailscale(r *report) {
 		r.missing("open Tailscale, or run tailscale up", "Tailscale is not running")
 		return
 	}
-	t := tsInfo(out)
+	s.checkTailnet(r, tsInfo(out))
+}
+
+// checkTailnet: connected, with HTTPS certificates, and Funnel off.
+func (s *system) checkTailnet(r *report, t tailnet) {
 	if t.state == "Running" {
 		r.ok("Tailscale: Running")
 	} else {

@@ -280,20 +280,43 @@ func (s *system) askAllow(login string) string {
 	return allow
 }
 
+// onSettings reads `remote on`'s arguments and variables: nothing is asked or started when one is wrong.
+func onSettings(args []string, getenv func(string) string) (o onOptions, err error) {
+	if o, err = onArgs(args, getenv); err != nil {
+		return o, err
+	}
+	if o.pwLen, err = passwordLength(getenv("IROOST_REMOTE_PWLEN")); err != nil {
+		return o, err
+	}
+	if o.secs, err = seconds(o.ttl, o.from); err != nil {
+		return o, err
+	}
+	_, err = seconds(o.idle, "IROOST_REMOTE_IDLE")
+	return o, err
+}
+
+// allowed settles who may open the remote, asking when --allow did not say, and takes the lock: from there one
+// remote command at a time, checked again, since another could have turned it on during the prompt.
+func (s *system) allowed(allow, login string) (string, error) {
+	if allow == "" {
+		allow = s.askAllow(login)
+	}
+	allow = normalAllow(allow)
+	if allow == "" {
+		return "", checkAllow(allow)
+	}
+	if err := s.acquire(); err != nil {
+		return "", err
+	}
+	if err := s.alreadyOn(); err != nil {
+		return "", err
+	}
+	return allow, checkAllow(allow)
+}
+
 func (s *system) on(args []string) error {
-	o, err := onArgs(args, s.e.Getenv)
+	o, err := onSettings(args, s.e.Getenv)
 	if err != nil {
-		return err
-	}
-	n, err := passwordLength(s.e.Getenv("IROOST_REMOTE_PWLEN"))
-	if err != nil {
-		return err
-	}
-	secs, err := seconds(o.ttl, o.from)
-	if err != nil {
-		return err
-	}
-	if _, err = seconds(o.idle, "IROOST_REMOTE_IDLE"); err != nil {
 		return err
 	}
 	if err = s.alreadyOn(); err != nil {
@@ -304,21 +327,7 @@ func (s *system) on(args []string) error {
 	if err != nil {
 		return err
 	}
-	if o.allow == "" {
-		o.allow = s.askAllow(t.login)
-	}
-	o.allow = normalAllow(o.allow)
-	if o.allow == "" {
-		return checkAllow(o.allow)
-	}
-	// From here one remote command at a time; checked again, since another could have turned it on during the prompt.
-	if err = s.acquire(); err != nil {
-		return err
-	}
-	if err = s.alreadyOn(); err != nil {
-		return err
-	}
-	if err = checkAllow(o.allow); err != nil {
+	if o.allow, err = s.allowed(o.allow, t.login); err != nil {
 		return err
 	}
 	_ = os.MkdirAll(s.e.Paths.Config, 0o700)
@@ -328,9 +337,9 @@ func (s *system) on(args []string) error {
 	if err != nil {
 		return err
 	}
-	u, pw, now := newUUID(), password(n), s.now().Unix()
+	u, pw, now := newUUID(), password(o.pwLen), s.now().Unix()
 	rs := session{"uuid": u, "url": "https://" + t.host + "/" + u + "/", "password": pw, "allow": o.allow, "started": itoa(now),
-		"expires": itoa(now + int64(secs)), "host": t.host, "idle": o.idle, "auditpos": itoa(pos)}
+		"expires": itoa(now + int64(o.secs)), "host": t.host, "idle": o.idle, "auditpos": itoa(pos)}
 	s.save(rs)
 	if rs["ttydpid"], err = s.startTtyd(u); err == nil {
 		s.save(rs)
@@ -431,23 +440,8 @@ func (s *system) startAll(rs session, ttl string) error {
 	if !strings.HasPrefix(out, "ready") {
 		return fmt.Errorf("the gateway did not start: %s", strings.Join(append(tail(s.file("remote.log"), 3), tail(s.file("ttyd.log"), 3)...), " "))
 	}
-	s.wait(func() bool { return s.read("serve.pid") != "" })
-	rs["servepid"] = s.read("serve.pid")
-	s.save(rs)
-	s.wait(func() bool { return s.published(u) == yes || !s.alive(atoi(rs["servepid"])) })
-	if s.published(u) != yes {
-		out := s.read("serve.out")
-		if regexp.MustCompile(`(?i)access denied|permission|operator`).MatchString(out) {
-			fmt.Fprintln(s.e.Stderr, "iroost: serve needs root on Linux, or once: sudo tailscale set --operator=$USER")
-		}
-		return fmt.Errorf("tailscale serve failed: %s", strings.ReplaceAll(orDefault(out, "no route after 5 s"), "\n", " "))
-	}
-	// Checked again now that it is published (Funnel could have been turned on meanwhile), and by the watcher.
-	switch s.funnel(rs["host"]) {
-	case yes:
-		return fmt.Errorf("Funnel is on for %s:443, which would put the panel on the internet: turned remote off", rs["host"])
-	case unknown:
-		return errors.New("could not read tailscale serve status --json to check Funnel: turned remote off")
+	if err = s.awaitRoute(rs); err != nil {
+		return err
 	}
 	// The watcher, a process of its own whose command line holds the UUID.
 	watch, err := s.start(process{argv: []string{s.e.Self, "remote", "watch", u}, log: s.file("remote.log")})
@@ -456,6 +450,32 @@ func (s *system) startAll(rs session, ttl string) error {
 	}
 	rs["watchpid"] = strconv.Itoa(watch)
 	s.save(rs)
+	return nil
+}
+
+var denied = regexp.MustCompile(`(?i)access denied|permission|operator`)
+
+// awaitRoute waits for the keeper's serve to publish the path, and checks Funnel again now that it is published (it
+// could have been turned on meanwhile; the watcher checks it from then on).
+func (s *system) awaitRoute(rs session) error {
+	u := rs["uuid"]
+	s.wait(func() bool { return s.read("serve.pid") != "" })
+	rs["servepid"] = s.read("serve.pid")
+	s.save(rs)
+	s.wait(func() bool { return s.published(u) == yes || !s.alive(atoi(rs["servepid"])) })
+	if s.published(u) != yes {
+		out := s.read("serve.out")
+		if denied.MatchString(out) {
+			fmt.Fprintln(s.e.Stderr, "iroost: serve needs root on Linux, or once: sudo tailscale set --operator=$USER")
+		}
+		return fmt.Errorf("tailscale serve failed: %s", strings.ReplaceAll(orDefault(out, "no route after 5 s"), "\n", " "))
+	}
+	switch s.funnel(rs["host"]) {
+	case yes:
+		return fmt.Errorf("Funnel is on for %s:443, which would put the panel on the internet: turned remote off", rs["host"])
+	case unknown:
+		return errors.New("could not read tailscale serve status --json to check Funnel: turned remote off")
+	}
 	return nil
 }
 
@@ -549,47 +569,67 @@ func (s *system) watch(args []string) error {
 	if !ok || rs["uuid"] != u {
 		return nil
 	}
-	pos := rs.num("auditpos") // after a rotate, past what the last watcher already alerted
+	w := &watcher{s: s, rs: rs, pos: rs.num("auditpos")}
+	w.host, _, _ = strings.Cut(rs["host"], ".")
 	if rs["watchpos"] != "" {
-		pos = rs.num("watchpos")
+		w.pos = rs.num("watchpos") // after a rotate, past what the last watcher already alerted
 	}
-	a := &alerter{}
-	host, _, _ := strings.Cut(rs["host"], ".")
-	alert := func() {
-		var lines []string
-		lines, pos = s.audit(pos)
-		for _, n := range a.feed(lines, s.now().Unix()) {
-			s.note(host, n)
-		}
-	}
-	funnel := false
-	for n := 1; s.ours(rs["gwpid"], "gw", u) && s.ours(rs["servepid"], "serve", u); n++ {
-		s.sleep(time.Second)
-		alert()
-		if n%10 == 0 && s.funnel(rs["host"]) != no {
-			s.say("iroost: Funnel is on for %s:443 (or Tailscale cannot say): turning remote off", rs["host"])
-			funnel = true
-			break
-		}
-	}
+	funnel := w.until()
 	// One last read, so a lockout or shutdown written just before the gateway exited is not lost.
-	a.flush = true
-	alert()
-	switch {
-	case funnel:
-		s.note(host, note{"funnel", "Funnel appeared; turned off"})
-	case a.ended == "killswitch" || a.ended == "ttl":
-	case s.ours(rs["gwpid"], "gw", u):
-		s.note(host, note{"stopped", "tailscale serve ended; turned off"})
-	default:
-		s.note(host, note{"stopped", "the gateway stopped; turned off"})
+	w.a.flush = true
+	w.alert()
+	if why := w.why(funnel); why.text != "" {
+		s.note(w.host, why)
 	}
 	if rs, ok = s.load(); ok && rs["uuid"] == u {
-		if err := s.off(rs); err != nil {
-			return err
-		}
+		return s.off(rs)
 	}
 	return nil
+}
+
+type watcher struct {
+	s    *system
+	rs   session
+	a    alerter
+	pos  int64  // how far into the audit trail it has read
+	host string // the machine's short name, the alerts' subtitle
+}
+
+// alert turns the audit trail's new lines into alerts.
+func (w *watcher) alert() {
+	var lines []string
+	lines, w.pos = w.s.audit(w.pos)
+	for _, n := range w.a.feed(lines, w.s.now().Unix()) {
+		w.s.note(w.host, n)
+	}
+}
+
+// until watches while the gateway and serve run; true when it stopped because Funnel came on.
+func (w *watcher) until() (funnel bool) {
+	s, u := w.s, w.rs["uuid"]
+	for n := 1; s.ours(w.rs["gwpid"], "gw", u) && s.ours(w.rs["servepid"], "serve", u); n++ {
+		s.sleep(time.Second)
+		w.alert()
+		if n%10 == 0 && s.funnel(w.rs["host"]) != no {
+			s.say("iroost: Funnel is on for %s:443 (or Tailscale cannot say): turning remote off", w.rs["host"])
+			return true
+		}
+	}
+	return false
+}
+
+// why is the alert that says why the remote is being turned off; none when the gateway's own shutdown line was
+// alerted already (the kill switch, the TTL).
+func (w *watcher) why(funnel bool) note {
+	switch {
+	case funnel:
+		return note{"funnel", "Funnel appeared; turned off"}
+	case w.a.ended == "killswitch" || w.a.ended == "ttl":
+		return note{}
+	case w.s.ours(w.rs["gwpid"], "gw", w.rs["uuid"]):
+		return note{"stopped", "tailscale serve ended; turned off"}
+	}
+	return note{"stopped", "the gateway stopped; turned off"}
 }
 
 // note shows one remote alert (IROOST_REMOTE_NOTIFY=0: none; IROOST_NOTIFY does not silence these).

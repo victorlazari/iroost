@@ -96,31 +96,33 @@ var port = regexp.MustCompile(`^[0-9]+$`)
 // told by the UUID in its command line, never by its name alone, so a PID reused by another process (after a
 // reboot, a crash) never matches.
 func ours(args, what, uuid string) bool {
-	if uuid == "" || args == "" {
-		return false
+	is, known := shapes[what]
+	return known && uuid != "" && is(args, uuid)
+}
+
+// shapes are the command lines of a remote's processes.
+var shapes = map[string]func(args, uuid string) bool{
+	"watch": func(args, uuid string) bool { return strings.HasSuffix(args, " remote watch "+uuid) },
+	"serve": servesUUID,
+	"gw":    func(args, uuid string) bool { return after(args, " remote serve ", " --base /"+uuid+"/ ") },
+	"ttyd":  func(args, uuid string) bool { return after(args, "ttyd ", " -b /"+uuid+" ") },
+}
+
+// after: args holds program, and option among the words after it.
+func after(args, program, option string) bool {
+	_, rest, ok := strings.Cut(args, program)
+	return ok && strings.Contains(" "+rest, option)
+}
+
+// servesUUID: a `tailscale serve` that publishes /uuid to the gateway's port or socket, its last word.
+func servesUUID(args, uuid string) bool {
+	_, rest, _ := strings.Cut(args, " serve ")
+	_, target, path := strings.Cut(" "+rest, " --set-path /"+uuid+" ")
+	if tcp, ok := strings.CutPrefix(target, "http://127.0.0.1:"); ok {
+		p, ok := strings.CutSuffix(tcp, "/"+uuid)
+		return ok && port.MatchString(p)
 	}
-	switch what {
-	case "watch":
-		return strings.HasSuffix(args, " remote watch "+uuid)
-	case "serve":
-		_, rest, serve := strings.Cut(args, " serve ")
-		_, target, path := strings.Cut(" "+rest, " --set-path /"+uuid+" ")
-		if !serve || !path {
-			return false
-		}
-		if tcp, ok := strings.CutPrefix(target, "http://127.0.0.1:"); ok {
-			p, ok := strings.CutSuffix(tcp, "/"+uuid)
-			return ok && port.MatchString(p)
-		}
-		return strings.HasPrefix(target, "unix:/")
-	case "gw":
-		_, rest, ok := strings.Cut(args, " remote serve ")
-		return ok && strings.Contains(" "+rest, " --base /"+uuid+"/ ")
-	case "ttyd":
-		_, rest, ok := strings.Cut(args, "ttyd ")
-		return ok && strings.Contains(" "+rest, " -b /"+uuid+" ")
-	}
-	return false
+	return path && strings.HasPrefix(target, "unix:/")
 }
 
 // session is the session file: the remote that is on, key => value.
@@ -242,24 +244,7 @@ type alerter struct {
 func (a *alerter) feed(lines []string, now int64) []note {
 	var out []note
 	for _, l := range lines {
-		ev := parseEvent(l)
-		user := ev.kv["user"]
-		switch ev.name {
-		case "login":
-			out = append(out, note{"login", user + " logged in"})
-		case "failure":
-			a.fails++
-			if !contains(a.who, user) {
-				a.who = append(a.who, user)
-			}
-		case "lockout":
-			out = append(out, note{"lockout", user + " locked out until " + clock(ev.kv["until"]) + " (5 wrong passwords)"})
-		case "shutdown":
-			a.ended = ev.kv["reason"]
-			if text, ok := map[string]string{"killswitch": "turned off: 20 wrong passwords", "ttl": "expired, turned off"}[a.ended]; ok {
-				out = append(out, note{a.ended, text})
-			}
-		}
+		out = append(out, a.one(parseEvent(l))...)
 	}
 	if a.fails > 0 && (a.flush || now-a.lastFail >= 30) {
 		s := "s"
@@ -270,6 +255,31 @@ func (a *alerter) feed(lines []string, now int64) []note {
 		a.fails, a.lastFail, a.who = 0, now, nil
 	}
 	return out
+}
+
+// shutdowns are the ends of a gateway worth an alert, by the reason in its shutdown line.
+var shutdowns = map[string]string{"killswitch": "turned off: 20 wrong passwords", "ttl": "expired, turned off"}
+
+// one takes one event in: its alert when it is worth one now.
+func (a *alerter) one(ev event) []note {
+	user := ev.kv["user"]
+	switch ev.name {
+	case "login":
+		return []note{{"login", user + " logged in"}}
+	case "failure":
+		a.fails++
+		if !contains(a.who, user) {
+			a.who = append(a.who, user)
+		}
+	case "lockout":
+		return []note{{"lockout", user + " locked out until " + clock(ev.kv["until"]) + " (5 wrong passwords)"}}
+	case "shutdown":
+		a.ended = ev.kv["reason"]
+		if text, ok := shutdowns[a.ended]; ok {
+			return []note{{a.ended, text}}
+		}
+	}
+	return nil
 }
 
 func contains(list []string, s string) bool {
@@ -311,6 +321,8 @@ func checkAllow(allow string) error {
 type onOptions struct {
 	allow, ttl, idle string
 	from             string // where ttl came from, for its error: --ttl or IROOST_REMOTE_TTL
+	secs             int    // ttl in seconds, for the expiry shown
+	pwLen            int
 }
 
 const onUsage = "usage: iroost remote on [--allow EMAIL[,EMAIL...]] [--ttl 8h] (or IROOST_REMOTE_TTL=8h; IROOST_REMOTE_IDLE=30m)"

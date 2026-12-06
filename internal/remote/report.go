@@ -14,28 +14,8 @@ func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 // statusText is `iroost remote status` for a remote that is on: its session file, its part of the audit trail
 // (logins, failures and lockouts), the browsers open now and whether ttyd still runs. Never the password.
 func statusText(rs session, lines []string, now time.Time, browsers int, ttyd bool, rdir string) string {
-	logins, fails := 0, 0
-	last, lastAt := "", ""
-	locked := map[string]string{}
-	for _, l := range lines {
-		ev := parseEvent(l)
-		switch ev.name {
-		case "login":
-			logins++
-			last, lastAt = ev.kv["user"], ev.time
-		case "failure":
-			fails++
-		case "lockout":
-			locked[ev.kv["user"]] = ev.kv["until"]
-		}
-	}
-	var lk []string
-	stamp := now.Format("2006-01-02T15:04:05")
-	for _, u := range sortedKeys(locked) {
-		if until := locked[u]; len(until) >= 19 && until[:19] > stamp {
-			lk = append(lk, u+" until "+clock(until))
-		}
-	}
+	t := count(lines)
+	lk := t.lockedAt(now)
 	left := rs.num("expires") - now.Unix()
 	var b strings.Builder
 	p := func(format string, a ...any) { fmt.Fprintf(&b, format+"\n", a...) }
@@ -44,17 +24,17 @@ func statusText(rs session, lines []string, now time.Time, browsers int, ttyd bo
 	p("  allowed:  %s", strings.ReplaceAll(rs["allow"], ",", ", "))
 	p("  expires:  %s (in %dh%dm)", time.Unix(rs.num("expires"), 0).In(now.Location()).Format("15:04"), left/3600, left%3600/60)
 	p("  idle:     a browser is logged out after %s without input", orDefault(rs["idle"], "30m"))
-	if logins > 0 {
-		p("  logins:   %d (last %s at %s)", logins, last, clock(lastAt))
+	if t.logins > 0 {
+		p("  logins:   %d (last %s at %s)", t.logins, t.last, clock(t.lastAt))
 	} else {
 		p("  logins:   none yet")
 	}
-	if fails > 0 {
+	if t.fails > 0 {
 		tail := ""
 		if len(lk) > 0 {
 			tail = "; locked: " + strings.Join(lk, ", ")
 		}
-		p("  failures: %d%s", fails, tail)
+		p("  failures: %d%s", t.fails, tail)
 	}
 	where := rdir + "/gw.sock"
 	if rs["port"] != "" {
@@ -68,6 +48,42 @@ func statusText(rs session, lines []string, now time.Time, browsers int, ttyd bo
 		p("  ttyd:     stopped (iroost remote off, then on)")
 	}
 	return b.String()
+}
+
+// tally is what a remote's part of the audit trail adds up to.
+type tally struct {
+	logins, fails int
+	last, lastAt  string            // the last login: who and when
+	locked        map[string]string // a login => until when it is locked out
+}
+
+func count(lines []string) tally {
+	t := tally{locked: map[string]string{}}
+	for _, l := range lines {
+		ev := parseEvent(l)
+		switch ev.name {
+		case "login":
+			t.logins++
+			t.last, t.lastAt = ev.kv["user"], ev.time
+		case "failure":
+			t.fails++
+		case "lockout":
+			t.locked[ev.kv["user"]] = ev.kv["until"]
+		}
+	}
+	return t
+}
+
+// lockedAt lists the logins still locked out at now, "LOGIN until HH:MM".
+func (t tally) lockedAt(now time.Time) []string {
+	var out []string
+	stamp := now.Format("2006-01-02T15:04:05")
+	for _, u := range sortedKeys(t.locked) {
+		if until := t.locked[u]; len(until) >= 19 && until[:19] > stamp {
+			out = append(out, u+" until "+clock(until))
+		}
+	}
+	return out
 }
 
 func sortedKeys(m map[string]string) []string {
@@ -94,11 +110,12 @@ func offText(audit []byte, rdir string) string {
 	return "remote: off\n"
 }
 
-var sidForm = regexp.MustCompile(`^[0-9a-f]+$`)
+// signsOut are the events that end a browser's session.
+var signsOut = map[string]bool{"logout": true, "idle-out": true}
 
-// whoText is `iroost remote who`: the logins signed in now, from the audit trail since the gateway's last start (a
-// login whose session has no logout or idle-out yet), and the browsers' layouts open now.
-func whoText(lines []string, browsers int, idle string) string {
+// signedIn lists the sessions with a login and no logout or idle-out since the gateway's last start, "LOGIN since
+// HH:MM", in the order they first signed in.
+func signedIn(lines []string) []string {
 	signed, since := map[string]string{}, map[string]string{}
 	var order []string
 	for _, l := range lines {
@@ -113,20 +130,33 @@ func whoText(lines []string, browsers int, idle string) string {
 				order = append(order, id)
 			}
 			signed[id], since[id] = ev.kv["user"], clock(ev.time)
-		case ev.name == "logout" || ev.name == "idle-out":
+		case signsOut[ev.name]:
 			delete(signed, id)
 		}
 	}
+	var out []string
+	for _, id := range order {
+		if user, in := signed[id]; in {
+			out = append(out, user+" since "+since[id])
+		}
+	}
+	return out
+}
+
+var sidForm = regexp.MustCompile(`^[0-9a-f]+$`)
+
+// whoText is `iroost remote who`: the logins signed in now, from the audit trail since the gateway's last start (a
+// login whose session has no logout or idle-out yet), and the browsers' layouts open now.
+func whoText(lines []string, browsers int, idle string) string {
+	signed := signedIn(lines)
 	var b strings.Builder
 	if len(signed) > 0 {
 		fmt.Fprintf(&b, "signed in: %d\n", len(signed))
 	} else {
 		b.WriteString("signed in: none\n")
 	}
-	for _, id := range order {
-		if user, in := signed[id]; in {
-			fmt.Fprintf(&b, "  %s since %s\n", user, since[id])
-		}
+	for _, line := range signed {
+		b.WriteString("  " + line + "\n")
 	}
 	fmt.Fprintf(&b, "browsers open now: %d\n", browsers)
 	if len(signed) > browsers {
