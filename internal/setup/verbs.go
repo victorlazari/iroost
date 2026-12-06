@@ -24,13 +24,13 @@ type Deps struct {
 
 // Verbs is the setup command.
 func Verbs(d Deps) map[string]cli.Verb {
-	return map[string]cli.Verb{"setup": func(e *cli.Env, args []string) int { return command_(e, args, d) }}
+	return map[string]cli.Verb{"setup": func(e *cli.Env, args []string) int { return setupCommand(e, args, d) }}
 }
 
 const usage = "usage: iroost setup [--plain] [--undo]"
 
-func command_(e *cli.Env, args []string, d Deps) int {
-	plain, undoing := false, false
+// flags reads setup's options; not ok when one is not an option of setup.
+func flags(args []string) (plain, undoing, ok bool) {
 	for _, a := range args {
 		switch a {
 		case "--plain":
@@ -38,26 +38,31 @@ func command_(e *cli.Env, args []string, d Deps) int {
 		case "--undo":
 			undoing = true
 		default:
-			return e.Die(usage)
+			return false, false, false
 		}
+	}
+	return plain, undoing, true
+}
+
+func setupCommand(e *cli.Env, args []string, d Deps) int {
+	plain, undoing, ok := flags(args)
+	if !ok {
+		return e.Die(usage)
 	}
 	var sys checks.System = checks.NewReal(e)
 	if d.System != nil {
 		sys = d.System(e)
 	}
-	if undoing {
+	switch {
+	case undoing:
 		return undo(e, sys)
-	}
-	if d.Profiles == nil {
+	case d.Profiles == nil:
 		return e.Die("setup: this build of iroost has no profiles to set up")
 	}
 	o := Outside{System: sys, Profiles: d.Profiles(e), Config: e.Paths.Config}
 	file := e.Paths.Config + "/setup.state"
 	s := NewSession(LoadState(sys, file), saver(sys, file))
-	ctx := context.Background()
-	if plain || !ask.IsTerminal(e.Stdin) || !ask.IsTerminal(e.Stdout) {
-		runPlain(ctx, o, s, e.Stdin, e.Stdout)
-	} else if _, err := tea.NewProgram(newModel(ctx, o, s, e.Getenv("NO_COLOR") == "")).Run(); err != nil {
+	if err := converse(e, o, s, plain); err != nil {
 		return e.Die("setup: %v", err)
 	}
 	switch {
@@ -67,6 +72,18 @@ func command_(e *cli.Env, args []string, d Deps) int {
 		fmt.Fprint(e.Stdout, s.StoppedText())
 	}
 	return 0
+}
+
+// converse runs the session with the front end that fits: line by line when asked, or when a person is not at both
+// ends (a pipe, a file); else the full screen, without colour when NO_COLOR is set.
+func converse(e *cli.Env, o Outside, s *Session, plain bool) error {
+	ctx := context.Background()
+	if plain || !ask.IsTerminal(e.Stdin) || !ask.IsTerminal(e.Stdout) {
+		runPlain(ctx, o, s, e.Stdin, e.Stdout)
+		return nil
+	}
+	_, err := tea.NewProgram(newModel(ctx, o, s, e.Getenv("NO_COLOR") == "")).Run()
+	return err
 }
 
 // undo takes iroost's lines out of the shell's startup files: what "Start iroost when I open my terminal" added,

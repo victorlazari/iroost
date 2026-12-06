@@ -3,6 +3,7 @@
 package checkstest
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"sort"
@@ -24,19 +25,8 @@ type System struct {
 	Writes []string // every path written
 }
 
-func (s *System) OS() string {
-	if s.GOOS == "" {
-		return "darwin"
-	}
-	return s.GOOS
-}
-
-func (s *System) Arch() string {
-	if s.GOARCH == "" {
-		return "arm64"
-	}
-	return s.GOARCH
-}
+func (s *System) OS() string   { return cmp.Or(s.GOOS, "darwin") }
+func (s *System) Arch() string { return cmp.Or(s.GOARCH, "arm64") }
 
 func (s *System) Getenv(k string) string { return s.Env[k] }
 

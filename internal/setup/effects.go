@@ -314,40 +314,49 @@ func testOther(w Wizard, trust, anyway bool) *Effect {
 	key := w.T.HostKey
 	return &Effect{Name: "test-other", Doing: "Trying to reach " + a.Address + " ...", Run: func(ctx context.Context, o Outside, _ error) Update {
 		p := profile.Profile{Name: a.Name, Type: profile.SSH, Host: a.Address, Key: a.Key, Repos: a.Folder, Root: a.Folder, Only: a.Folder}
-		t := Shown{}
-		page := "other-unreachable"
-		if trust {
-			if err := remember(o.System, key); err != nil {
-				t.Err = "iroost could not write " + o.System.Getenv("HOME") + "/.ssh/known_hosts: " + err.Error()
-				return func(w Wizard) Wizard { w.T, w.Page = t, page; return w }
-			}
-		}
-		t.Test = o.Profiles.Test(ctx, p)
-		saved := false
-		switch {
-		case t.Test.UnknownHost:
-			var err error
-			if t.HostKey, t.Fingerprint, err = hostKey(ctx, o.System, host(a.Address)); err != nil {
-				t.Err = "That computer did not say who it is, so setup stopped."
-			} else {
-				page = "other-hostkey"
-			}
-		case !t.Test.Reached:
-		case missing(t.Test, "") && !anyway:
-			page = "other-missing"
-		default:
-			if err := o.Profiles.Save(p); err != nil {
-				t.Err = "iroost could not save it: " + err.Error()
-			} else {
-				saved, page = true, "other-saved"
-			}
+		t, page := Shown{}, "other-unreachable"
+		if err := introduce(o.System, key, trust); err != nil {
+			t.Err = "iroost could not write " + o.System.Getenv("HOME") + "/.ssh/known_hosts: " + err.Error()
+		} else {
+			t, page = reach(ctx, o, p, anyway)
 		}
 		return func(w Wizard) Wizard {
 			w.T, w.Page = t, page
-			w.A.Other.Saved = w.A.Other.Saved || saved
+			w.A.Other.Saved = w.A.Other.Saved || page == "other-saved"
 			return w
 		}
 	}}
+}
+
+// introduce remembers a host's key when the person said it is the right computer.
+func introduce(s checks.System, key string, trust bool) error {
+	if !trust {
+		return nil
+	}
+	return remember(s, key)
+}
+
+// reach tests a profile's computer and saves the profile when the test allows it: what to show, and on which page.
+func reach(ctx context.Context, o Outside, p profile.Profile, anyway bool) (Shown, string) {
+	t := Shown{Test: o.Profiles.Test(ctx, p)}
+	switch {
+	case t.Test.UnknownHost:
+		var err error
+		if t.HostKey, t.Fingerprint, err = hostKey(ctx, o.System, host(p.Host)); err != nil {
+			t.Err = "That computer did not say who it is, so setup stopped."
+			return t, "other-unreachable"
+		}
+		return t, "other-hostkey"
+	case !t.Test.Reached:
+		return t, "other-unreachable"
+	case missing(t.Test, "") && !anyway:
+		return t, "other-missing"
+	}
+	if err := o.Profiles.Save(p); err != nil {
+		t.Err = "iroost could not save it: " + err.Error()
+		return t, "other-unreachable"
+	}
+	return t, "other-saved"
 }
 
 // applyExtras saves the three small things. hook: the person said yes to the change of their startup file.

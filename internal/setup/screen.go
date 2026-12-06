@@ -131,9 +131,6 @@ var words = map[Mark][3]string{ // the sign, the word, the colour
 func (st Style) line(l Line) []string {
 	switch l.Mark {
 	case Plain:
-		if strings.TrimSpace(l.Text) == "" {
-			return []string{""}
-		}
 		if strings.Contains(l.Text, "\t") {
 			return wrap(l.Text, "", "")
 		}
@@ -148,14 +145,15 @@ func (st Style) line(l Line) []string {
 	case Code:
 		return command(l.Text)
 	}
+	return st.marked(l)
+}
+
+// marked is a line that starts with a sign: ✓ OK, ✗ PROBLEM, or the bare ✓ and – of the last screen.
+func (st Style) marked(l Line) []string {
 	w := words[l.Mark]
-	sign := w[0]
+	sign, pad := w[0], "    "
 	if w[1] != "" {
-		sign += " " + w[1]
-	}
-	pad := "    "
-	if w[1] != "" {
-		pad = strings.Repeat(" ", 14)
+		sign, pad = sign+" "+w[1], strings.Repeat(" ", 14)
 	}
 	// The sign and its word are what is coloured; the sentence stays in the terminal's own colour.
 	first := "  " + sign + strings.Repeat(" ", utf8.RuneCountInString(pad)-2-utf8.RuneCountInString(sign))

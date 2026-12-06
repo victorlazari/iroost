@@ -237,45 +237,49 @@ func (s *Session) Input(line string) *Effect {
 	return eff
 }
 
-// parse reads line as an answer to sc. Not ok: the answer was no answer, and note says so, or a box was ticked.
-func (s *Session) parse(sc Screen, line string) (Answer, bool) {
-	switch sc.Kind {
-	case Choice:
-		if line == "" {
-			return Answer{Choice: sc.Suggested}, true
-		}
-		n, err := strconv.Atoi(line)
-		if err != nil || n < 1 || n > len(sc.Options) {
-			s.note = "Please type a number from 1 to " + strconv.Itoa(len(sc.Options)) + ", or press Enter."
-			return Answer{}, false
-		}
-		return Answer{Choice: n - 1}, true
-	case Text:
-		if line == "" {
-			line = sc.Default
-		}
-		if line == "" {
-			s.note = "Please type an answer, then press Enter."
-			return Answer{}, false
-		}
-		return Answer{Text: line}, true
-	case Ticks:
-		if line == "" {
-			return Answer{}, true
-		}
-		n, err := strconv.Atoi(line)
-		if err != nil || n < 1 || n > len(sc.Ticks) {
-			s.note = "Please type a number from 1 to " + strconv.Itoa(len(sc.Ticks)) + ", or press Enter."
-			return Answer{}, false
-		}
-		ticks := make([]bool, len(sc.Ticks))
-		for i, t := range s.Screen().Ticks {
-			ticks[i] = t.On != (i == n-1)
-		}
-		s.W.T.Ticks = ticks
+// number reads line as one of n numbered things, from 0. Not ok: it is none of them, and note says so.
+func (s *Session) number(line string, n int) (int, bool) {
+	i, err := strconv.Atoi(line)
+	if err != nil || i < 1 || i > n {
+		s.note = "Please type a number from 1 to " + strconv.Itoa(n) + ", or press Enter."
+		return 0, false
+	}
+	return i - 1, true
+}
+
+// typed is the answer to a Text screen: the line, or what Enter takes.
+func (s *Session) typed(sc Screen, line string) (Answer, bool) {
+	if line == "" {
+		line = sc.Default
+	}
+	if line == "" {
+		s.note = "Please type an answer, then press Enter."
 		return Answer{}, false
 	}
-	return Answer{}, true
+	return Answer{Text: line}, true
+}
+
+// parse reads line as an answer to sc. Not ok: the answer was no answer, and note says so, or a box was ticked.
+func (s *Session) parse(sc Screen, line string) (Answer, bool) {
+	switch {
+	case sc.Kind == Text:
+		return s.typed(sc, line)
+	case line == "" && sc.Kind == Choice:
+		return Answer{Choice: sc.Suggested}, true
+	case line == "" || sc.Kind == Info:
+		return Answer{}, true
+	case sc.Kind == Choice:
+		n, ok := s.number(line, len(sc.Options))
+		return Answer{Choice: n}, ok
+	}
+	if n, ok := s.number(line, len(sc.Ticks)); ok {
+		ticks := make([]bool, len(sc.Ticks))
+		for i, t := range s.Screen().Ticks {
+			ticks[i] = t.On != (i == n)
+		}
+		s.W.T.Ticks = ticks
+	}
+	return Answer{}, false
 }
 
 // Apply is an Effect's result.

@@ -83,23 +83,21 @@ func run(e *cli.Env, args []string, sections []check.Section) int {
 	return verdict(e.Stdout, bad)
 }
 
+var answers = map[string]bool{"1": true, "y": true, "yes": true, "2": false, "n": false, "no": false}
+
 // yes asks one yes or no. Enter is the suggested answer; when the answers run out, the answer is no.
 func yes(out io.Writer, lines *ask.Lines, suggested bool) bool {
-	prompt := "Your answer [2]: "
-	if suggested {
-		prompt = "Your answer [1]: "
-	}
+	prompt := map[bool]string{true: "Your answer [1]: ", false: "Your answer [2]: "}[suggested]
 	for {
 		line, ok := lines.Read(prompt)
-		switch {
-		case !ok:
+		if !ok {
 			return false
-		case line == "":
+		}
+		if line == "" {
 			return suggested
-		case line == "1" || line == "y" || line == "yes":
-			return true
-		case line == "2" || line == "n" || line == "no":
-			return false
+		}
+		if answer, known := answers[line]; known {
+			return answer
 		}
 		fmt.Fprintln(out, "Please type 1 or 2.")
 	}

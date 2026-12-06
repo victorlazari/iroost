@@ -113,24 +113,28 @@ func (m *model) submit(line string) tea.Cmd {
 
 func (m *model) key(msg tea.KeyPressMsg) tea.Cmd {
 	k := msg.String()
-	if k == "ctrl+c" {
-		return m.submit("q")
-	}
-	if m.busy {
-		return nil
-	}
-	sc := m.s.Screen()
 	switch {
+	case k == "ctrl+c":
+		return m.submit("q")
+	case m.busy:
+		return nil
 	case k == "enter":
 		return m.submit(m.buf)
 	case k == "esc":
 		return m.submit("b")
 	case k == "backspace":
-		if _, size := utf8.DecodeLastRuneInString(m.buf); size > 0 {
-			m.buf = m.buf[:len(m.buf)-size]
-		}
+		_, size := utf8.DecodeLastRuneInString(m.buf)
+		m.buf = m.buf[:len(m.buf)-size]
+		return nil
+	}
+	return m.answerKey(m.s.Screen(), k, msg.Text)
+}
+
+// answerKey is a key that is part of the answer, by what the screen asks for.
+func (m *model) answerKey(sc Screen, k, text string) tea.Cmd {
+	switch {
 	case sc.Kind == Text:
-		m.buf += msg.Text // b, q and ? are letters here: alone on the line, then Enter, they are the controls
+		m.buf += text // b, q and ? are letters here: alone on the line, then Enter, they are the controls
 	case k == "b" || k == "q" || k == "?":
 		return m.submit(k)
 	case sc.Kind == Choice:
