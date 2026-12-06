@@ -120,9 +120,4 @@ func (o Overlay) Frame(width, height int) OverlayFrame {
 }
 
 // ChoiceAt returns the choice drawn on screen line y.
-func (f OverlayFrame) ChoiceAt(y int) (int, bool) {
-	if y < 0 || y >= len(f.rows) || f.rows[y] < 0 {
-		return 0, false
-	}
-	return f.rows[y], true
-}
+func (f OverlayFrame) ChoiceAt(y int) (int, bool) { return at(f.rows, y) }

@@ -24,21 +24,11 @@ type newAsk struct {
 // newSession starts a session: on which machine (asked when several answer and no row's menu named one), under
 // which name (typed, or a repository clicked), then it shows in the viewer.
 func (m *Model) newSession(a newAsk) tea.Cmd {
-	// Only the machines that answered a refresh.
-	var all []string
-	for _, r := range m.rows() {
-		all = append(all, r.Profile)
-	}
-	if len(all) == 0 {
-		all = m.names
-	}
+	all := m.answering()
 	prof := profileOf(a.key)
 	_, known := m.profiles[prof]
 	if !known {
-		prof = ""
-		if len(all) > 0 {
-			prof = all[0]
-		}
+		prof = first(all)
 	}
 	switch {
 	case prof == "":
@@ -57,6 +47,25 @@ func (m *Model) newSession(a newAsk) tea.Cmd {
 		return nil
 	}
 	return m.nameSession(a, prof)
+}
+
+// answering is the machines that answered a refresh, or every profile before the first answer.
+func (m *Model) answering() []string {
+	var all []string
+	for _, r := range m.rows() {
+		all = append(all, r.Profile)
+	}
+	if len(all) == 0 {
+		return m.names
+	}
+	return all
+}
+
+func first(names []string) string {
+	if len(names) == 0 {
+		return ""
+	}
+	return names[0]
 }
 
 // nameSession asks the session's name: type one and press enter, or click a repository. Enter with nothing typed

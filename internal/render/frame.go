@@ -199,11 +199,14 @@ func (l List) window(offset, height int, emit func(item, i int, ln Line)) {
 }
 
 // ItemAt returns the item drawn on screen line y.
-func (f Frame) ItemAt(y int) (int, bool) {
-	if y < 0 || y >= len(f.rows) || f.rows[y] < 0 {
+func (f Frame) ItemAt(y int) (int, bool) { return at(f.rows, y) }
+
+// at is what screen line y draws, from a frame's line-by-line record (-1: nothing to click).
+func at(rows []int, y int) (int, bool) {
+	if y < 0 || y >= len(rows) || rows[y] < 0 {
 		return 0, false
 	}
-	return f.rows[y], true
+	return rows[y], true
 }
 
 // Footer says what a click at column x of screen line y hits on the footer's line.

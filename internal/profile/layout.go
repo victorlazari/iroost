@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -123,7 +124,7 @@ func (l Layout) Gap(name string, idx int) int {
 // result as the layout's order. It reports whether anything moved.
 func (l *Layout) MoveProfile(names []string, name string, delta int) bool {
 	order := append([]string(nil), names...)
-	i := indexOf(order, name)
+	i := slices.Index(order, name)
 	j := i + delta
 	if i < 0 || j < 0 || j >= len(order) {
 		return false
@@ -135,7 +136,7 @@ func (l *Layout) MoveProfile(names []string, name string, delta int) bool {
 
 // StepProfileGap adds (delta +1) or removes (-1) a blank line above a profile, between 0 and 8.
 func (l *Layout) StepProfileGap(names []string, name string, delta int) {
-	g := l.Gap(name, indexOf(names, name)+1) + delta
+	g := l.Gap(name, slices.Index(names, name)+1) + delta
 	if l.Gaps == nil {
 		l.Gaps = map[string]int{}
 	}
@@ -156,12 +157,3 @@ func (l *Layout) MovePRs(delta int) {
 
 // StepPRMax shows one more (delta +1) or one fewer (-1) pull request, between 0 (collapsed) and 20.
 func (l *Layout) StepPRMax(delta int) { l.PRMax = min(max(l.PRMax+delta, 0), maxPRRows) }
-
-func indexOf(s []string, v string) int {
-	for i, x := range s {
-		if x == v {
-			return i
-		}
-	}
-	return -1
-}

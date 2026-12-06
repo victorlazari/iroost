@@ -68,8 +68,7 @@ func (b *Bridge) Pets(rows []collect.Rows, unread map[string]alert.Kind, fresh b
 			key := r.Profile + "/" + s.Name
 			n := store.Number(r.Profile, s.Name)
 			p.Of[key] = n
-			seen = append(seen, pokemon.Seen{Key: key, State: s.State, Idle: s.IdleSecs, Dex: n,
-				Done: s.State != collect.Work && unread[key] == alert.Done})
+			seen = append(seen, pokemon.Seen{Key: key, State: s.State, Idle: s.IdleSecs, Dex: n, Done: finished(s, unread[key])})
 			switch {
 			case !art.Cut(n):
 				missing = append(missing, n)
@@ -78,19 +77,29 @@ func (b *Bridge) Pets(rows []collect.Rows, unread map[string]alert.Kind, fresh b
 			}
 		}
 	}
-	if !fresh {
-		return p
+	if fresh {
+		b.publish(p.Mode, seen, missing)
 	}
+	return p
+}
+
+// finished: the session ended a turn nobody has looked at yet.
+func finished(s collect.Session, unread alert.Kind) bool {
+	return s.State != collect.Work && unread == alert.Done
+}
+
+// publish is what a refresh adds: the browser strip's file when a browser is connected, and the missing art a
+// card or the strip would show, cut in the background, a few at a time.
+func (b *Bridge) publish(mode string, seen []pokemon.Seen, missing []int) {
 	web := b.web()
 	if web {
 		_ = pokemon.WriteSnapshot(b.state("web-sessions.json"), b.Now(), seen)
 	}
-	if (p.Mode == "sprite" || web) && b.cutter() {
+	if (mode == "sprite" || web) && b.cutter() {
 		for _, n := range missing[:min(len(missing), maxCuts)] {
 			b.cut(n)
 		}
 	}
-	return p
 }
 
 // sprite adds Pokémon n's art: the half blocks, and the pictures when the terminal draws them.

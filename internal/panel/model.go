@@ -131,35 +131,29 @@ func (m *Model) person(msg tea.Msg) tea.Cmd {
 
 // clock is what the timers and the work the panel started bring back, other than a refresh.
 func (m *Model) clock(msg tea.Msg) tea.Cmd {
-	switch msg := msg.(type) {
-	case tickMsg:
-		return m.poll()
-	case pollMsg:
-		return m.polled(msg)
-	case animMsg:
-		return m.animate()
-	case shownMsg:
-		m.target, m.unread = msg.target, msg.unread
-		return m.rebuild()
-	case prsMsg:
-		m.prs = msg.list
-		return m.rebuild()
-	case doneMsg:
-		return m.finished(msg)
-	case editedMsg:
-		return m.changed()
-	case doMsg:
-		return msg(m)
-	case petsMsg:
-		return m.themed(msg.pets)
-	case sentMsg:
-		return m.sentPictures(msg)
-	case musicMsg:
-		return m.playing(msg.music)
-	case askMusicMsg:
-		return m.askMusic()
+	if e, ok := msg.(event); ok {
+		return e.on(m)
 	}
 	return nil
+}
+
+// event is a message of the panel's own: it says what the model does when it arrives.
+type event interface{ on(*Model) tea.Cmd }
+
+func (tickMsg) on(m *Model) tea.Cmd     { return m.poll() }
+func (e pollMsg) on(m *Model) tea.Cmd   { return m.polled(e) }
+func (animMsg) on(m *Model) tea.Cmd     { return m.animate() }
+func (e doneMsg) on(m *Model) tea.Cmd   { return m.finished(e) }
+func (editedMsg) on(m *Model) tea.Cmd   { return m.changed() }
+func (e doMsg) on(m *Model) tea.Cmd     { return e(m) }
+func (e petsMsg) on(m *Model) tea.Cmd   { return m.themed(e.pets) }
+func (e sentMsg) on(m *Model) tea.Cmd   { return m.sentPictures(e) }
+func (e musicMsg) on(m *Model) tea.Cmd  { return m.playing(e.music) }
+func (askMusicMsg) on(m *Model) tea.Cmd { return m.askMusic() }
+func (e prsMsg) on(m *Model) tea.Cmd    { m.prs = e.list; return m.rebuild() }
+func (e shownMsg) on(m *Model) tea.Cmd {
+	m.target, m.unread = e.target, e.unread
+	return m.rebuild()
 }
 
 // View draws the frame: the list, or the overlay that is open over it. Bubble Tea is the terminal's only writer.

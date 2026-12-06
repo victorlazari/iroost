@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
@@ -122,7 +123,7 @@ func (m *Model) profileMenu(prof string) {
 		plain("reload", "refresh"),
 		cancelChoice,
 	}
-	gap := m.layout.Gap(prof, indexOf(m.names, prof)+1)
+	gap := m.layout.Gap(prof, slices.Index(m.names, prof)+1)
 	m.menu(fmt.Sprintf("%s · space above: %dL", prof, gap), c, func(m *Model, act string) tea.Cmd {
 		switch {
 		case models[act]:
@@ -144,15 +145,6 @@ func (m *Model) profileMenu(prof string) {
 
 // editedMsg: `iroost profile edit` gave the terminal back.
 type editedMsg struct{}
-
-func indexOf(names []string, name string) int {
-	for i, n := range names {
-		if n == name {
-			return i
-		}
-	}
-	return -1
-}
 
 // iroost runs a bin/iroost command and shows what it printed.
 func (m *Model) iroost(text string, args ...string) tea.Cmd {
@@ -222,40 +214,52 @@ const (
 )
 
 func (m *Model) prAct(act string, p prs.PR) tea.Cmd {
-	onPR := p.RepoName() + "-pr" + p.Number
-	switch act {
-	case "open":
-		return m.browse(p.URL)
-	case "checks", "files":
-		return m.browse(p.URL + "/" + act)
-	case "copy":
-		return m.copy(p.URL)
-	case "copybranch":
-		return m.copy(p.Branch)
-	case "session":
+	if f, ok := prActs[act]; ok {
+		return f(m, p)
+	}
+	return nil
+}
+
+// prActs are the lines of a pull request's menu.
+var prActs = map[string]func(*Model, prs.PR) tea.Cmd{
+	"open":       func(m *Model, p prs.PR) tea.Cmd { return m.browse(p.URL) },
+	"checks":     func(m *Model, p prs.PR) tea.Cmd { return m.browse(p.URL + "/checks") },
+	"files":      func(m *Model, p prs.PR) tea.Cmd { return m.browse(p.URL + "/files") },
+	"copy":       func(m *Model, p prs.PR) tea.Cmd { return m.copy(p.URL) },
+	"copybranch": func(m *Model, p prs.PR) tea.Cmd { return m.copy(p.Branch) },
+	"session": func(m *Model, p prs.PR) tea.Cmd {
 		return m.newSession(newAsk{model: "opus", key: "+pr/", name: p.RepoName()})
-	case "review":
-		return m.newSession(newAsk{model: "opus", key: "+pr/", name: onPR, prompt: fmt.Sprintf(reviewPrompt, p.Number, p.Repo, p.URL)})
-	case "fix":
-		return m.newSession(newAsk{model: "opus", key: "+pr/", name: onPR, prompt: fmt.Sprintf(fixPrompt, p.Number, p.Repo, p.URL)})
-	case "rerun":
+	},
+	"review": func(m *Model, p prs.PR) tea.Cmd { return m.sessionOn(p, reviewPrompt) },
+	"fix":    func(m *Model, p prs.PR) tea.Cmd { return m.sessionOn(p, fixPrompt) },
+	"rerun": func(m *Model, p prs.PR) tea.Cmd {
 		return m.gh("re-running the failed checks of #"+p.Number, func(ctx context.Context, w World) string {
 			run := strings.TrimSpace(w.Output(ctx, "gh", "run", "list", "--repo", p.Repo, "--branch", p.Branch, "--status", "failure",
 				"-L", "1", "--json", "databaseId", "-q", ".[0].databaseId"))
 			return w.Output(ctx, "gh", "run", "rerun", run, "--failed", "--repo", p.Repo)
 		})
-	case "ready":
+	},
+	"ready": func(m *Model, p prs.PR) tea.Cmd {
 		return m.gh("marking #"+p.Number+" ready for review", ghRun("pr", "ready", p.Number, "--repo", p.Repo))
-	case "merge":
+	},
+	"merge": func(m *Model, p prs.PR) tea.Cmd {
 		m.ask("Merge #"+p.Number+" of "+p.Repo+" (squash)?", func(m *Model) tea.Cmd {
 			return m.gh("merging #"+p.Number, ghRun("pr", "merge", p.Number, "--repo", p.Repo, "--squash"))
 		})
-	case "close":
+		return nil
+	},
+	"close": func(m *Model, p prs.PR) tea.Cmd {
 		m.ask("Close #"+p.Number+" of "+p.Repo+" without merging?", func(m *Model) tea.Cmd {
 			return m.gh("closing #"+p.Number, ghRun("pr", "close", p.Number, "--repo", p.Repo))
 		})
-	}
-	return nil
+		return nil
+	},
+}
+
+// sessionOn starts an Opus session named after the pull request, with a prompt about it.
+func (m *Model) sessionOn(p prs.PR, prompt string) tea.Cmd {
+	return m.newSession(newAsk{model: "opus", key: "+pr/", name: p.RepoName() + "-pr" + p.Number,
+		prompt: fmt.Sprintf(prompt, p.Number, p.Repo, p.URL)})
 }
 
 func ghRun(args ...string) func(context.Context, World) string {
@@ -307,7 +311,7 @@ func (m *Model) sessionMenu(key string, p profile.Profile, s collect.Session) {
 		end = "end it: stop Claude and close its tmux session…"
 	}
 	add(true, plain("rename", "rename it"), styled("end", end, render.Red), cancelChoice)
-	m.menu(s.Name, c, func(m *Model, act string) tea.Cmd { return m.sessionAct(act, key, p, s, pr) })
+	m.menu(s.Name, c, func(m *Model, act string) tea.Cmd { return m.sessionAct(act, onSession{key, p, s, pr}) })
 }
 
 // pullRequestOf is a session's pull request: one of yours on the same branch, in a repository named like its folder.
@@ -323,42 +327,44 @@ func (m *Model) pullRequestOf(s collect.Session) (prs.PR, bool) {
 	return prs.PR{}, false
 }
 
-func (m *Model) sessionAct(act, key string, p profile.Profile, s collect.Session, pr prs.PR) tea.Cmd {
+func (m *Model) sessionAct(act string, on onSession) tea.Cmd {
 	if model, here := strings.CutSuffix(act, "here"); here {
-		return m.start(Start{Profile: p, Model: model, Name: sessionName(path.Base(s.Dir)), Dir: s.Dir})
+		return m.start(Start{Profile: on.p, Model: model, Name: sessionName(path.Base(on.s.Dir)), Dir: on.s.Dir})
 	}
 	if models[act] {
-		return m.newSession(newAsk{model: act, key: key, picked: true})
+		return m.newSession(newAsk{model: act, key: on.key, picked: true})
 	}
-	switch act {
-	case "view":
-		return m.show(key, true, false)
-	case "focus":
-		return m.show(key, true, true)
-	case "tab":
-		return m.tab(key)
-	case "rc":
-		return m.browse(s.URL)
-	case "copyrc":
-		return m.copy(s.URL)
-	case "pr":
-		return m.browse(pr.URL)
-	case "github":
-		return m.openRepository(p, s.Dir)
-	case "pokemon":
-		return m.choosePokemon(key)
-	case "attach":
-		return m.copy(attachCommand(p, s.Name))
-	case "folder":
-		return m.browse(s.Dir)
-	case "esc":
-		return m.onMachine(p, scripts.Interrupt, s.Name, s.Model)
-	case "rename":
-		return m.rename(key, p, s.Name)
-	case "end":
-		return m.endSession(key)
+	if f, ok := sessionActs[act]; ok {
+		return f(m, on)
 	}
 	return nil
+}
+
+// onSession is the row a session's menu was opened on: its key, its machine, the session and its pull request.
+type onSession struct {
+	key string
+	p   profile.Profile
+	s   collect.Session
+	pr  prs.PR
+}
+
+// sessionActs are the lines of a session's menu, but for the ones that start a session.
+var sessionActs = map[string]func(*Model, onSession) tea.Cmd{
+	"view":    func(m *Model, on onSession) tea.Cmd { return m.show(on.key, true, false) },
+	"focus":   func(m *Model, on onSession) tea.Cmd { return m.show(on.key, true, true) },
+	"tab":     func(m *Model, on onSession) tea.Cmd { return m.tab(on.key) },
+	"rc":      func(m *Model, on onSession) tea.Cmd { return m.browse(on.s.URL) },
+	"copyrc":  func(m *Model, on onSession) tea.Cmd { return m.copy(on.s.URL) },
+	"pr":      func(m *Model, on onSession) tea.Cmd { return m.browse(on.pr.URL) },
+	"github":  func(m *Model, on onSession) tea.Cmd { return m.openRepository(on.p, on.s.Dir) },
+	"pokemon": func(m *Model, on onSession) tea.Cmd { return m.choosePokemon(on.key) },
+	"attach":  func(m *Model, on onSession) tea.Cmd { return m.copy(attachCommand(on.p, on.s.Name)) },
+	"folder":  func(m *Model, on onSession) tea.Cmd { return m.browse(on.s.Dir) },
+	"esc": func(m *Model, on onSession) tea.Cmd {
+		return m.onMachine(on.p, scripts.Interrupt, on.s.Name, on.s.Model)
+	},
+	"rename": func(m *Model, on onSession) tea.Cmd { return m.rename(on.key, on.p, on.s.Name) },
+	"end":    func(m *Model, on onSession) tea.Cmd { return m.endSession(on.key) },
 }
 
 // attachCommand is what attaches a terminal of yours to the session, from this computer.

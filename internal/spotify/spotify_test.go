@@ -7,6 +7,8 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -169,5 +171,28 @@ func TestNoCoverWithoutAPicture(t *testing.T) {
 	}
 	if files, _ := filepath.Glob(filepath.Join(p.Dir, "*")); len(files) != 0 {
 		t.Fatalf("nothing is kept of a cover that failed: %v", files)
+	}
+}
+
+func TestGetReadsThePageAndRefusesAnError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/cover" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte("picture"))
+	}))
+	defer srv.Close()
+	if b, err := get(context.Background(), srv.URL+"/cover"); err != nil || string(b) != "picture" {
+		t.Errorf("get = %q, %v; want the body", b, err)
+	}
+	if b, err := get(context.Background(), srv.URL+"/gone"); err == nil || !strings.Contains(err.Error(), "404") {
+		t.Errorf("a missing page: %q, %v; want the status as the error", b, err)
+	}
+	if _, err := get(context.Background(), "http://127.0.0.1:0/"); err == nil {
+		t.Error("an address nothing listens on: no error")
+	}
+	if _, err := get(context.Background(), "http://bad\x7f host/"); err == nil {
+		t.Error("an address that is not one: no error")
 	}
 }

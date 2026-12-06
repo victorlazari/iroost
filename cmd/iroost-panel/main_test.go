@@ -112,3 +112,12 @@ func TestListAndPrsNeedNoPanel(t *testing.T) {
 		t.Fatal("a panel prints no list")
 	}
 }
+
+func TestOnlyATerminalThatDrawsPicturesIsGivenEveryColor(t *testing.T) {
+	if got := programOptions(false); got != nil {
+		t.Errorf("no pictures: %d options, want none", len(got))
+	}
+	if got := programOptions(true); len(got) != 1 {
+		t.Errorf("pictures: %d options, want the color profile", len(got))
+	}
+}

@@ -151,33 +151,33 @@ func (m *Model) layoutAct(act string) tea.Cmd {
 	}
 	what, prof, _ := strings.Cut(act, ":")
 	changed := true
-	switch what {
-	case "prdn":
-		m.layout.MovePRs(+1)
-	case "prup":
-		m.layout.MovePRs(-1)
-	case "prless":
-		m.layout.StepPRMax(-1)
-	case "prmore":
-		m.layout.StepPRMax(+1)
-	case "prtoggle":
-		m.togglePRs()
-	case "sesscap":
-		m.layout.SessMax, m.sessScroll = sessCaps[m.layout.SessMax], 0
-	case "pup":
-		changed = m.moveProfile(prof, -1)
-	case "pdn":
-		changed = m.moveProfile(prof, +1)
-	case "pginc":
-		m.layout.StepProfileGap(m.names, prof, +1)
-	case "pgdec":
-		m.layout.StepProfileGap(m.names, prof, -1)
-	case "reset":
-		m.layout, m.sessScroll, m.prScroll = profile.Layout{PRGap: 3, PRMax: 10}, 0, 0
+	if step, ok := layoutSteps[what]; ok {
+		changed = step(m, prof)
 	}
 	cmd := m.arrange(changed)
 	m.openLayout(act, m.ovLine)
 	return cmd
+}
+
+// layoutSteps are the layout menu's lines: each changes the layout, and says whether the list's order changed.
+var layoutSteps = map[string]func(m *Model, prof string) bool{
+	"prdn":     func(m *Model, _ string) bool { m.layout.MovePRs(+1); return true },
+	"prup":     func(m *Model, _ string) bool { m.layout.MovePRs(-1); return true },
+	"prless":   func(m *Model, _ string) bool { m.layout.StepPRMax(-1); return true },
+	"prmore":   func(m *Model, _ string) bool { m.layout.StepPRMax(+1); return true },
+	"prtoggle": func(m *Model, _ string) bool { m.togglePRs(); return true },
+	"sesscap": func(m *Model, _ string) bool {
+		m.layout.SessMax, m.sessScroll = sessCaps[m.layout.SessMax], 0
+		return true
+	},
+	"pup":   func(m *Model, prof string) bool { return m.moveProfile(prof, -1) },
+	"pdn":   func(m *Model, prof string) bool { return m.moveProfile(prof, +1) },
+	"pginc": func(m *Model, prof string) bool { m.layout.StepProfileGap(m.names, prof, +1); return true },
+	"pgdec": func(m *Model, prof string) bool { m.layout.StepProfileGap(m.names, prof, -1); return true },
+	"reset": func(m *Model, _ string) bool {
+		m.layout, m.sessScroll, m.prScroll = profile.Layout{PRGap: 3, PRMax: 10}, 0, 0
+		return true
+	},
 }
 
 // togglePRs collapses the pull requests, or shows them again.

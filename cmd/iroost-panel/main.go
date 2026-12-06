@@ -86,17 +86,24 @@ func run(args []string, getenv func(string) string, stderr io.Writer, start func
 func start(c config) error {
 	world := legacy.New(c.paths, c.home, c.options.ID, c.self)
 	if c.list != nil {
-		_, err := os.Stdout.WriteString(panel.List(context.Background(), world, *c.list).Print(c.prsOnly))
-		return err
+		return printList(os.Stdout, world, c)
 	}
-	var opts []tea.ProgramOption
-	if world.Pictures() {
-		// A picture's cells name it by their foreground color: on a terminal taken for a 256-color one, the color
-		// would be rounded to another picture's. One that draws pictures has every color.
-		opts = append(opts, tea.WithColorProfile(colorprofile.TrueColor))
-	}
-	_, err := tea.NewProgram(panel.New(world, c.options), opts...).Run()
+	_, err := tea.NewProgram(panel.New(world, c.options), programOptions(world.Pictures())...).Run()
 	return err
+}
+
+func printList(out io.Writer, world panel.World, c config) error {
+	_, err := io.WriteString(out, panel.List(context.Background(), world, *c.list).Print(c.prsOnly))
+	return err
+}
+
+// programOptions: a picture's cells name it by their foreground color, and on a terminal taken for a 256-color one
+// the color would be rounded to another picture's. A terminal that draws pictures has every color.
+func programOptions(pictures bool) []tea.ProgramOption {
+	if !pictures {
+		return nil
+	}
+	return []tea.ProgramOption{tea.WithColorProfile(colorprofile.TrueColor)}
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Getenv, os.Stderr, start)) }
