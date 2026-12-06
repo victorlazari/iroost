@@ -242,8 +242,10 @@ func Verbs() map[string]cli.Verb {
 	}
 }
 
-func info(text, hint string) check.Result { return check.Result{Status: check.Info, Text: text, Hint: hint} }
-func ok(text string) check.Result         { return check.Result{Status: check.OK, Text: text} }
+func info(text, hint string) check.Result {
+	return check.Result{Status: check.Info, Text: text, Hint: hint}
+}
+func ok(text string) check.Result { return check.Result{Status: check.OK, Text: text} }
 
 // toneLine is the doctor's line about the tone; false when it has nothing to say (the tone is off).
 func toneLine(h Host, sound string) (check.Result, bool) {
