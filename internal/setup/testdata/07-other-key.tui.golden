@@ -1,0 +1,16 @@
+Step 7 of 9
+
+[1mDo you use a key file to connect to it?[0m
+
+A key file is a small file, usually in the .ssh folder in your home
+folder, that lets you connect without typing a password.
+iroost only needs to know where the file is. It never reads or copies
+it.
+
+  1) No, it connects without one       (suggested)
+  2) Yes: type the path to the file
+
+Your answer [1]:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

@@ -70,7 +70,7 @@ func own() map[string]cli.Verb {
 
 func all() map[string]cli.Verb {
 	return cli.Merge(own(), layout.Verbs(), session.Verbs(), profilecmd.Verbs(), notify.Verbs(), splash.Verbs(),
-		remote.Verbs(), setup.Verbs(), doctor.Verbs())
+		remote.Verbs(), setup.Verbs(setup.Deps{}), doctor.Verbs())
 }
 
 // dispatch runs the command args name. Bare, it suggests what to try; a name it does not know says so and fails.

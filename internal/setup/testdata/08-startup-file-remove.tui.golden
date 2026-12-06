@@ -1,0 +1,14 @@
+Step 8 of 9
+
+[1mYou unticked "Start iroost when I open my terminal". To do that, setup[0m
+[1mremoves the 24 lines marked "iroost" from this file:[0m
+    /Users/ana/.zshrc
+Every other line of the file stays as it is.
+
+  1) Yes, remove them
+  2) No, leave my file alone    (suggested)
+
+Your answer [2]:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

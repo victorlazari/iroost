@@ -1,0 +1,17 @@
+Step 6 of 9
+
+To connect, setup needs one more helper program: gh, GitHub's own tool.
+This does not change any of your files. Setup will run:
+
+    brew install gh
+
+Then it runs this, which opens your browser to sign in:
+
+    gh auth login --web
+
+  1) Yes, do both               (suggested)
+  2) No, skip GitHub for now
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [1]: 

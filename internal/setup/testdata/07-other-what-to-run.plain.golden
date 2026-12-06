@@ -1,0 +1,18 @@
+Step 7 of 9
+
+Run this on the other computer
+
+Connect to it the way you usually do, then run:
+
+Claude Code, with its official installer:
+    curl -fsSL https://claude.ai/install.sh | bash
+
+The projects folder:
+    mkdir -p ~/projects
+
+When that is done, come back here and press Enter. Setup will try to
+connect again.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 

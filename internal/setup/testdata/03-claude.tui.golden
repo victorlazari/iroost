@@ -1,0 +1,18 @@
+Step 3 of 9
+
+iroost lists Claude Code sessions, and Claude Code is not on this
+computer.
+
+[1mInstall Claude Code now?[0m
+This does not change any of your files. Setup will run:
+
+    curl -fsSL https://claude.ai/install.sh | bash
+
+  1) Install Claude Code now
+     (suggested; uses the official installer)
+  2) Skip. I use another assistant, or I will install it later.
+
+Your answer [1]:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

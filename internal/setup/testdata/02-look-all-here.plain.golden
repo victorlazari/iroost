@@ -1,0 +1,16 @@
+Step 2 of 9
+
+Looking at this computer
+
+  ✓ OK        macOS 27, Apple chip
+  ✓ OK        tmux 3.8            keeps your sessions running
+  ✓ OK        git 2.50.1          names the branch each session is on
+  ✓ OK        Claude Code 2.1.0   
+  ✓ OK        gh 2.80.0           shows your pull requests
+  ✓ OK        Tailscale 1.90.1    lets you use iroost from your phone
+
+Everything iroost needs is here.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 
