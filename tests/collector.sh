@@ -1,11 +1,11 @@
 #!/bin/sh
 # The session scan (scripts/list.sh, through `iroost list`) on a real tmux server of its own: a plain terminal's screen is not read, and Git
 # runs once per folder however many sessions share it, while every row still shows its own branch and changes.
-P=$(cd "$(dirname "$0")/.." && pwd)/bin/iroost
+REPO=$(cd "$(dirname "$0")/.." && pwd)
 fail=0
 say() { echo "FAIL: $*"; fail=1; }
 command -v tmux >/dev/null && command -v git >/dev/null && command -v go >/dev/null || { echo "skip: needs tmux, git and go"; exit 0; }
-# Go keeps its caches under HOME: they are named before HOME changes, so building the panel downloads nothing again.
+# Go keeps its caches under HOME: they are named before HOME changes, so building iroost downloads nothing again.
 if command -v go >/dev/null; then
   GOPATH=$(go env GOPATH) GOCACHE=$(go env GOCACHE) GOMODCACHE=$(go env GOMODCACHE); export GOPATH GOCACHE GOMODCACHE
 fi
@@ -18,6 +18,9 @@ printf '#!/bin/sh\nprintf "tmux %%s\\n" "$1" >>"%s"; exec "%s" -S "%s" "$@"\n' "
 printf '#!/bin/sh\n[ "$1" = -C ] && printf "git %%s %%s\\n" "$3" "$2" >>"%s"; exec "%s" "$@"\n' "$CALLS" "$RG" >"$T/bin/git"
 chmod +x "$T/bin/tmux" "$T/bin/git"
 PATH=$T/bin:$PATH; export PATH
+# The tool under test is the Go binary: IROOST_BIN names one already built, else it is built here.
+P=${IROOST_BIN:-$T/iroost}
+[ -n "$IROOST_BIN" ] || (cd "$REPO" && go build -o "$P" ./cmd/iroost) || { echo "FAIL: go build ./cmd/iroost"; exit 1; }
 tm() { "$RT" -S "$SOCK" -f /dev/null "$@"; }
 
 # main: a clean repository; wt: a linked worktree of it, detached, with one new file; plain: no repository at all.
@@ -40,7 +43,7 @@ sleep 0.3
 rm -rf "$W/gone"
 
 : >"$CALLS"
-zsh "$P" list >/dev/null 2>"$T/err" || say "list failed: $(cat "$T/err")"
+"$P" list >/dev/null 2>"$T/err" || say "list failed: $(cat "$T/err")"
 R=$HOME/.cache/iroost/raw-fx
 [ -r "$R" ] || say "no raw rows written"
 # row NAME: "state branch changed" of NAME's record (fields 2, 9 and 10).
