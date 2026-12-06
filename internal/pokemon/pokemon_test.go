@@ -116,6 +116,21 @@ func TestThePlaceholderLinesNameTheImageAndEachCell(t *testing.T) {
 	}
 }
 
+// A sleeping Pokémon's picture is its number plus SleepIDs: past 255, so the id must spread over the color's red,
+// green and blue (Kitty reads the 24-bit color as one number), or the terminal finds no picture and the cells stay
+// blank.
+func TestThePlaceholderColorCarriesIdsPast255(t *testing.T) {
+	for id, want := range map[int]string{
+		25:             "\x1b[38;2;0;0;25m",
+		151 + SleepIDs: "\x1b[38;2;0;1;95m",
+		0x0102FF:       "\x1b[38;2;1;2;255m",
+	} {
+		if got := Placeholder(id)[0]; !strings.HasPrefix(got, want) {
+			t.Errorf("id %d: %.20q, want %q", id, got, want)
+		}
+	}
+}
+
 func TestTransmitSendsThePictureInChunksQuietly(t *testing.T) {
 	png := []byte(strings.Repeat("x", 4000)) // 5336 base64 characters: two chunks
 	seq := Transmit(225, png)
