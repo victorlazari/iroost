@@ -53,11 +53,10 @@ type Status struct {
 
 // Status sums up the draft flag, the latest commit's checks and the review, worst first.
 func (p PR) Status() Status {
-	if st, ok := p.blocked(); ok {
-		return st
-	}
-	if st, ok := p.pending(); ok {
-		return st
+	for _, r := range statusRules {
+		if r.when(p) {
+			return r.status
+		}
 	}
 	if p.Checks == "SUCCESS" {
 		words := "checks passed"
@@ -69,28 +68,16 @@ func (p PR) Status() Status {
 	return Status{"·", strings.ReplaceAll(strings.ToLower(p.Review), "_", " "), Dim}
 }
 
-// blocked: a draft, failed checks or changes asked for. Nothing merges until its author acts.
-func (p PR) blocked() (Status, bool) {
-	switch {
-	case p.Draft:
-		return Status{"◌", "draft", Dim}, true
-	case p.Checks == "FAILURE" || p.Checks == "ERROR":
-		return Status{"✗", "checks failed", Bad}, true
-	case p.Review == "CHANGES_REQUESTED":
-		return Status{"✗", "changes requested", Bad}, true
-	}
-	return Status{}, false
-}
-
-// pending: checks still running, or a review still owed.
-func (p PR) pending() (Status, bool) {
-	switch {
-	case p.Checks == "PENDING" || p.Checks == "EXPECTED":
-		return Status{"⧗", "checks running", Pending}, true
-	case p.Review == "REVIEW_REQUIRED":
-		return Status{"⧗", "review required", Pending}, true
-	}
-	return Status{}, false
+// statusRules are what holds a pull request back, worst first: the first that applies is its status.
+var statusRules = []struct {
+	when   func(PR) bool
+	status Status
+}{
+	{func(p PR) bool { return p.Draft }, Status{"◌", "draft", Dim}},
+	{func(p PR) bool { return p.Checks == "FAILURE" || p.Checks == "ERROR" }, Status{"✗", "checks failed", Bad}},
+	{func(p PR) bool { return p.Review == "CHANGES_REQUESTED" }, Status{"✗", "changes requested", Bad}},
+	{func(p PR) bool { return p.Checks == "PENDING" || p.Checks == "EXPECTED" }, Status{"⧗", "checks running", Pending}},
+	{func(p PR) bool { return p.Review == "REVIEW_REQUIRED" }, Status{"⧗", "review required", Pending}},
 }
 
 // List is an account's open pull requests, newest first.
