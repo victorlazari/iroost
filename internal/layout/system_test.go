@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -46,8 +47,13 @@ func realLayout(t *testing.T) (*box, string, func(args ...string) string) {
 	b.goos, b.pid = "linux", 31337
 	b.sizes = sizes{panelW: 56, narrow: 86}
 	b.columns, b.lines = func() int { return 60 }, func() int { return 30 }
-	b.procs = func() []proc { return nil } // never this computer's real processes
+	// Never this computer's real processes, Ghostty or layouts: tmux is named with this test's socket here, not
+	// through the function a real layout asks.
+	b.procs = func() []proc { return nil }
 	b.adopter = func() int { return 1 }
+	b.signal = func(int, syscall.Signal) error { return nil }
+	b.osascript = func(string) (string, error) { return "", os.ErrPermission }
+	b.tmux = func(args ...string) (string, error) { return output(nil, append([]string{"tmux", "-L", socket}, args...)...) }
 	tm := func(args ...string) string {
 		out, _ := exec.Command("tmux", append([]string{"-L", socket}, args...)...).CombinedOutput()
 		return strings.TrimSpace(string(out))
