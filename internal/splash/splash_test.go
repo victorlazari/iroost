@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -178,7 +179,8 @@ func TestTheLogoLandsWhiteThenTakesItsColorsAndSwitchesWords(t *testing.T) {
 	if !strings.HasPrefix(scr[top+1], strings.Repeat(" ", left-1)+"\x1b[38;5;51m██\x1b[38;5;60m╗\x1b[38;5;51m██████\x1b[38;5;60m╗\x1b[0m  \x1b[38;5;51m") {
 		t.Errorf("blocks in the gradient, edges in shadow: %q", scr[top+1])
 	}
-	if !strings.Contains(scr[top+8], "\x1b[38;5;135m█") || !strings.Contains(scr[top+13], "\x1b[38;5;60m╚") {
+	if !strings.Contains(scr[top+8], "\x1b[38;5;135m█") || !strings.Contains(scr[top+9], "\x1b[38;5;171m█") ||
+		!strings.Contains(scr[top+12], "\x1b[38;5;219m█") || !strings.Contains(scr[top+13], "\x1b[38;5;60m╚") {
 		t.Errorf("the second word goes on down the gradient: %q", scr[top+8])
 	}
 	tag := "▸ claude code sessions, on every machine you own ◂"
@@ -486,5 +488,212 @@ func TestAKeyIsWaitedForOneFramesTime(t *testing.T) {
 	got := make([]byte, 5)
 	if _, _ = r.Read(got); string(got) != "frame" {
 		t.Fatalf("wrote %q", got)
+	}
+}
+
+func TestTheEdgesOfTheBootLog(t *testing.T) {
+	v := at(2.39)
+	v.frame, v.rows, v.cols = 3, 9, 30
+	scr, _ := v.screen()
+	if got := text(scr[3]); got != "  Starting tmux ....... ok" {
+		t.Errorf("a narrow log is as wide as the terminal less six: %q", got)
+	}
+	v.rows = 6 // no room: still its last line
+	if scr, _ = v.screen(); text(scr[2]) != "  Press any key to skip" || scr[1] != "" {
+		t.Errorf("six rows: %q", text(scr[2]))
+	}
+	v = at(0.6)
+	v.frame = 3
+	if scr, _ = v.screen(); !strings.HasSuffix(text(scr[4]), " 640K OK") {
+		t.Errorf("the memory test ends at 0.6 s: %q", text(scr[4]))
+	}
+	v = at(2.39)
+	scr, _ = v.screen()
+	if !strings.HasPrefix(scr[7], "  \x1b[38;5;250m  srv ") || !strings.HasSuffix(scr[7], "[ ⠙⠦ ]\x1b[0m") || strings.Contains(scr[7], "196m") {
+		t.Errorf("a machine still asked is plain: %q", scr[7])
+	}
+}
+
+func TestPaintAndShort(t *testing.T) {
+	for _, c := range []struct {
+		e    entry
+		want string
+	}{
+		{entry{"[ OK ]", "ok"}, "\x1b[38;5;250m\x1b[1;38;5;46m[ OK ]\x1b[0m"},
+		{entry{"[SKIP]", "fail"}, "\x1b[38;5;250m\x1b[1;38;5;196m[SKIP]\x1b[0m"},
+		{entry{"cut before its ma…", "ok"}, "\x1b[38;5;250mcut before its ma…\x1b[0m"},
+		{entry{"cut before its ma…", "fail"}, "\x1b[38;5;250mcut before its ma…\x1b[0m"},
+		{entry{"a [b]", "240"}, "\x1b[38;5;240ma [b]\x1b[0m"},
+	} {
+		if got := paint(c.e); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.e, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		in   string
+		w    int
+		want string
+	}{{"abc", 3, "abc"}, {"abcd", 3, "ab…"}, {"abc", 1, "…"}, {"abc", 0, "…"}} {
+		if got := short(c.in, c.w); got != c.want {
+			t.Errorf("short(%q, %d) = %q, want %q", c.in, c.w, got, c.want)
+		}
+	}
+}
+
+// landed is the logo s seconds after it landed, exactly: with no length, the boot log takes no time.
+func landed(s float64) view {
+	v := at(s)
+	v.dur = 0
+	return v
+}
+
+func TestTheLogosMoments(t *testing.T) {
+	top, pad := (30-4-15)/2, (100-46)/2
+	// At 0.08 s the flash is over.
+	v, scr := landed(0.08), map[int]string{}
+	v.random = func(int) int { return 2 }
+	v.logo(scr)
+	if strings.Contains(scr[top+1], "231m") {
+		t.Errorf("still white at 0.08 s: %q", scr[top+1])
+	}
+	// At 0.3 s it shakes sideways only: one column, no row.
+	v, scr = landed(0.3), map[int]string{}
+	v.random = func(int) int { return 4 }
+	v.logo(scr)
+	if !strings.HasPrefix(text(scr[top+1]), spaces(pad+1)+"██╗") || scr[top] != "" {
+		t.Errorf("at 0.3 s: %q", text(scr[top+1]))
+	}
+	// Long after, no shake at all, whatever the dice say.
+	v, scr = landed(3.3), map[int]string{}
+	v.random = func(int) int { return 0 }
+	v.logo(scr)
+	if !strings.HasPrefix(text(scr[top+1]), spaces(pad)+"██╗") {
+		t.Errorf("at 3.3 s: %q", text(scr[top+1]))
+	}
+	// On 22 rows a shake upward stops at the first row.
+	v, scr = landed(0.1), map[int]string{}
+	v.rows, v.random = 22, func(int) int { return 0 }
+	v.logo(scr)
+	if !strings.HasPrefix(text(scr[2]), spaces(pad-1)+"██╗") || scr[1] != "" {
+		t.Errorf("22 rows: %q", text(scr[2]))
+	}
+}
+
+func TestWhichPartShows(t *testing.T) {
+	shows := func(v view) string {
+		scr, _ := v.screen()
+		all := ""
+		for y := 1; y < v.rows-3; y++ {
+			all += text(scr[y])
+		}
+		switch {
+		case scr == nil:
+			return "nothing"
+		case strings.Contains(all, "BIOS"):
+			return "log"
+		case strings.Contains(all, "▟ IROOST"):
+			return "small"
+		case strings.Contains(all, "██╗"):
+			return "logo"
+		}
+		return "?"
+	}
+	v := at(0)
+	v.t = v.boot()
+	if got := shows(v); got != "logo" {
+		t.Errorf("at the boot's end: %s", got)
+	}
+	for _, c := range []struct {
+		rows, cols int
+		want       string
+	}{{22, 50, "logo"}, {22, 49, "small"}, {21, 50, "small"}, {21, 49, "small"}, {40, 49, "small"}} {
+		v := at(3)
+		v.rows, v.cols = c.rows, c.cols
+		if got := shows(v); got != c.want {
+			t.Errorf("%dx%d: %s, want %s", c.cols, c.rows, got, c.want)
+		}
+	}
+	v = at(5)
+	v.done = true
+	if got := shows(v); got != "nothing" {
+		t.Errorf("at its length exactly: %s", got)
+	}
+	v = at(3)
+	v.rows, v.cols = 5, 40
+	if scr, _ := v.screen(); !strings.Contains(text(scr[1]), "▟ IROOST") {
+		t.Errorf("five rows: the logo is on the first: %q", text(scr[1]))
+	}
+}
+
+func TestTheStatusChangesOnTheDot(t *testing.T) {
+	v := at(0)
+	if got := v.status(0.12); got != "loading your profiles… 2 found" {
+		t.Errorf("at 12%%: %q", got)
+	}
+	v.mode = "install"
+	if got := v.status(0.30); got != "installed: command, Claude skill, shell hook" {
+		t.Errorf("install at 30%%: %q", got)
+	}
+	if got := v.status(0.72); got != "brewing fresh tokens" {
+		t.Errorf("install at 72%%: %q", got)
+	}
+}
+
+func TestTheFootersEdges(t *testing.T) {
+	v := at(2.5)
+	foot := "0x0000 · 2 profiles · 0 sessions · 0 repos · any key skips"
+	n := len([]rune(foot))
+	v.cols = n + 2
+	if scr, _ := v.screen(); strings.TrimSpace(text(scr[29])) != foot {
+		t.Errorf("it fits with a column each side: %q", text(scr[29]))
+	}
+	v.cols = n + 1
+	if scr, _ := v.screen(); strings.TrimSpace(text(scr[29])) != "any key skips" {
+		t.Errorf("one column less: %q", text(scr[29]))
+	}
+	v.cols = 30
+	scr, _ := v.screen()
+	if got := []rune(text(scr[27])); len(got) != 5+24 {
+		t.Errorf("a narrow status is %d wide, want 29", len(got))
+	}
+	v.cols = 16
+	if scr, _ = v.screen(); !strings.HasPrefix(text(scr[28]), "━━━━━╸") {
+		t.Errorf("16 columns: the bar starts at the edge: %q", text(scr[28]))
+	}
+}
+
+func TestATerminalThatDoesNotSayItsSizeIs24By80(t *testing.T) {
+	for _, c := range []struct {
+		cols, rows int
+		err        error
+		r, c       int
+	}{{100, 30, nil, 30, 100}, {100, 30, errors.New("no terminal"), 24, 80}, {0, 30, nil, 24, 80}, {100, 0, nil, 24, 80},
+		{1, 1, nil, 1, 1}, {-1, 5, nil, 24, 80}, {5, -1, nil, 24, 80}} {
+		if r, cl := size(c.cols, c.rows, c.err); r != c.r || cl != c.c {
+			t.Errorf("size(%d, %d, %v) = %d rows, %d cols", c.cols, c.rows, c.err, r, cl)
+		}
+	}
+}
+
+func TestAFileThatIsNoTerminalGetsNoSplash(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	e := &cli.Env{Stdout: w, Stdin: strings.NewReader(""), Paths: profile.Paths{Profiles: t.TempDir()},
+		Getenv: func(k string) string { return map[string]string{"IROOST_SPLASH_SECONDS": "0.1"}[k] }}
+	Play(e, "install")
+	w.Close()
+	if b, _ := io.ReadAll(r); len(b) != 0 {
+		t.Fatalf("a pipe got %d bytes of splash", len(b))
+	}
+}
+
+func TestAFrameStartsAtTheFirstRow(t *testing.T) {
+	s := &screenOf{rows: 30}
+	s.run(at(0))
+	if !strings.Contains(s.out.String(), "\x1b[?2026h\x1b[0m\x1b[1;1H") {
+		t.Fatal("a frame's first line is row 1")
 	}
 }

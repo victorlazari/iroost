@@ -413,6 +413,7 @@ func TestAFailureLeavesNothingHalfDoneAndWaitsAMinute(t *testing.T) {
 		"a sheet too short": func(s *site) {
 			s.files[Base+"/0025/Idle-Anim.png"] = encode(t, image.NewNRGBA(image.Rect(0, 0, 12, 7)))
 		},
+		"a walk sheet too short": func(s *site) { s.files[Base+"/0025/Walk-Anim.png"] = encode(t, image.NewNRGBA(image.Rect(0, 0, 8, 3))) },
 		"an empty sprite": func(s *site) {
 			s.files[Base+"/0025/Idle-Anim.png"] = encode(t, image.NewNRGBA(image.Rect(0, 0, 12, 64)))
 		},
@@ -566,5 +567,154 @@ func TestADownloadIsTheFileOrAnError(t *testing.T) {
 	}
 	if _, err := httpGet(context.Background(), "://nowhere"); err == nil {
 		t.Fatal("no URL, no file")
+	}
+}
+
+func TestAnAnimNeedsASizeAndATimeForEachFrame(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		e    entry
+		ok   bool
+	}{
+		{"a frame of one pixel", entry{FrameWidth: "1", FrameHeight: "1", Durations: []string{"0"}}, true},
+		{"spaces around the numbers", entry{FrameWidth: " 4 ", FrameHeight: "4\n", Durations: []string{" 6 ", "40"}}, true},
+		{"no width", entry{FrameHeight: "4", Durations: []string{"6"}}, false},
+		{"no height", entry{FrameWidth: "4", Durations: []string{"6"}}, false},
+		{"a width of zero", entry{FrameWidth: "0", FrameHeight: "4", Durations: []string{"6"}}, false},
+		{"a height of zero", entry{FrameWidth: "4", FrameHeight: "0", Durations: []string{"6"}}, false},
+		{"a negative width", entry{FrameWidth: "-4", FrameHeight: "4", Durations: []string{"6"}}, false},
+		{"no frame", entry{FrameWidth: "4", FrameHeight: "4"}, false},
+		{"a time that is no number", entry{FrameWidth: "4", FrameHeight: "4", Durations: []string{"6", "soon"}}, false},
+		{"a negative time", entry{FrameWidth: "4", FrameHeight: "4", Durations: []string{"-6"}}, false},
+	} {
+		a, ok := c.e.anim("Walk")
+		if ok != c.ok {
+			t.Errorf("%s: ok %v, want %v", c.name, ok, c.ok)
+		}
+		if ok && (a.sheet != "Walk" || a.fw < 1 || len(a.durations) != len(c.e.Durations)) {
+			t.Errorf("%s: %+v", c.name, a)
+		}
+	}
+}
+
+func TestAStillIsTheFirstFrameFromItsVeryCorner(t *testing.T) {
+	sheet := image.NewNRGBA(image.Rect(0, 0, 8, 8))
+	sheet.SetNRGBA(0, 0, red)
+	sheet.SetNRGBA(3, 3, blue)
+	sheet.SetNRGBA(4, 0, green) // the next frame's
+	s := &source{sheets: map[string]image.Image{"Idle": sheet}}
+	img, ok := s.still(anim{sheet: "Idle", fw: 4, fh: 4})
+	if !ok || img.Bounds() != image.Rect(0, 0, 4, 4) || img.NRGBAAt(0, 0) != red || img.NRGBAAt(3, 3) != blue {
+		t.Fatalf("ok %v, %v", ok, img.Bounds())
+	}
+}
+
+func TestWhatCountsAsCutAlready(t *testing.T) {
+	for _, c := range []struct {
+		meta, png string
+		again     bool
+	}{{"{", "x", false}, {"", "x", true}, {"{", "", true}} {
+		dir, s := t.TempDir(), pikachu(t)
+		os.MkdirAll(filepath.Join(dir, "0025"), 0o755)
+		os.WriteFile(filepath.Join(dir, "0025", "meta.json"), []byte(c.meta), 0o644)
+		os.WriteFile(filepath.Join(dir, "0025", "term.png"), []byte(c.png), 0o644)
+		if err := Cut(context.Background(), dir, 25, s.get); err != nil || (len(s.asked) > 0) != c.again {
+			t.Errorf("meta %q, picture %q: cut again %v, want %v (%v)", c.meta, c.png, len(s.asked) > 0, c.again, err)
+		}
+	}
+}
+
+func half(a uint8) color.NRGBA { return color.NRGBA{9, 9, 9, a} }
+
+func TestAPixelHalfOpaqueShows(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 10, 6))
+	img.SetNRGBA(0, 0, half(128))
+	img.SetNRGBA(1, 1, half(128))
+	img.SetNRGBA(2, 0, half(127))
+	if got := strings.SplitN(blocks(img), "\n", 2)[0]; !strings.HasPrefix(got, "\x1b[0m\x1b[38;2;9;9;9m▀\x1b[0m\x1b[38;2;9;9;9m▄\x1b[0m \x1b[0m ") {
+		t.Errorf("half blocks: %q", got)
+	}
+	p := paletted(img)
+	if p.ColorIndexAt(0, 0) == 0 || p.ColorIndexAt(2, 0) != 0 || p.ColorIndexAt(5, 5) != 0 {
+		t.Errorf("in a GIF: %d %d", p.ColorIndexAt(0, 0), p.ColorIndexAt(2, 0))
+	}
+	if got := visible(128, img); got != image.Rect(0, 0, 2, 2) {
+		t.Errorf("what shows: %v", got)
+	}
+	if got := visible(127, img); got != image.Rect(0, 0, 3, 2) {
+		t.Errorf("what shows from 127: %v", got)
+	}
+}
+
+// shades is a picture of n colors, all different.
+func shades(n int) *image.NRGBA {
+	img := image.NewNRGBA(image.Rect(0, 0, n, 1))
+	for x := range n {
+		img.SetNRGBA(x, 0, color.NRGBA{uint8(x), uint8(x / 2), 255 - uint8(x), 255})
+	}
+	return img
+}
+
+func TestAGifFrameHolds255ColorsAndTheClearOne(t *testing.T) {
+	exact := paletted(shades(255))
+	if len(exact.Palette) != 256 {
+		t.Fatalf("255 colors: a palette of %d", len(exact.Palette))
+	}
+	for x := range 255 {
+		if got := color.NRGBAModel.Convert(exact.At(x, 0)); got != shades(255).NRGBAAt(x, 0) {
+			t.Fatalf("color %d changed to %v", x, got)
+		}
+	}
+	more := paletted(shades(256)) // one too many: the last bit goes, and nothing turns clear
+	if len(more.Palette) > 256 {
+		t.Fatalf("256 colors: a palette of %d", len(more.Palette))
+	}
+	for x := range 256 {
+		if more.ColorIndexAt(x, 0) == 0 {
+			t.Fatalf("color %d turned clear", x)
+		}
+	}
+	if got := color.NRGBAModel.Convert(more.At(255, 0)).(color.NRGBA); got != (color.NRGBA{254, 126, 0, 255}) {
+		t.Fatalf("the last color: %v", got)
+	}
+}
+
+func TestAThinSpriteKeepsOneCellAndATallOneItsFeet(t *testing.T) {
+	thin := image.NewNRGBA(image.Rect(0, 0, 1, 30))
+	fill(thin, thin.Bounds(), red)
+	if got := fit(thin); got.NRGBAAt(4, 0) != red || got.NRGBAAt(4, 5) != red || got.NRGBAAt(3, 0) != none || got.NRGBAAt(5, 0) != none {
+		t.Errorf("1x30 is one column, in the middle")
+	}
+	flat := image.NewNRGBA(image.Rect(0, 0, 100, 1))
+	fill(flat, flat.Bounds(), blue)
+	if got := fit(flat); got.NRGBAAt(0, 2) != blue || got.NRGBAAt(9, 2) != blue || got.NRGBAAt(0, 1) != none || got.NRGBAAt(0, 3) != none {
+		t.Errorf("100x1 is one line, in the middle")
+	}
+	tall := image.NewNRGBA(image.Rect(0, 0, 10, 200))
+	fill(tall, tall.Bounds(), green)
+	fill(tall, image.Rect(0, 199, 10, 200), white)
+	if got := picture(tall); got.Bounds() != image.Rect(0, 0, 240, 144) || got.NRGBAAt(115, 143) != white || got.NRGBAAt(115, 0) != green || got.NRGBAAt(114, 143) != none {
+		t.Errorf("a sprite taller than the picture stands on its last row, at its own size")
+	}
+}
+
+func TestResizeAveragesOnlyWhatACellCovers(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 3, 1)) // three pixels into two: each takes one and half of the middle
+	img.SetNRGBA(0, 0, color.NRGBA{255, 0, 0, 255})
+	img.SetNRGBA(1, 0, color.NRGBA{0, 0, 0, 255})
+	img.SetNRGBA(2, 0, color.NRGBA{0, 0, 255, 255})
+	got := resize(img, 2, 1)
+	if got.NRGBAAt(0, 0) != (color.NRGBA{170, 0, 0, 255}) || got.NRGBAAt(1, 0) != (color.NRGBA{0, 0, 170, 255}) {
+		t.Errorf("3 into 2: %v %v", got.NRGBAAt(0, 0), got.NRGBAAt(1, 0))
+	}
+	grown := resize(img, 6, 2) // twice the size: each pixel twice, untouched
+	for x, want := range []color.NRGBA{{255, 0, 0, 255}, {255, 0, 0, 255}, {0, 0, 0, 255}, {0, 0, 0, 255}, {0, 0, 255, 255}, {0, 0, 255, 255}} {
+		if grown.NRGBAAt(x, 1) != want {
+			t.Errorf("grown, column %d: %v", x, grown.NRGBAAt(x, 1))
+		}
+	}
+	clear := resize(image.NewNRGBA(image.Rect(0, 0, 4, 4)), 2, 2)
+	if clear.NRGBAAt(0, 0) != none {
+		t.Errorf("nothing stays nothing: %v", clear.NRGBAAt(0, 0))
 	}
 }

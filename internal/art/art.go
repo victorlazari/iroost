@@ -53,26 +53,23 @@ func number(s string) (int, bool) {
 	return n, err == nil && n >= 0
 }
 
-// named is the first <Anim> called name.
-func (d animData) named(name string) (entry, bool) {
+// named is the first <Anim> called name; an empty one when there is none.
+func (d animData) named(name string) entry {
 	for _, a := range d.Anims {
 		if strings.TrimSpace(a.Name) == name {
-			return a, true
+			return a
 		}
 	}
-	return entry{}, false
+	return entry{}
 }
 
 // find is the animation called name in AnimData.xml, following <CopyOf> up to three names deep. False when it has
 // none, or one that cannot be cut.
 func (d animData) find(name string) (anim, bool) {
 	for range 3 {
-		a, ok := d.named(name)
-		if !ok {
-			return anim{}, false
-		}
+		a := d.named(name)
 		if a.CopyOf == "" {
-			return a.anim(name)
+			return a.anim(name) // one that is not there has no frame: false
 		}
 		name = strings.TrimSpace(a.CopyOf)
 	}
@@ -287,6 +284,12 @@ func replace(tmp, final string, fill func(dir string) error) error {
 	return os.Rename(tmp, final)
 }
 
+// How long one file may take, and a whole Pokémon.
+const (
+	fileLimit = 30 * time.Second
+	cutLimit  = 2 * time.Minute
+)
+
 // download is how `iroost _art` gets a file; a test serves its own.
 var download Get = httpGet
 
@@ -295,7 +298,7 @@ func httpGet(ctx context.Context, url string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	res, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	res, err := (&http.Client{Timeout: fileLimit}).Do(req)
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +316,7 @@ func Verbs() map[string]cli.Verb {
 			return 1
 		}
 		n, _ := strconv.Atoi(args[0])
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+		ctx, cancel := context.WithTimeout(context.Background(), cutLimit)
 		defer cancel()
 		if Cut(ctx, filepath.Join(e.Paths.State, "pokemon-art"), n, download) != nil {
 			return 1

@@ -71,16 +71,17 @@ func resize(img *image.NRGBA, w, h int) *image.NRGBA {
 	for dy := range h {
 		for dx := range w {
 			var r, g, b, a, area float64
-			for sy := dy * sh / h; sy < sh && sy*h < (dy+1)*sh; sy++ {
-				for sx := dx * sw / w; sx < sw && sx*w < (dx+1)*sw; sx++ {
+			for sy := range sh {
+				for sx := range sw {
 					c, part := img.NRGBAAt(sx, sy), span(dx, sx, sw, w)*span(dy, sy, sh, h)
 					alpha := float64(c.A) * part
 					r, g, b, a, area = r+float64(c.R)*alpha, g+float64(c.G)*alpha, b+float64(c.B)*alpha, a+alpha, area+part
 				}
 			}
-			if a > 0 {
-				out.SetNRGBA(dx, dy, color.NRGBA{round(r / a), round(g / a), round(b / a), round(a / area)})
+			if a == 0 {
+				continue // nothing shows here
 			}
+			out.SetNRGBA(dx, dy, color.NRGBA{round(r / a), round(g / a), round(b / a), round(a / area)})
 		}
 	}
 	return out

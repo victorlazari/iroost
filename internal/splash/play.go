@@ -59,13 +59,16 @@ type machines struct {
 	left int
 }
 
+// askLimit is how long a machine has to answer.
+const askLimit = 15 * time.Second
+
 // runner runs a script on a profile's machine.
 type runner func(ctx context.Context, p profile.Profile, script string, args ...string) (string, error)
 
 func (m *machines) ask(e *cli.Env, names []string, run runner) {
 	m.res, m.left = map[string]reach{}, len(names)
 	// Not tied to the splash's end: a machine still connecting when a key skips it goes on connecting.
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), askLimit)
 	var wg sync.WaitGroup
 	for _, name := range names {
 		wg.Add(1)
@@ -100,8 +103,10 @@ type tty struct {
 	keys    bool
 }
 
-func (t tty) Size() (rows, cols int) {
-	cols, rows, err := term.GetSize(t.out.Fd())
+func (t tty) Size() (rows, cols int) { return size(term.GetSize(t.out.Fd())) }
+
+// size is the terminal's rows and columns, 24 by 80 when it does not say.
+func size(cols, rows int, err error) (int, int) {
 	if err != nil || rows <= 0 || cols <= 0 {
 		return 24, 80
 	}
@@ -141,12 +146,9 @@ func start(e *cli.Env, mode string, run runner) (view, *machines) {
 
 // keys makes in give each key as it is pressed, unechoed, when it is a terminal; restore puts it back.
 func keys(in io.Reader) (f *os.File, restore func()) {
-	f, isFile := in.(*os.File)
-	if !isFile || !term.IsTerminal(f.Fd()) {
-		return nil, func() {}
-	}
+	f, _ = in.(*os.File)
 	state, err := term.MakeRaw(f.Fd())
-	if err != nil {
+	if err != nil { // not a file, or not a terminal
 		return nil, func() {}
 	}
 	return f, func() { _ = term.Restore(f.Fd(), state) }

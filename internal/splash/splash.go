@@ -7,6 +7,7 @@ package splash
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -111,8 +112,8 @@ func (v view) totals() (machines, sessions, repos int) {
 // progress follows time, but waits (up to 3 s more) for the machines to answer.
 func (v view) progress() float64 {
 	frac := v.t / v.dur
-	if frac > 0.97 && !v.done && v.t < v.dur+3 {
-		return 0.97
+	if !v.done && v.t < v.dur+3 {
+		return math.Min(frac, 0.97)
 	}
 	return frac
 }
@@ -229,10 +230,8 @@ func (v view) bootLog(scr map[int]string) {
 
 // logo draws IROOST over STACK or NEST: it slams in with a decaying shake, then the word switches every 1.6 s.
 func (v view) logo(scr map[int]string) {
-	s, shake := v.t-v.boot(), 0
-	if s < 0.6 {
-		shake = int(float64(v.random(5)-2) * (1 - s/0.6))
-	}
+	s := v.t - v.boot()
+	shake := int(float64(v.random(5)-2) * math.Max(1-s/0.6, 0))
 	second := "STACK"
 	if int(s/1.6)%2 == 1 {
 		second = "NEST"
@@ -242,25 +241,16 @@ func (v view) logo(scr map[int]string) {
 		top += shake
 	}
 	top = max(top, 1)
-	left := max((v.cols-logoWidth)/2+1+shake, 1)
-	lines := append(append(word("IROOST", logoWidth), ""), word(second, logoWidth)...)
-	for r, line := range lines {
-		if strings.TrimSpace(line) != "" {
-			scr[top+r+1] = spaces(left-1) + colored(line, min(r, 6)+max(r-6, 0)-btoi(r > 6), s < 0.08) + "\x1b[0m"
-		}
+	pad := spaces((v.cols-logoWidth)/2 + shake)
+	flash := s < 0.08
+	for r, line := range word("IROOST", logoWidth) {
+		scr[top+1+r] = pad + colored(line, r, flash) + "\x1b[0m"
 	}
-	n := length(tag)
-	if s < 0.8 {
-		n = int(float64(n) * s / 0.8)
+	for r, line := range word(second, logoWidth) { // after a line's gap, on down the gradient
+		scr[top+8+r] = pad + colored(line, 6+r, flash) + "\x1b[0m"
 	}
+	n := min(int(float64(length(tag))*s/0.8), length(tag))
 	scr[top+15] = spaces((v.cols-length(tag))/2) + "\x1b[38;5;245m" + string([]rune(tag)[:n]) + "\x1b[0m"
-}
-
-func btoi(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // colored is one row of the logo: its blocks in the gradient's color for the row, its ╔═╝ edges dark (the 3D
@@ -354,8 +344,8 @@ func loop(v view, tm terminal, now func() float64, results func() (map[string]re
 		v.rows, v.cols = tm.Size()
 		v.frame++
 		v.res, v.done = results()
-		scr, frac := v.screen()
-		if frac >= 1 {
+		scr, _ := v.screen()
+		if scr == nil {
 			return
 		}
 		var out strings.Builder
