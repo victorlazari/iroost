@@ -34,14 +34,17 @@ type anim struct {
 	durations []int
 }
 
+// entry is an <Anim> of AnimData.xml.
+type entry struct {
+	Name        string   `xml:"Name"`
+	CopyOf      string   `xml:"CopyOf"`
+	FrameWidth  string   `xml:"FrameWidth"`
+	FrameHeight string   `xml:"FrameHeight"`
+	Durations   []string `xml:"Durations>Duration"`
+}
+
 type animData struct {
-	Anims []struct {
-		Name        string   `xml:"Name"`
-		CopyOf      string   `xml:"CopyOf"`
-		FrameWidth  string   `xml:"FrameWidth"`
-		FrameHeight string   `xml:"FrameHeight"`
-		Durations   []string `xml:"Durations>Duration"`
-	} `xml:"Anims>Anim"`
+	Anims []entry `xml:"Anims>Anim"`
 }
 
 // number is s as a count: digits only.
@@ -50,36 +53,46 @@ func number(s string) (int, bool) {
 	return n, err == nil && n >= 0
 }
 
+// named is the first <Anim> called name.
+func (d animData) named(name string) (entry, bool) {
+	for _, a := range d.Anims {
+		if strings.TrimSpace(a.Name) == name {
+			return a, true
+		}
+	}
+	return entry{}, false
+}
+
 // find is the animation called name in AnimData.xml, following <CopyOf> up to three names deep. False when it has
 // none, or one that cannot be cut.
 func (d animData) find(name string) (anim, bool) {
 	for range 3 {
-		i := 0
-		for i < len(d.Anims) && strings.TrimSpace(d.Anims[i].Name) != name {
-			i++
-		}
-		if i == len(d.Anims) {
+		a, ok := d.named(name)
+		if !ok {
 			return anim{}, false
 		}
-		a := d.Anims[i]
-		if a.CopyOf != "" {
-			name = strings.TrimSpace(a.CopyOf)
-			continue
+		if a.CopyOf == "" {
+			return a.anim(name)
 		}
-		out := anim{sheet: name}
-		var w, h bool
-		out.fw, w = number(a.FrameWidth)
-		out.fh, h = number(a.FrameHeight)
-		for _, text := range a.Durations {
-			n, ok := number(text)
-			if !ok {
-				return anim{}, false
-			}
-			out.durations = append(out.durations, n)
-		}
-		return out, w && h && out.fw > 0 && out.fh > 0 && len(out.durations) > 0
+		name = strings.TrimSpace(a.CopyOf)
 	}
 	return anim{}, false
+}
+
+// anim reads an <Anim>'s frame size and durations; false when one of them is not a number, or there is no frame.
+func (a entry) anim(sheet string) (anim, bool) {
+	out := anim{sheet: sheet}
+	var w, h bool
+	out.fw, w = number(a.FrameWidth)
+	out.fh, h = number(a.FrameHeight)
+	for _, text := range a.Durations {
+		n, ok := number(text)
+		if !ok {
+			return anim{}, false
+		}
+		out.durations = append(out.durations, n)
+	}
+	return out, w && h && out.fw > 0 && out.fh > 0 && len(out.durations) > 0
 }
 
 // Get downloads a URL.

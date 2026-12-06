@@ -28,12 +28,7 @@ type Host struct {
 }
 
 // host is this computer; a test puts a silent one in its place.
-var host = Host{GOOS: runtime.GOOS, Has: onPath, Readable: readable, Run: run, Bell: bell}
-
-func onPath(program string) bool {
-	_, err := exec.LookPath(program)
-	return err == nil
-}
+var host = Host{GOOS: runtime.GOOS, Has: cli.OnPath, Readable: readable, Run: run, Bell: bell}
 
 func readable(path string) bool {
 	f, err := os.Open(path)
@@ -91,30 +86,40 @@ const (
 
 // tone is the command that plays the alert tone for a sound setting: {"bell"} for the terminal's bell, nil for none.
 func (h Host) tone(sound string) []string {
-	if sound == "0" {
+	switch {
+	case sound == "0":
 		return nil
+	case h.GOOS == "darwin":
+		return h.macTone(sound)
 	}
-	file, standard := sound, sound == "1"
-	if h.GOOS == "darwin" {
-		if standard {
-			file = macSound
-		}
-		if h.Readable(file) {
-			return []string{"afplay", file}
-		}
-		return nil
+	return h.linuxTone(sound)
+}
+
+// file is the sound file a setting names: the computer's standard one for 1.
+func file(sound, standard string) string {
+	if sound == "1" {
+		return standard
 	}
-	if standard {
-		file = linuxSound
+	return sound
+}
+
+func (h Host) macTone(sound string) []string {
+	if f := file(sound, macSound); h.Readable(f) {
+		return []string{"afplay", f}
 	}
-	there, canberra := h.Readable(file), h.Has("canberra-gtk-play")
+	return nil
+}
+
+func (h Host) linuxTone(sound string) []string {
+	f, standard := file(sound, linuxSound), sound == "1"
+	there, canberra := h.Readable(f), h.Has("canberra-gtk-play")
 	switch {
 	case there && h.Has("paplay"):
-		return []string{"paplay", file}
+		return []string{"paplay", f}
 	case standard && canberra:
 		return []string{"canberra-gtk-play", "-i", "complete"}
 	case there && canberra:
-		return []string{"canberra-gtk-play", "-f", file}
+		return []string{"canberra-gtk-play", "-f", f}
 	case standard:
 		return []string{"bell"}
 	}
@@ -162,14 +167,36 @@ func with(before, text, after string) string {
 // shown is how many alerts get a notification of their own; more than that, and all but two share one.
 const shown = 3
 
-// Alerts sounds and shows the panel's alerts: one tone however many there are, a notification each, up to three.
-func Alerts(e *cli.Env, records []string) {
+// ring plays the tone, once.
+func ring(e *cli.Env) {
 	switch tone := host.tone(sound(e)); {
 	case len(tone) == 1:
 		host.Bell()
 	case tone != nil:
 		host.Run(false, "", tone...)
 	}
+}
+
+// name is how a session is called among several: PROFILE/SESSION (MODEL).
+func (a alert) name() string { return a.profile + "/" + a.session + with(" (", a.model, ")") }
+
+// show is the alert's own notification.
+func (a alert) show(e *cli.Env) {
+	verb := "needs input"
+	if a.kind == "done" {
+		verb = "finished"
+	}
+	text := plain(a.text)
+	if text == "" {
+		text = "waiting for your input in tmux session " + a.session + " (" + a.profile + ")"
+	}
+	One(e, "tmux: "+a.session+with(" (", a.model, ")")+" — "+verb,
+		"profile: "+a.profile+with(" · ", a.repo, "")+with(" (", a.branch, ")"), cut(text, 240), "iroost-"+a.profile+"-"+a.session)
+}
+
+// Alerts sounds and shows the panel's alerts: one tone however many there are, a notification each, up to three.
+func Alerts(e *cli.Env, records []string) {
+	ring(e)
 	if e.Getenv("IROOST_NOTIFY") == "0" {
 		return
 	}
@@ -179,21 +206,11 @@ func Alerts(e *cli.Env, records []string) {
 	}
 	var more []string
 	for i, r := range records {
-		a := parse(r)
-		if i >= each {
-			more = append(more, a.profile+"/"+a.session+with(" (", a.model, ")"))
-			continue
+		if a := parse(r); i < each {
+			a.show(e)
+		} else {
+			more = append(more, a.name())
 		}
-		verb := "needs input"
-		if a.kind == "done" {
-			verb = "finished"
-		}
-		text := plain(a.text)
-		if text == "" {
-			text = "waiting for your input in tmux session " + a.session + " (" + a.profile + ")"
-		}
-		One(e, "tmux: "+a.session+with(" (", a.model, ")")+" — "+verb,
-			"profile: "+a.profile+with(" · ", a.repo, "")+with(" (", a.branch, ")"), cut(text, 240), "iroost-"+a.profile+"-"+a.session)
 	}
 	if len(more) > 0 {
 		One(e, strconv.Itoa(len(more))+" more tmux sessions need you", "iroost", cut(strings.Join(more, ", "), 240), "iroost-more")

@@ -10,6 +10,9 @@ import (
 	"image/color"
 	"image/gif"
 	"image/png"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -538,5 +541,30 @@ func TestTheVerbCutsIntoTheStateFolderQuietly(t *testing.T) {
 	}
 	if out.Len()+errs.Len() != 0 {
 		t.Errorf("it printed %q %q", out.String(), errs.String())
+	}
+}
+
+func TestADownloadIsTheFileOrAnError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/0025/AnimData.xml" {
+			http.NotFound(w, r)
+			return
+		}
+		io.WriteString(w, "<AnimData/>")
+	}))
+	defer srv.Close()
+	if b, err := httpGet(context.Background(), srv.URL+"/0025/AnimData.xml"); err != nil || string(b) != "<AnimData/>" {
+		t.Fatalf("%q, %v", b, err)
+	}
+	if _, err := httpGet(context.Background(), srv.URL+"/0152/AnimData.xml"); err == nil || !strings.Contains(err.Error(), "404") {
+		t.Fatalf("a missing file: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := httpGet(ctx, srv.URL+"/0025/AnimData.xml"); err == nil {
+		t.Fatal("a download that was called off answered")
+	}
+	if _, err := httpGet(context.Background(), "://nowhere"); err == nil {
+		t.Fatal("no URL, no file")
 	}
 }

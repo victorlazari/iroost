@@ -2,11 +2,20 @@ package splash
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/victorlazari/iroost/internal/cli"
+	"github.com/victorlazari/iroost/internal/profile"
+	"github.com/victorlazari/iroost/scripts"
 )
 
 var escapes = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
@@ -388,5 +397,94 @@ func TestNoSplashWhenTurnedOffOrNotOnATerminal(t *testing.T) {
 	}
 	if on(func(string) string { return "0" }, true) || !on(func(string) string { return "" }, true) || on(func(string) string { return "" }, false) {
 		t.Fatal("IROOST_SPLASH=0 and a pipe each skip it; a terminal with nothing set shows it")
+	}
+}
+
+func TestEveryMachineIsAskedAtOnceAndItsAnswerKept(t *testing.T) {
+	dir := t.TempDir()
+	for name, body := range map[string]string{"mac": "type=local\nrepos=/r\nonly=/r/x\n", "srv": "type=ssh\nhost=u@h\nrepos=~/w\n", "bad": "type=nope\n"} {
+		os.WriteFile(filepath.Join(dir, name+".conf"), []byte(body), 0o600)
+	}
+	e := &cli.Env{Paths: profile.Paths{Config: dir, Profiles: dir}, Home: "/home/x", Version: "1.2.3",
+		Getenv: func(k string) string { return map[string]string{"IROOST_SPLASH_SECONDS": "2"}[k] }}
+	var mu sync.Mutex
+	asked := map[string][]string{}
+	run := func(_ context.Context, p profile.Profile, script string, args ...string) (string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		asked[p.Name] = append([]string{script}, args...)
+		if p.Name == "srv" {
+			return "", errors.New("ssh: no route")
+		}
+		return "2 14\n", nil
+	}
+	v, m := start(e, "open", run)
+	if v.dur != 2 || v.version != "1.2.3" || strings.Join(v.names, " ") != "bad mac srv" || v.picks[0] == "" || v.random(1) != 0 {
+		t.Fatalf("%+v", v)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	res, done := m.results()
+	for !done && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+		res, done = m.results()
+	}
+	want := map[string]reach{"mac": {ok: true, sessions: 2, repos: 14}, "srv": {}, "bad": {}}
+	if !done || !reflect.DeepEqual(res, want) {
+		t.Fatalf("done %v: %+v", done, res)
+	}
+	if got := asked["mac"]; len(got) != 3 || got[0] != scripts.Exp+scripts.Splash || got[1] != "/r" || got[2] != "/r/x" {
+		t.Fatalf("mac was asked %q", got[1:])
+	}
+	if _, askedBad := asked["bad"]; askedBad {
+		t.Fatal("a profile that cannot be read was asked")
+	}
+	// install checks no machine: nothing to wait for.
+	_, m = start(e, "install", func(context.Context, profile.Profile, string, ...string) (string, error) {
+		t.Error("install asked a machine")
+		return "", nil
+	})
+	if res, done := m.results(); !done || len(res) != 0 {
+		t.Fatalf("install: done %v, %v", done, res)
+	}
+}
+
+func TestAKeyIsWaitedForOneFramesTime(t *testing.T) {
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	defer w.Close()
+	tm := tty{in: r, out: w, keys: true}
+	began := time.Now()
+	if tm.Key() {
+		t.Fatal("a key nobody pressed")
+	}
+	if waited := time.Since(began); waited < 40*time.Millisecond || waited > time.Second {
+		t.Fatalf("waited %v, want a frame's 45 ms", waited)
+	}
+	w.WriteString("\x1b[A") // an arrow: three bytes, one key
+	if !tm.Key() || tm.Key() {
+		t.Fatal("one key press is one key")
+	}
+	began = time.Now()
+	if (tty{}).Key() || time.Since(began) < 40*time.Millisecond {
+		t.Fatal("with no keyboard a frame still takes its time")
+	}
+	if rows, cols := tm.Size(); rows != 24 || cols != 80 {
+		t.Fatalf("a pipe has no size: %dx%d, want 24x80", rows, cols)
+	}
+	if f, restore := keys(r); f != nil {
+		t.Fatal("a pipe is no keyboard")
+	} else {
+		restore()
+	}
+	if f, _ := keys(strings.NewReader("")); f != nil {
+		t.Fatal("a reader is no keyboard")
+	}
+	tm.Write("frame")
+	got := make([]byte, 5)
+	if _, _ = r.Read(got); string(got) != "frame" {
+		t.Fatalf("wrote %q", got)
 	}
 }

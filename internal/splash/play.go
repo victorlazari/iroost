@@ -2,6 +2,7 @@ package splash
 
 import (
 	"context"
+	"io"
 	"math/rand/v2"
 	"os"
 	"runtime"
@@ -58,7 +59,10 @@ type machines struct {
 	left int
 }
 
-func (m *machines) ask(e *cli.Env, names []string) {
+// runner runs a script on a profile's machine.
+type runner func(ctx context.Context, p profile.Profile, script string, args ...string) (string, error)
+
+func (m *machines) ask(e *cli.Env, names []string, run runner) {
 	m.res, m.left = map[string]reach{}, len(names)
 	// Not tied to the splash's end: a machine still connecting when a key skips it goes on connecting.
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -69,7 +73,7 @@ func (m *machines) ask(e *cli.Env, names []string) {
 			defer wg.Done()
 			r := reach{}
 			if p, err := profile.Load(e.Paths.Profiles, name, e.Home); err == nil {
-				r = answer(machine.Host{Home: e.Home}.Run(ctx, p, scripts.Exp+scripts.Splash, p.Repos, p.Only))
+				r = answer(run(ctx, p, scripts.Exp+scripts.Splash, p.Repos, p.Only))
 			}
 			m.Lock()
 			m.res[name] = r
@@ -121,6 +125,33 @@ func (t tty) Key() bool {
 
 func (t tty) Write(text string) { _, _ = t.out.WriteString(text) }
 
+// start is the first frame's facts, with every machine of an `open` asked.
+func start(e *cli.Env, mode string, run runner) (view, *machines) {
+	names := profile.Names(e.Paths.Profiles, profile.LoadLayout(e.Paths.Layout()))
+	m := &machines{}
+	if mode == "open" {
+		m.ask(e, names, run)
+	}
+	host, _ := os.Hostname()
+	host, _, _ = strings.Cut(host, ".")
+	return view{dur: seconds(e.Getenv("IROOST_SPLASH_SECONDS")), mode: mode, names: names, version: e.Version, host: host,
+		arch: runtime.GOARCH, runtime: runtime.Version(), picks: [2]string{fun[rand.IntN(len(fun))], fun[rand.IntN(len(fun))]},
+		random: rand.IntN}, m
+}
+
+// keys makes in give each key as it is pressed, unechoed, when it is a terminal; restore puts it back.
+func keys(in io.Reader) (f *os.File, restore func()) {
+	f, isFile := in.(*os.File)
+	if !isFile || !term.IsTerminal(f.Fd()) {
+		return nil, func() {}
+	}
+	state, err := term.MakeRaw(f.Fd())
+	if err != nil {
+		return nil, func() {}
+	}
+	return f, func() { _ = term.Restore(f.Fd(), state) }
+}
+
 // Play shows the splash on e's terminal and returns when it is over. Nothing when IROOST_SPLASH=0 or e's output is
 // not a terminal.
 func Play(e *cli.Env, mode string) {
@@ -128,25 +159,11 @@ func Play(e *cli.Env, mode string) {
 	if !on(e.Getenv, isFile && term.IsTerminal(out.Fd())) {
 		return
 	}
-	names := profile.Names(e.Paths.Profiles, profile.LoadLayout(e.Paths.Layout()))
-	m := &machines{}
-	if mode == "open" {
-		m.ask(e, names)
-	}
-	host, _ := os.Hostname()
-	host, _, _ = strings.Cut(host, ".")
-	v := view{dur: seconds(e.Getenv("IROOST_SPLASH_SECONDS")), mode: mode, names: names, version: e.Version, host: host,
-		arch: runtime.GOARCH, runtime: runtime.Version(), picks: [2]string{fun[rand.IntN(len(fun))], fun[rand.IntN(len(fun))]},
-		random: rand.IntN}
-	t := tty{out: out}
-	if in, ok := e.Stdin.(*os.File); ok && term.IsTerminal(in.Fd()) {
-		if state, err := term.MakeRaw(in.Fd()); err == nil { // a key arrives as it is pressed, and is not echoed
-			defer term.Restore(in.Fd(), state)
-			t.in, t.keys = in, true
-		}
-	}
-	start := time.Now()
-	loop(v, t, func() float64 { return time.Since(start).Seconds() }, m.results)
+	v, m := start(e, mode, machine.Host{Home: e.Home}.Run)
+	in, restore := keys(e.Stdin)
+	defer restore()
+	began := time.Now()
+	loop(v, tty{in: in, out: out, keys: in != nil}, func() float64 { return time.Since(began).Seconds() }, m.results)
 }
 
 // Verbs is `iroost splash [--MODE]`.
