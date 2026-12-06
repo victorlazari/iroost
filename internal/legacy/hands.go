@@ -1,6 +1,7 @@
 package legacy
 
 import (
+	"cmp"
 	"context"
 	"os"
 	"os/exec"
@@ -135,11 +136,9 @@ func (b *Bridge) Browse(url string) {
 	go func() { _ = c.Run() }()
 }
 
+// opener is the desktop's program that opens a link or a folder.
 func opener(goos string) string {
-	if goos == "darwin" {
-		return "open"
-	}
-	return "xdg-open"
+	return cmp.Or(map[string]string{"darwin": "open"}[goos], "xdg-open")
 }
 
 // detach gives a command its own session: it outlives a panel that closes, and a signal to the panel's terminal
