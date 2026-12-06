@@ -111,8 +111,11 @@ func (m *Model) page(dir int) tea.Cmd {
 }
 
 func (m *Model) key(k string) tea.Cmd {
-	if k == "ctrl+c" {
+	switch k {
+	case "ctrl+c":
 		return tea.Quit
+	case "ctrl+l":
+		return tea.ClearScreen // draw everything again, whatever was written over it
 	}
 	if m.locked {
 		return nil // only the mouse works: the footer's menu unlocks

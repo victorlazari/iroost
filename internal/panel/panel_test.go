@@ -836,3 +836,13 @@ func TestTheViewAsksForTheAlternateScreenAndTheMouse(t *testing.T) {
 		t.Fatalf("%+v", v)
 	}
 }
+
+func TestCtrlLRedrawsTheWholeScreen(t *testing.T) {
+	w := newWorld(t)
+	w.locked = true // it works with the keys locked too: a garbled screen must always be fixable
+	h := start(t, w, nil)
+	h.key("ctrl+l")
+	if h.clears != 1 {
+		t.Fatalf("clears = %d, want one full redraw", h.clears)
+	}
+}

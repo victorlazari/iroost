@@ -154,6 +154,7 @@ type harness struct {
 	m      tea.Model
 	timers []timer
 	quit   bool
+	clears int // tea.ClearScreen commands: a full redraw
 }
 
 func start(t *testing.T, w *fakeWorld, opt func(*Options)) *harness {
@@ -194,6 +195,10 @@ func (h *harness) run(cmd tea.Cmd) {
 	case tea.QuitMsg:
 		h.quit = true
 	default:
+		if msg == tea.ClearScreen() { // Bubble Tea's own message, of a type it does not export
+			h.clears++
+			return
+		}
 		h.send(msg)
 	}
 }
@@ -278,7 +283,7 @@ var keys = map[string]tea.KeyPressMsg{
 	"up": {Code: tea.KeyUp}, "down": {Code: tea.KeyDown}, "enter": {Code: tea.KeyEnter}, "esc": {Code: tea.KeyEscape},
 	"alt+up": {Code: tea.KeyUp, Mod: tea.ModAlt}, "alt+down": {Code: tea.KeyDown, Mod: tea.ModAlt},
 	"shift+up": {Code: tea.KeyUp, Mod: tea.ModShift}, "shift+down": {Code: tea.KeyDown, Mod: tea.ModShift},
-	"alt+s": {Code: 's', Mod: tea.ModAlt}, "alt+p": {Code: 'p', Mod: tea.ModAlt}, "ctrl+c": {Code: 'c', Mod: tea.ModCtrl},
+	"alt+s": {Code: 's', Mod: tea.ModAlt}, "alt+p": {Code: 'p', Mod: tea.ModAlt}, "ctrl+c": {Code: 'c', Mod: tea.ModCtrl}, "ctrl+l": {Code: 'l', Mod: tea.ModCtrl},
 	"pgdown": {Code: tea.KeyPgDown}, "pgup": {Code: tea.KeyPgUp}, "home": {Code: tea.KeyHome}, "end": {Code: tea.KeyEnd},
 }
 
