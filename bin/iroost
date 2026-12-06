@@ -1760,6 +1760,18 @@ _suggest() {
 
 case $1 in
 
+_sweep)  # _sweep: `open` clears the files earlier panels left more than a day ago (ID.cache, ID.target, ...). Only
+         # those: the state directory also holds what must outlive a panel (pokemon/, pokemon-art/, remote/, seen/,
+         # unread/, keylock), and a folder's age says nothing about the age of what is in it.
+  local f id; local -A gone
+  for f in $STATE/<->.*(Nmd+1); do
+    id=${${f:t}%%.*}
+    # A panel left open for days still reads its files (ID.mode, ID.me, ID.vterm were written when it opened).
+    (( $+gone[$id] )) || { pgrep -f "_panel $id\$" >/dev/null 2>&1; gone[$id]=$? }
+    (( gone[$id] )) && rm -rf $f
+  done
+  ;;
+
 _reap)  # _reap: end the panels (and their quits and viewers) a dead layout left running: they poll Spotify for ever
   # An orphan's parent is PID 1, or on Linux the user's service manager when it adopts orphans (systemd --user): find
   # it by leaving a process of our own behind (its parent, this subshell, ends at once) and reading who took it.
@@ -2142,7 +2154,8 @@ profile)
 open)  # panel on the left, viewer on the right
   local id=$$ term
   # A reused ID is a new panel: its first refresh only records, it starts wide, and it is not a browser's layout.
-  rm -rf $STATE/^remote(Nmd+1) $STATE/$id.seeded $STATE/$id.narrow $STATE/$id.fit $STATE/$id.remote $STATE/kitty/$id.*
+  # (N): a glob with no match stops the whole command, and kitty/ID.* almost never has one.
+  $SELF _sweep; rm -rf $STATE/$id.seeded $STATE/$id.narrow $STATE/$id.fit $STATE/$id.remote $STATE/kitty/$id.*(N)
   iroost_splash open
   if [[ $OSTYPE == darwin* && ( $TERM_PROGRAM == ghostty || -n $GHOSTTY_RESOURCES_DIR ) && -z $TMUX ]]; then
     # Ghostty: split this pane; it becomes the viewer.

@@ -57,6 +57,27 @@ zsh "$P" profile remove t2 >/dev/null 2>&1
 # The panel never freezes on a reload: no fzf action waits for every machine (reload-sync does).
 grep -v '^ *#' "$P" | grep -q 'reload-sync(' && say "an fzf action uses reload-sync: the sidebar freezes while machines answer"
 
+# Opening a panel sweeps what earlier panels left more than a day ago (_sweep), and only that: the Pokémon picked by
+# hand per session, the downloaded art, the remote's files, the alert state and the keyboard lock are kept however old.
+C=$HOME/.cache/iroost
+mkdir -p "$C/pokemon/local" "$C/pokemon-art/0025" "$C/remote" "$C/seen/local"
+: >"$C/keylock"; : >"$C/seen/local/work"; touch -t 202001010000 "$C/keylock" "$C/seen/local/work" "$C/seen/local" "$C/seen"
+echo 25 >"$C/pokemon/local/work"; : >"$C/pokemon-art/0025/term.png"; : >"$C/remote/session"; : >"$C/41.cache"; : >"$C/42.cache"
+touch -t 202001010000 "$C/pokemon/local/work" "$C/pokemon/local" "$C/pokemon" "$C/pokemon-art/0025/term.png" \
+  "$C/pokemon-art/0025" "$C/pokemon-art" "$C/remote/session" "$C/remote" "$C/41.cache"
+# Panel 43 has been open for years (a stand-in with a panel's command line): its files are in use, whatever their age.
+: >"$C/43.mode"; touch -t 202001010000 "$C/43.mode"
+zsh -c 'sleep 20; :' "$P" _panel 43 & live=$!
+zsh "$P" _sweep >/dev/null 2>&1
+kill $live 2>/dev/null; wait $live 2>/dev/null
+[ -e "$C/43.mode" ] || say "_sweep deleted the files of a panel that is still open"
+[ "$(cat "$C/pokemon/local/work" 2>/dev/null)" = 25 ] || say "_sweep deleted the Pokémon picked for a session"
+[ -e "$C/pokemon-art/0025/term.png" ] || say "_sweep deleted the downloaded Pokémon art"
+[ -e "$C/remote/session" ] || say "_sweep deleted the remote's files"
+[ -e "$C/seen/local/work" ] && [ -e "$C/keylock" ] || say "_sweep deleted the alert state or the keyboard lock"
+[ ! -e "$C/41.cache" ] || say "_sweep kept a panel's file from years ago"
+[ -e "$C/42.cache" ] || say "_sweep deleted a panel's file from today"
+
 # iroost nonsense: nothing on stdout, a pointer on stderr, rc 1.
 out=$(zsh "$P" nonsense 2>/dev/null); rc=$?
 [ "$rc" = 1 ] || say "unknown command: want rc 1 got $rc"
