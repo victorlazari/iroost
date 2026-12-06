@@ -257,13 +257,15 @@ func isDir(dir, path string) bool {
 	return err == nil && st.IsDir()
 }
 
-// size is the terminal's, for the new session; tmux's usual 200 by 50 when it cannot be read.
-func size() (columns, lines int) {
-	if w, h, err := term.GetSize(os.Stdout.Fd()); err == nil && w > 0 && h > 0 {
-		return w, h
+// sized is the new session's size: the terminal's, or tmux's usual 200 by 50 when it cannot be read.
+func sized(columns, lines int, err error) (int, int) {
+	if err != nil || columns <= 0 || lines <= 0 {
+		return 200, 50
 	}
-	return 200, 50
+	return columns, lines
 }
+
+func size() (columns, lines int) { return sized(term.GetSize(os.Stdout.Fd())) }
 
 func run(e *cli.Env, args []string) int {
 	return runner{e: e, look: exec.LookPath, exec: become, size: size,

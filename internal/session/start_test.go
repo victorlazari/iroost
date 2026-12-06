@@ -211,6 +211,14 @@ func TestACommandsExitCodeIsItsOwn(t *testing.T) {
 	if got := attach(e, []string{"mac", "web"}); got != 7 {
 		t.Fatalf("code %d, want tmux's 7", got)
 	}
+	must(t, os.WriteFile(filepath.Join(e.Home, "bin", "tmux"), []byte("#!/bin/sh\n[ \"$1\" = attach ] && kill -9 $$\nexit 0\n"), 0o755))
+	if got := attach(e, []string{"mac", "web"}); got != 1 {
+		t.Fatalf("code %d for a session that was killed, want 1", got)
+	}
+	must(t, os.WriteFile(filepath.Join(e.Home, "bin", "tmux"), []byte("#!/bin/sh\n[ \"$1\" = attach ] && exit 1\nexit 0\n"), 0o755))
+	if got := attach(e, []string{"mac", "web"}); got != 1 {
+		t.Fatalf("code %d, want tmux's 1", got)
+	}
 	if code(errors.New("could not start")) != 1 || code(nil) != 0 {
 		t.Fatal("a command that never ran fails with 1; one that worked, 0")
 	}

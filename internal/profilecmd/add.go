@@ -34,9 +34,9 @@ func flags(args []string) (p profile.Profile, force bool, err error) {
 			i++
 			*value[a] = cli.Arg(args, i)
 		case a == "--root" || a == "--only":
-			return p, false, fmt.Errorf("profile add: --root and --only are gone: a profile opens and lists sessions inside --repos")
+			return p, force, errors.New("profile add: --root and --only are gone: a profile opens and lists sessions inside --repos")
 		default:
-			return p, false, fmt.Errorf("profile add: unknown option %s", a)
+			return p, force, fmt.Errorf("profile add: unknown option %s", a)
 		}
 	}
 	return p, force, nil

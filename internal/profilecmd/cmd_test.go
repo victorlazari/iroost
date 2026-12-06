@@ -63,7 +63,9 @@ func TestRemoveTakesTheFileAway(t *testing.T) {
 
 func TestHelpIsWhatAnUnknownWordGets(t *testing.T) {
 	w := newWorld(t, "")
-	w.run("help")
+	if code := w.run("help"); code != 0 {
+		t.Fatalf("help: code %d", code)
+	}
 	help := w.out.String()
 	for _, want := range []string{"iroost profile add NAME --local --repos PATH", "iroost profile test NAME", "--force", "iroost profile remove NAME"} {
 		if !strings.Contains(help, want) {
@@ -266,3 +268,38 @@ func TestTheProfileCommandIsWired(t *testing.T) {
 		t.Fatalf("code %d, %q", code, w.out)
 	}
 }
+
+func TestAddGoesToTheMachineOnlyForWhatItWasNotTold(t *testing.T) {
+	w := newWorld(t, "")
+	must(t, os.MkdirAll(w.home+"/.local/bin", 0o755))
+	must(t, os.WriteFile(w.home+"/.local/bin/agy", []byte("#!/bin/sh\n"), 0o755))
+	calls := func() int { log, _ := os.ReadFile(w.home + "/ssh.log"); return strings.Count(string(log), "\n") }
+	if code := w.run("add", "all", "--ssh", "u@h", "--repos", "~/repos", "--claude", w.home+"/bin/claude", "--agy", "/my/agy", "--opencode", "/my/oc"); code != 0 || calls() != 1 {
+		t.Fatalf("told all three: code %d, %d ssh calls, want only the test", code, calls())
+	}
+	if !strings.Contains(w.file("all"), "agy=/my/agy\nopencode=/my/oc\n") {
+		t.Fatalf("the file:\n%s", w.file("all"))
+	}
+	for name, flags := range map[string][]string{"c": {"--claude", w.home + "/bin/claude"}, "a": {"--agy", "/my/agy"}, "o": {"--opencode", "/my/oc"},
+		"ca": {"--claude", w.home + "/bin/claude", "--agy", "/my/agy"}, "co": {"--claude", w.home + "/bin/claude", "--opencode", "/my/oc"},
+		"ao": {"--agy", "/my/agy", "--opencode", "/my/oc"}} {
+		before := calls()
+		if code := w.run(append([]string{"add", name, "--ssh", "u@h", "--repos", "~/repos"}, flags...)...); code != 0 || calls() != before+2 {
+			t.Errorf("%v: code %d, %d ssh calls, want the lookup and the test", flags, code, calls()-before)
+		}
+		if strings.Contains(strings.Join(flags, " "), "--agy") != strings.Contains(w.file(name), "agy=/my/agy\n") ||
+			!strings.Contains(w.file(name), "claude="+w.home+"/bin/claude\n") || (name == "c" && !strings.Contains(w.file(name), "agy="+w.home+"/.local/bin/agy\n")) {
+			t.Errorf("%v: the file:\n%s", flags, w.file(name))
+		}
+	}
+}
+
+func TestAddGuidedSavesNothingWhenItsTestFailsAndTakesALastLineWithoutItsEnd(t *testing.T) {
+	w := newWorld(t, "mac\n1\n"+lastAnswer)
+	if code := w.run("add"); code != 1 || len(w.saved()) != 0 || !strings.Contains(w.errs.String(), "profile mac was not saved") ||
+		!strings.Contains(w.out.String(), "repos: /no/such/folder missing\n") {
+		t.Fatalf("code %d, saved %v, said %q %q", code, w.saved(), w.out, w.errs)
+	}
+}
+
+const lastAnswer = "/no/such/folder" // the last answer, typed without Enter before the input ended

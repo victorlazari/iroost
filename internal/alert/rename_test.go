@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestARenamedProfileKeepsWhatThePanelKnewAboutItsSessions(t *testing.T) {
@@ -46,5 +47,27 @@ func TestARenamedProfileKeepsWhatThePanelKnewAboutItsSessions(t *testing.T) {
 	Store{Dir: filepath.Join(dir, "nowhere")}.Rename("a", "b") // a computer that never opened a panel: nothing to move
 	if _, err := os.Stat(filepath.Join(dir, "nowhere")); err == nil {
 		t.Error("a rename made a state folder where there was none")
+	}
+}
+
+// A refresh holds seen.lock while it writes: a rename and a removal wait for it rather than move files under it.
+func TestRenameAndForgetWaitForARefreshThatHoldsTheLock(t *testing.T) {
+	for name, change := range map[string]func(Store){
+		"rename": func(s Store) { s.Rename("old", "new") }, "forget": func(s Store) { s.Forget("old") }} {
+		dir := t.TempDir()
+		s := Store{Dir: dir}
+		if !s.lock(time.Second) {
+			t.Fatal("the test could not take the lock")
+		}
+		released := make(chan time.Time, 1)
+		go func() {
+			time.Sleep(300 * time.Millisecond)
+			released <- time.Now()
+			_ = os.RemoveAll(filepath.Join(dir, "seen.lock"))
+		}()
+		change(s)
+		if done := time.Now(); done.Before(<-released) {
+			t.Errorf("%s did not wait for the lock", name)
+		}
 	}
 }

@@ -57,14 +57,14 @@ func startProblem(model, name string) string {
 	return ""
 }
 
-// code is a finished command's exit code.
+// code is a finished command's exit code: its own, and 1 for one that never ran or was killed.
 func code(err error) int {
 	var exit *exec.ExitError
 	switch {
 	case err == nil:
 		return 0
-	case errors.As(err, &exit) && exit.ExitCode() > 0:
-		return exit.ExitCode()
+	case errors.As(err, &exit):
+		return max(exit.ExitCode(), 1)
 	}
 	return 1
 }

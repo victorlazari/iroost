@@ -22,6 +22,8 @@ func TestRunReadsItsOwnOptionsAndLeavesTheAgentsAlone(t *testing.T) {
 		{[]string{"--opencode", "--", "--agy"}, options{opencode: true}, []string{"--agy"}},
 		{[]string{"-p", "--agy"}, options{}, []string{"-p", "--agy"}},
 		{[]string{"--model"}, options{}, nil},
+		{[]string{"--agy"}, options{agy: true}, nil},
+		{[]string{"fix"}, options{}, []string{"fix"}},
 	} {
 		o, rest := parse(c.args)
 		if o != c.want || !reflect.DeepEqual(rest, c.rest) {
@@ -311,11 +313,21 @@ func TestTheRealComputerBehindRun(t *testing.T) {
 	if !isDir(dir, ".") || !isDir("/nowhere", dir) || isDir(dir, "nope") || isDir(dir, "/nowhere") {
 		t.Error("isDir reads a relative path from the folder iroost was started in")
 	}
-	if w, h := size(); w <= 0 || h <= 0 { // a test has no terminal: tmux's usual size
+	if w, h := size(); w != 200 || h != 50 { // a test has no terminal: tmux's usual size
 		t.Errorf("size %d by %d", w, h)
 	}
-	if err := become([]string{"/nowhere/claude"}, true); err == nil {
-		t.Error("a program that is not there cannot be run")
+	for _, c := range []struct {
+		w, h  int
+		err   error
+		wantW int
+		wantH int
+	}{{120, 40, nil, 120, 40}, {1, 1, nil, 1, 1}, {120, 40, errors.New("not a terminal"), 200, 50}, {0, 40, nil, 200, 50}, {120, 0, nil, 200, 50}} {
+		if w, h := sized(c.w, c.h, c.err); w != c.wantW || h != c.wantH {
+			t.Errorf("sized(%d, %d, %v) = %d by %d", c.w, c.h, c.err, w, h)
+		}
+	}
+	if err := become([]string{"/nowhere/claude"}, true); err == nil || !strings.Contains(err.Error(), "/nowhere/claude") {
+		t.Errorf("a program that is not there cannot be run, and the error names it: %v", err)
 	}
 	e, out, _ := world(t, "type=local\nrepos=HOME/repos\n")
 	if code := run(e, []string{"--agy", "--opencode"}); code != 1 || out.String() != "iroost: run: choose either --agy or --opencode\n" {

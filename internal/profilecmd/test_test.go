@@ -115,6 +115,9 @@ func TestDoctorsProfilesSection(t *testing.T) {
 			t.Errorf("%q: %+v (there: %v), want status %v", want, r, ok, status)
 		}
 	}
+	if _, there := text["mac reach: ok"]; there {
+		t.Error("that the machine answered is the profile's own line, not one more")
+	}
 	if h := text["srv (ssh u@h): this computer has not met u@h yet"].Hint; h != "run once and answer yes: ssh u@h (or run iroost setup)" {
 		t.Errorf("hint: %q", h)
 	}
