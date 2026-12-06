@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/victorlazari/iroost/internal/check"
 	"github.com/victorlazari/iroost/internal/cli"
@@ -37,7 +38,7 @@ func (f *fake) host(goos string, have []string, readable ...string) Host {
 	}
 	return Host{GOOS: goos, Has: func(p string) bool { return in(have, p) }, Readable: func(p string) bool { return in(readable, p) },
 		Run:  func(wait bool, stdin string, argv ...string) { f.calls = append(f.calls, call{wait, stdin, argv}) },
-		Bell: func() { f.bells++ }}
+		Bell: func(string) { f.bells++ }}
 }
 
 func env(t *testing.T, kv ...string) *cli.Env {
@@ -141,8 +142,12 @@ func TestAnAlertNamesTheSessionItsAgentItsFolderAndWhatItAsks(t *testing.T) {
 func TestAFinishedSessionAndAShortRecord(t *testing.T) {
 	f := &fake{}
 	use(t, f.host("darwin", []string{"terminal-notifier"}))
-	Alerts(env(t), []string{rec("done", "mac", "api", "", "", "", ""), rec("question", "srv", "web", "-rf is fine?")})
-	if len(f.calls) != 2 {
+	Alerts(env(t), []string{rec("done", "mac", "api", "", "", "", ""), rec("question", "srv", "web", "-rf is fine?"),
+		rec("done", "srv", "old", "all green")})
+	if got := f.calls[2].Argv; got[2] != "tmux: old — finished" || got[6] != "all green" {
+		t.Errorf("a four-field record that finished: %q", got)
+	}
+	if f.calls = f.calls[:2]; len(f.calls) != 2 {
 		t.Fatalf("%d calls, want 2 (no tone: no sound file): %#v", len(f.calls), f.calls)
 	}
 	a, b := f.calls[0].Argv, f.calls[1].Argv
@@ -173,8 +178,8 @@ func TestOneToneHoweverManyAndAtMostThreeNotifications(t *testing.T) {
 	f := &fake{}
 	use(t, f.host("darwin", []string{"terminal-notifier"}, glass))
 	Alerts(env(t), recs[:3])
-	if len(f.calls) != 4 || f.calls[0].Argv[0] != "afplay" {
-		t.Fatalf("three alerts: %d calls, want the tone and three notifications", len(f.calls))
+	if len(f.calls) != 4 || f.calls[0].Argv[0] != "afplay" || f.calls[3].Argv[8] != "iroost-mac-c" {
+		t.Fatalf("three alerts: want the tone and three notifications, each its own: %#v", f.calls)
 	}
 	f.calls = nil
 	Alerts(env(t), recs)
@@ -235,7 +240,7 @@ func TestLinuxNotifiesOnlyWithADisplayAndEscapesMarkup(t *testing.T) {
 	}
 	One(env(t, "WAYLAND_DISPLAY", "wayland-0"), "a<b", "x&y", "1>0", "g")
 	want := []string{"notify-send", "-a", "iroost", "--", "a&lt;b", "x&amp;y — 1&gt;0"}
-	if len(f.calls) != 1 || !reflect.DeepEqual(f.calls[0].Argv, want) {
+	if len(f.calls) != 1 || !reflect.DeepEqual(f.calls[0].Argv, want) || !f.calls[0].Wait {
 		t.Fatalf("%#v, want %q", f.calls, want)
 	}
 	f.calls = nil
@@ -324,5 +329,34 @@ func TestTheDoctorSaysWhenTheSetupTurnedTheToneOff(t *testing.T) {
 	os.WriteFile(filepath.Join(e.Paths.Config, "settings.conf"), []byte("sound=0\n"), 0o600)
 	if got := lines(Checks(e)); got[0] != "· tone off (sound=0 in settings.conf: iroost setup turns it on)" {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestTheRealComputerRunsAProgramReadsAFileAndRingsABell(t *testing.T) {
+	dir := t.TempDir()
+	got := filepath.Join(dir, "got")
+	run(true, "typed", "sh", "-c", `cat >"$0"`, got)
+	if b, _ := os.ReadFile(got); string(b) != "typed" {
+		t.Fatalf("a program waited for got %q on its input", b)
+	}
+	// Not waited for: this returns while it still runs, and it goes on.
+	began, later := time.Now(), filepath.Join(dir, "later")
+	run(false, "", "sh", "-c", `sleep 0.3; : >"$0"`, later)
+	if time.Since(began) > 250*time.Millisecond || readable(later) {
+		t.Fatal("the tone was waited for")
+	}
+	for i := 0; i < 100 && !readable(later); i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !readable(later) || readable(filepath.Join(dir, "nothing")) {
+		t.Fatal("readable says what is there")
+	}
+	run(true, "", "no-such-program-anywhere") // nothing to run: nothing happens
+	tty := filepath.Join(dir, "tty")
+	os.WriteFile(tty, nil, 0o600)
+	bell(tty)
+	bell(filepath.Join(dir, "no", "terminal")) // no terminal: no bell, no failure
+	if b, _ := os.ReadFile(tty); string(b) != "\a" {
+		t.Fatalf("the bell wrote %q", b)
 	}
 }

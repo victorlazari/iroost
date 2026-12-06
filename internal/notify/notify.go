@@ -24,7 +24,7 @@ type Host struct {
 	Readable func(path string) bool
 	// Run runs a program with stdin as its input and nothing shown; wait: until it ends.
 	Run  func(wait bool, stdin string, argv ...string)
-	Bell func() // the terminal's bell
+	Bell func(tty string) // the bell of the terminal at this path
 }
 
 // host is this computer; a test puts a silent one in its place.
@@ -49,8 +49,8 @@ func run(wait bool, stdin string, argv ...string) {
 	_ = c.Start() // the tone plays on after this process ends
 }
 
-func bell() {
-	if tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0); err == nil {
+func bell(path string) {
+	if tty, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
 		tty.WriteString("\a")
 		tty.Close()
 	}
@@ -171,7 +171,7 @@ const shown = 3
 func ring(e *cli.Env) {
 	switch tone := host.tone(sound(e)); {
 	case len(tone) == 1:
-		host.Bell()
+		host.Bell("/dev/tty")
 	case tone != nil:
 		host.Run(false, "", tone...)
 	}
@@ -212,7 +212,7 @@ func Alerts(e *cli.Env, records []string) {
 			more = append(more, a.name())
 		}
 	}
-	if len(more) > 0 {
+	if more != nil {
 		One(e, strconv.Itoa(len(more))+" more tmux sessions need you", "iroost", cut(strings.Join(more, ", "), 240), "iroost-more")
 	}
 }
