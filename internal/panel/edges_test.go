@@ -337,3 +337,54 @@ func TestTheWheelMovesAtLeastOneLinePerEvent(t *testing.T) {
 		t.Fatalf("%q", h.lines()[2])
 	}
 }
+
+func TestAPageStopsOnTheRowExactlyAScreenAway(t *testing.T) {
+	w := newWorld(t)
+	w.raw["fx"] = many(20)
+	h := start(t, w, nil)
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 25}) // the list shows 21 lines; sa starts on line 1, sh on line 22
+	h.key("pgdown")
+	if !strings.Contains(h.highlighted(), " sh ") {
+		t.Fatalf("down from line 1: the card on line 22, got %q", h.highlighted())
+	}
+	h.key("pgup")
+	if !strings.Contains(h.highlighted(), " sa ") {
+		t.Fatalf("up from line 22: the card on line 1, got %q", h.highlighted())
+	}
+}
+
+func TestAListOfOneRowTakesPageKeysAndItsMenu(t *testing.T) {
+	w := newWorld(t)
+	w.raw["fx"] = ""
+	h := start(t, w, nil)
+	h.key("pgdown")
+	h.key("pgup")
+	if h.waiting(pickMsg{}) != 2 {
+		t.Fatalf("pick timers = %d: each key is a move, even with nowhere to go", h.waiting(pickMsg{}))
+	}
+	h.key("m")
+	if len(w.execs) != 1 || w.execs[0] != "_menu 7 fx/" {
+		t.Fatalf("the only row is the highlighted one: %v", w.execs)
+	}
+}
+
+func TestPageKeysOnAnEmptyListDoNothing(t *testing.T) {
+	var m tea.Model = New(newWorld(t), Options{ID: "7"})
+	for _, k := range []string{"pgdown", "pgup", "down", "end"} {
+		var cmd tea.Cmd
+		if m, cmd = m.Update(keys[k]); cmd != nil {
+			t.Fatalf("%s on a panel with no rows yet returned a command", k)
+		}
+	}
+}
+
+func TestPullRequestsThatArriveAreListedForTheVerbs(t *testing.T) {
+	w := newWorld(t)
+	three(w)
+	h := start(t, w, nil)
+	n := len(w.listed)
+	h.send(prsMsg{threePRs()})
+	if len(w.listed) != n+1 || !strings.Contains(strings.Join(w.listed[n], " "), "+pr/https://github.com/o/api/pull/1") {
+		t.Fatalf("listed = %v", w.listed[n:])
+	}
+}

@@ -210,19 +210,14 @@ func (b *Bridge) Select(pick viewer.Pick) {
 // alive reports whether a process with that pid runs.
 func alive(pid int) bool { return pid > 0 && syscall.Kill(pid, 0) == nil }
 
-func isUUID(s string) bool {
-	return s != "" && strings.Trim(s, "0123456789abcdef-") == ""
-}
-
 // view keeps a browser layout's pick for a reconnect (the remote's UUID.last) and names it in the layout's title.
 func (b *Bridge) view(key string, st collect.State) {
-	u := b.files.Remote()
+	u := b.files.Remote() // a UUID, or empty: never a path
 	if u == "" {
 		return
 	}
-	if isUUID(u) && exists(b.state("remote")) {
-		_ = os.WriteFile(b.state("remote/"+u+".last"), []byte(key), 0o644)
-	}
+	// After `remote off` the folder is gone, and this write fails: nothing to keep.
+	_ = os.WriteFile(b.state("remote/"+u+".last"), []byte(key), 0o644)
 	b.SetView(b.ID, key, string(st))
 }
 
@@ -235,7 +230,7 @@ func (b *Bridge) Follow() string { return b.files.TakeFollow() }
 // LastShown is the session a browser's layout showed before it reconnected.
 func (b *Bridge) LastShown() string {
 	u := b.files.Remote()
-	if !isUUID(u) {
+	if u == "" {
 		return ""
 	}
 	return read(b.state("remote/" + u + ".last"))

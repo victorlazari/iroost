@@ -79,8 +79,6 @@ func (o Options) withDefaults() Options {
 	if o.Exec == nil {
 		o.Exec = func(c *exec.Cmd, done func(error) tea.Msg) tea.Cmd { return tea.ExecProcess(c, done) }
 	}
-	if o.WheelLines < 1 {
-		o.WheelLines = 1
-	}
+	o.WheelLines = max(o.WheelLines, 1)
 	return o
 }

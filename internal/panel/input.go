@@ -92,14 +92,20 @@ func (m *Model) picked(msg pickMsg) tea.Cmd {
 }
 
 // page moves the highlight by about a screen.
-func (m *Model) page(dir int) tea.Cmd {
-	i := m.selIdx
+func (m *Model) page(down bool) tea.Cmd {
+	if len(m.list.Items) == 0 {
+		return nil
+	}
+	i, edge, step := m.selIdx, 0, -1
+	if down {
+		edge, step = len(m.list.Items)-1, 1
+	}
 	top, _ := m.list.Span(i)
-	goal := top + dir*render.ListHeight(m.height)
+	screen := render.ListHeight(m.height)
 	// Step until a row starts a screen away, or the list ends.
-	for next := i + dir; next >= 0 && next < len(m.list.Items); next += dir {
-		i = next
-		if t, _ := m.list.Span(i); (t-goal)*dir >= 0 {
+	for i != edge {
+		i += step
+		if t, _ := m.list.Span(i); (down && t >= top+screen) || (!down && t <= top-screen) {
 			break
 		}
 	}
@@ -158,8 +164,8 @@ var panelKeys = map[string]func(*Model) tea.Cmd{
 	"esc":    func(*Model) tea.Cmd { return tea.Quit },
 	"up":     func(m *Model) tea.Cmd { return m.moveTo(m.selIdx - 1) },
 	"down":   func(m *Model) tea.Cmd { return m.moveTo(m.selIdx + 1) },
-	"pgup":   func(m *Model) tea.Cmd { return m.page(-1) },
-	"pgdown": func(m *Model) tea.Cmd { return m.page(+1) },
+	"pgup":   func(m *Model) tea.Cmd { return m.page(false) },
+	"pgdown": func(m *Model) tea.Cmd { return m.page(true) },
 	"home":   func(m *Model) tea.Cmd { return m.moveTo(0) },
 	"alt+s":  func(m *Model) tea.Cmd { return m.moveTo(0) },
 	"end":    func(m *Model) tea.Cmd { return m.moveTo(len(m.list.Items) - 1) },

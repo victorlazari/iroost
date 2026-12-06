@@ -84,59 +84,54 @@ func (m Model) Init() tea.Cmd {
 
 // Update is the model's one writer.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if cmd, ok := m.person(msg); ok {
-		return m, cmd
-	}
-	if cmd, ok := m.clock(msg); ok {
-		return m, cmd
-	}
-	return m, m.updateRefresh(msg)
+	// Each takes the messages that are its own and returns nil for the rest.
+	cmd := tea.Batch(m.person(msg), m.clock(msg), m.updateRefresh(msg))
+	return m, cmd
 }
 
 // person is what the person did: a key, a click, the wheel, a resize.
-func (m *Model) person(msg tea.Msg) (tea.Cmd, bool) {
+func (m *Model) person(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
 		cmd := m.rebuild()
 		m.reveal()
-		return cmd, true
+		return cmd
 	case tea.KeyPressMsg:
-		return m.key(msg.String()), true
+		return m.key(msg.String())
 	case tea.MouseClickMsg:
-		return m.click(msg.X, msg.Y, msg.Button), true
+		return m.click(msg.X, msg.Y, msg.Button)
 	case tea.MouseWheelMsg:
-		return m.wheel(msg.Button), true
+		return m.wheel(msg.Button)
 	case wheelMsg:
 		m.flushWheel()
-		return nil, true
 	case pickMsg:
-		return m.picked(msg), true
+		return m.picked(msg)
 	}
-	return nil, false
+	return nil
 }
 
 // clock is what the timers and the work the panel started bring back, other than a refresh.
-func (m *Model) clock(msg tea.Msg) (tea.Cmd, bool) {
+func (m *Model) clock(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tickMsg:
-		return m.poll(), true
+		return m.poll()
 	case pollMsg:
-		return m.polled(msg), true
+		return m.polled(msg)
 	case animMsg:
-		return m.animate(), true
+		return m.animate()
 	case shownMsg:
 		m.target, m.unread = msg.target, msg.unread
-		return m.rebuild(), true
+		return m.rebuild()
 	case prsMsg:
 		m.prs = msg.list
-		return m.rebuild(), true
+		return m.rebuild()
 	case verbDoneMsg:
-		return afterVerbCmd(m.world), true
+		return afterVerbCmd(m.world)
 	case afterVerbMsg:
-		return m.afterVerb(msg), true
+		return m.afterVerb(msg)
 	}
-	return nil, false
+	return nil
 }
 
 // View draws the frame. Bubble Tea is the terminal's only writer: it also turns the mouse on and restores the

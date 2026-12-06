@@ -65,13 +65,8 @@ func (l List) Span(i int) (top, bottom int) {
 
 // Fit returns the offset, nearest to offset, at which lines top to bottom show in a list of height lines.
 func Fit(offset, top, bottom, height int) int {
-	if bottom >= offset+height {
-		offset = bottom - height + 1
-	}
-	if top < offset {
-		offset = top
-	}
-	return offset
+	offset = max(offset, bottom-height+1) // down until the last line shows
+	return min(offset, top)               // and never past the first
 }
 
 // MaxOffset is the offset that shows the list's last screenful.
