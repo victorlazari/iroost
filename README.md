@@ -482,6 +482,7 @@ bash -n install.sh          # it must also run on macOS's bash 3.2
 sh tests/cli.sh && bash tests/migrate.sh && sh tests/next-version.sh
 sh tests/collector.sh && sh tests/refresh-state.sh && sh tests/pr-cold.sh && sh tests/freeze.sh  # need tmux
 python3 tests/session-refresh.py   # the panel under a terminal, with a hung machine (needs fzf 0.74+)
+python3 tests/panel-tty.py         # the panel's terminal: a slow click, the wheel, no echoed mouse reports (fzf 0.74+)
 cd gateway && go vet ./... && go test ./... -race   # the remote's gateway
 ```
 
