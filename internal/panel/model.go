@@ -200,10 +200,14 @@ func (m *Model) rebuild() tea.Cmd {
 	m.sessScroll, m.prScroll = m.list.SessScroll, m.list.PRScroll
 
 	cmds := []tea.Cmd{m.firstPick(rows), m.listed(), m.animation(rows)}
-	if _, listed := m.find(m.input.wanted); listed {
+	_, landed := m.find(m.input.wanted)
+	if landed {
 		m.selKey, m.input.wanted = m.input.wanted, ""
 	}
 	m.highlight()
+	if landed {
+		m.reveal() // the row the highlight waited for may be below the screen
+	}
 	m.offset = min(m.offset, m.list.MaxOffset(m.room()))
 	return tea.Batch(cmds...)
 }

@@ -290,3 +290,24 @@ func TestARenameThatChangesNothingOrCannotBeDoneRunsNothing(t *testing.T) {
 		t.Fatalf("%q %v", h.title(), w.renamed)
 	}
 }
+
+// A row the highlight was waiting for (a session just renamed or started) is scrolled into view when it lands.
+func TestARenamedSessionBelowTheScreenIsScrolledIntoView(t *testing.T) {
+	h, w := open(t, func(w *fakeWorld) {
+		w.prs = nil
+		w.raw["fx"] = ""
+		for _, n := range []string{"a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k"} {
+			w.raw["fx"] += session(n, "idle")
+		}
+	})
+	h.key("down") // on b; the list is 34 lines in a window that shows 26
+	h.key("m")
+	h.choose("rename")
+	h.typed("zz")
+	w.raw["fx"] = strings.Replace(w.raw["fx"], session("b", "idle"), "", 1) + session("zz", "idle") // it lists last now
+	h.key("enter")
+	h.settle()
+	if !strings.Contains(h.highlighted(), "zz") {
+		t.Fatalf("the highlight is on %q, and on screen:\n%s", h.highlighted(), h.screen())
+	}
+}

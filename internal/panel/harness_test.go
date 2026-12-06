@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,6 +32,7 @@ func session(name, state string) string {
 
 // fakeWorld stands in for everything outside the model: machines, files, the viewer, bin/iroost.
 type fakeWorld struct {
+	mu      sync.Mutex
 	t       *testing.T
 	now     time.Time
 	names   []string
@@ -199,6 +201,8 @@ func (w *fakeWorld) Seed(name string) (string, bool, bool) {
 }
 
 func (w *fakeWorld) Scan(_ context.Context, p profile.Profile) (string, error) {
+	w.mu.Lock() // a listing scans its machines at once
+	defer w.mu.Unlock()
 	w.scans = append(w.scans, p.Name)
 	if w.fail[p.Name] {
 		return "", errors.New("no answer")
