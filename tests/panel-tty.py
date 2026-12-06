@@ -67,7 +67,7 @@ for n in ('open', 'xdg-open', 'gh'):
 env = {k: v for k, v in os.environ.items() if not k.startswith(('TMUX', 'XDG_', 'IROOST_', 'FZF_'))}
 env.update(HOME=str(HOME), PATH=f'{BIN}:{env["PATH"]}', TERM='xterm-256color', LC_ALL='C.UTF-8', TMPDIR=str(T),
            SHELL='/bin/sh', IROOST_PRS='0', IROOST_POKEMON='off', IROOST_SPOTIFY='off',
-           IROOST_PANEL_WIDTH='56')
+           IROOST_PANEL_WIDTH='56', IROOST_PANEL='fzf')  # the fzf panel, also where the Go one is built
 IROOST = [str(REPO / 'bin/iroost')]
 
 prof = HOME / '.config/iroost/profiles'

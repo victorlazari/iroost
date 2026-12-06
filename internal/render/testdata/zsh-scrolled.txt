@@ -1,0 +1,24 @@
+	6 sessions · 1▶ 2⧗ 3· · 2✱
++sess:up/	 ▲ 1 earlier session · click or [ to scroll up
+srv/	 ⠿ srv ssh · stale · 1 ──────────────────────────────
+fx/	
+
+ ⠿ fx local · online · 5 ──────────────────────── ↕2L
+fx/billing-portal	 ▸▹▹ billing-portal                     opus · 12m ● ░
+     Docker dev data export and import               █
+     ⎇ feat/docker-dev-data +3 · billing-portal      █
+fx/atlas	 ❯   ✱ atlas                             opus · 4m   █
+     ⧗ Do you want to run make test?                 █
+     ⎇ feat/fees +7 · atlas                          █
+fx/calm	 ·   calm                               shell · 2h   ░
+     no task yet                                     ░
+     r                                               ░
++sess:dn/	 ▼ 2 more sessions · click or ] to scroll down
++pr/	
+ ↕ pull requests victorlazari · gh · 2-3/4 ──────────
++pr:up/	 ▲ 1 earlier pull request · click or [ to scroll up
++pr/https://github.com/o/atlas/pull/1398	 ✓ #1398 chore: bump dependencies               3d ░
+   atlas · ⎇ chore/deps · checks passed · approved  █
++pr/https://github.com/o/web/pull/7	 ◌ #7 wip                                      50s █
+   web · draft                                      ░
++pr:dn/	 ▼ 1 more pull request · click or ] to scroll down

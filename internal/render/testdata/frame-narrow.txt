@@ -1,0 +1,16 @@
+  6 sessions · 1▶ 2⧗ 3· · 2✱|
+────────────────── iroost ──────────────────|
+   ⠿ fx local · online · 5 ────────────────|
+▌  ▸▹▹ billing-portal           opus · 12m ●|
+▌      Docker dev data export and import    |
+▌      ⎇ feat/docker-dev-data +3 · billing… |
+   ❯   ✱ atlas                   opus · 4m  |
+       ⧗ Do you want to run make test?     |
+       ⎇ feat/fees +7 · atlas|
+   ·   calm                     shell · 2h  |
+       no task yet                         |
+       r|
+   ✓   ✱ a-very-long-session-… sonnet · 1d  |
+       Review the tmux layer and a very lo…|
+────────────────────────────────────────────|
+   [≡ menu]  [↻] |

@@ -1,0 +1,24 @@
+	6 sessions · 1▶ 2⧗ 3· · 2✱
+fx/	
+ ⠿ fx local · online · 5 ──────────────────────── ↕1L
+fx/billing-portal	 ▸▹▹ billing-portal                       opus · 12m ●
+     Docker dev data export and import               
+     ⎇ feat/docker-dev-data +3 · billing-portal
+fx/atlas	 ❯   ✱ atlas                               opus · 4m  
+     ⧗ Do you want to run make test?                 
+     ⎇ feat/fees +7 · atlas
+fx/calm	 ·   calm                                 shell · 2h  
+     no task yet                                     
+     r
+fx/a-very-long-session-name-that-will-not-fit-the-row	 ✓   ✱ a-very-long-session-name-that-wi… sonnet · 1d  
+     Review the tmux layer and a very long title tha…
+     ⎇ main · garden
+fx/bye	 ✕   bye                                          5s  
+     ⧗ Claude exited · Enter resumes                 
+     x
+srv/	
+ ⠿ srv ssh · stale · 1 ──────────────────────────────
+srv/garden	 ·   garden                             sonnet · 30s  
+     Review the tmux layer                           
+     ⎇ main · garden
++pr/	 ↕ pull requests victorlazari · gh · 4 · collapsed ──

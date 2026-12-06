@@ -7,7 +7,11 @@
   commit them, or print key contents.
 - The code is zsh (`bin/iroost`, `lib/splash.zsh`) and bash (`install.sh`, which must run on macOS's bash 3.2).
   Check with `zsh -n bin/iroost lib/splash.zsh` and `bash -n install.sh`.
-- Scripts sent to a profile's machine go through `on` as POSIX `sh`: no bashisms or zsh syntax inside them.
+- Scripts sent to a profile's machine go through `on` as POSIX `sh`: no bashisms or zsh syntax inside them. They live
+  in `scripts/` (one copy: zsh reads the files, Go embeds them).
+- The Go panel is `cmd/iroost-panel` and `internal/` (root module; `gateway/` is its own). Check with
+  `go vet ./... && go test -race ./...` and `python3 tests/panel-go.py`. The fzf panel in `bin/iroost` stays working:
+  `IROOST_PANEL=fzf`, and `python3 tests/panel-tty.py`.
 - Asked to **fix a problem with the panel**: run `iroost doctor` first, then follow
   [docs/troubleshooting.md](docs/troubleshooting.md). Add any new problem and its fix there.
 

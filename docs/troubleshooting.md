@@ -75,6 +75,38 @@ expected and works the same way.
 
 **Fix:** add `export IROOST_PANEL=0` to `~/.zshenv`, or run `./install.sh` again and answer no to that question.
 
+### Which panel am I running, the Go one or the fzf one?
+
+`iroost doctor` says, under "this computer": `✓ the Go panel` or `· the fzf panel`. iroost runs the Go panel
+(`bin/iroost-panel`) when it is built, and the fzf panel otherwise. Both show the same rows and take the same keys.
+
+**Fix:** to get the Go panel, install Go and run `./install.sh` again (or `go build -o bin/iroost-panel
+./cmd/iroost-panel` in your clone), then open the panel again. To go back to the fzf panel, add
+`export IROOST_PANEL=fzf` to `~/.zshenv` and open the panel again.
+
+### The Go panel did not build, or iroost went back to the fzf panel after an update
+
+After `git pull`, iroost rebuilds `bin/iroost-panel` the next time the panel opens, because its source is newer. When
+that build fails (a Go older than `go.mod` asks for, no network for the first download of its modules), iroost
+opens the fzf panel instead and says nothing.
+
+**Fix:** run `go build -o bin/iroost-panel ./cmd/iroost-panel` in your clone and read its error. `go version` must be
+at least the version on the `go` line of `go.mod`.
+
+### The Go panel shows no Pokémon and no Spotify block
+
+Not yet: the Go panel lists sessions, pull requests and the footer. The Pokémon and the now-playing block are still
+only in the fzf panel. Menus (`m`, right-click, `[≡ menu]`) and prompts (`n`, `x`) are the fzf ones: they take the
+panel's terminal while they are open, and the panel refreshes when they close.
+
+**Fix:** `export IROOST_PANEL=fzf` in `~/.zshenv` if you want them now.
+
+### The Go panel's terminal looks wrong after it stopped (no cursor, clicks print text)
+
+The Go panel puts the terminal back as it found it when it ends, also on Ctrl-C. Killed with `kill -9`, it cannot.
+
+**Fix:** run `reset` in that terminal, or close it. Then `iroost open`.
+
 ### The opening animation is too long
 
 **Fix:** press any key to skip it. `IROOST_SPLASH_SECONDS=2` shortens it, `IROOST_SPLASH=0` turns it off.
@@ -458,6 +490,9 @@ Three things in iroost fed this, all fixed in the same release:
 - each step of the wheel started a new `iroost` process, one after the other, so a flick of a trackpad froze the panel
   for seconds. The wheel is now fzf's own scroll.
 
+The Go panel cannot do this: it is the only program that reads and writes its terminal, and what a click starts
+runs beside it, never in front (see "Which panel am I running").
+
 **Fix:** press **Ctrl-L** in the panel: it redraws the whole screen at once. Then update (`git pull && ./install.sh`
 in your clone) and open the panel again. If it still happens after the update, note what you clicked or pressed just
 before: that action still runs in fzf's foreground (`execute-silent(...)` without ` &` in `_panel`, `bin/iroost`).
@@ -470,7 +505,8 @@ If you set `IROOST_MOTION=on` (the glyphs move: the chevron runs, `❯` blinks),
 times a second while any session works, and fzf ignores keys, clicks and the wheel during each redraw: close to half
 of them are lost. Motion is off unless you ask for it.
 
-**Fix:** remove `IROOST_MOTION=on` from your shell's startup file and open the panel again.
+**Fix:** remove `IROOST_MOTION=on` from your shell's startup file and open the panel again. The Go panel moves the
+glyphs without losing input (it redraws from what it has, in its own process): `IROOST_MOTION=off` stills them there.
 
 ### Clicks do nothing at all
 

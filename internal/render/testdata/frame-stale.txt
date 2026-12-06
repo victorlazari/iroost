@@ -1,0 +1,14 @@
+  2 sessions · 1▶ 0⧗ 1·|
+──────────────────────── iroost ────────────────────────|
+▌  ⠿ fx local · online · 1 ──────────────────────────── |
+   ▸▹▹ billing-portal                       opus · 12m ●|
+       Docker dev data export and import               |
+       ⎇ feat/docker-dev-data +3 · billing-portal|
+|
+   ⠿ srv ssh · stale · 1 ──────────────────────────────|
+   ·   garden                             sonnet · 30s  |
+       Review the tmux layer                           |
+       ⎇ main · garden|
+|
+────────────────────────────────────────────────────────|
+   [≡ menu]  [⠹ refreshing…] |
