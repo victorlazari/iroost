@@ -149,3 +149,32 @@ func (s Store) unlock() {
 		_ = os.RemoveAll(l)
 	}
 }
+
+// Rename moves what the panel keeps about a profile to the profile's new name, so the panel follows a rename: its
+// sessions' alert state, unread marks and Pokémon, its last rows, and a viewer on OLD/session, which is on
+// NEW/session now. Under the lock a refresh holds while it writes there.
+func (s Store) Rename(old, renamed string) {
+	if _, err := os.Stat(s.Dir); err != nil {
+		return
+	}
+	if s.lock(2 * time.Second) {
+		defer s.unlock()
+	}
+	for _, tree := range []string{"seen", "unread", "pokemon"} {
+		from := filepath.Join(s.Dir, tree, old)
+		if _, err := os.Stat(from); err == nil {
+			_ = os.RemoveAll(filepath.Join(s.Dir, tree, renamed))
+			_ = os.Rename(from, filepath.Join(s.Dir, tree, renamed))
+		}
+	}
+	_ = os.Rename(filepath.Join(s.Dir, "raw-"+old), filepath.Join(s.Dir, "raw-"+renamed))
+	_ = os.Remove(filepath.Join(s.Dir, "down-"+old))
+	for _, pattern := range []string{"*.target", "*.target.detached"} {
+		targets, _ := filepath.Glob(filepath.Join(s.Dir, pattern))
+		for _, t := range targets {
+			if b, err := os.ReadFile(t); err == nil && strings.HasPrefix(string(b), old+"/") {
+				_ = os.WriteFile(t, []byte(renamed+strings.TrimPrefix(string(b), old)), 0o644)
+			}
+		}
+	}
+}

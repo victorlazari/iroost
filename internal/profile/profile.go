@@ -59,12 +59,16 @@ type Profile struct {
 	Root  string
 	Repos string
 	Only  string // list only the sessions inside this folder
+	// The agents' programs on that machine: a path, or a name found on its PATH. Only Claude is required there.
+	Claude   string
+	Agy      string
+	Opencode string
 }
 
 // Parse reads a profile's KEY=value lines as data. A leading ~ in key= is home; other paths keep theirs, because
 // the profile's own machine expands them.
 func Parse(name string, r io.Reader, home string) (Profile, error) {
-	p := Profile{Name: name}
+	p := Profile{Name: name, Claude: "claude", Agy: "agy", Opencode: "opencode"}
 	sc := bufio.NewScanner(r)
 	for sc.Scan() {
 		k, v, _ := strings.Cut(sc.Text(), "=")
@@ -83,24 +87,17 @@ func Parse(name string, r io.Reader, home string) (Profile, error) {
 }
 
 func (p *Profile) set(k, v, home string) {
-	switch k {
-	case "type":
+	if k == "type" {
 		p.Type = Kind(v)
-	case "host":
-		p.Host = v
-	case "key":
-		if strings.HasPrefix(v, "~") {
-			v = home + v[1:]
-		}
-		p.Key = v
-	case "port":
-		p.Port = v
-	case "root":
-		p.Root = v
-	case "repos":
-		p.Repos = v
-	case "only":
-		p.Only = v
+		return
+	}
+	if k == "key" && strings.HasPrefix(v, "~") {
+		v = home + v[1:]
+	}
+	fields := map[string]*string{"host": &p.Host, "key": &p.Key, "port": &p.Port, "root": &p.Root, "repos": &p.Repos,
+		"only": &p.Only, "claude": &p.Claude, "agy": &p.Agy, "opencode": &p.Opencode}
+	if f := fields[k]; f != nil {
+		*f = v
 	}
 }
 
