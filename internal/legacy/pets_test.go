@@ -174,14 +174,12 @@ func TestSetPokemonKeepsTheChoiceAndCutsItsArt(t *testing.T) {
 	if got := waitCalls(t, f, 1); len(got) != 1 || got[0] != "||_art 25" {
 		t.Fatalf("%q", got)
 	}
-	// One that is cut already is not cut again, and without the tools nothing is.
+	// One that is cut already is not cut again; another is, with no other program on the computer.
 	f.art(t, "0007", "term.png")
 	f.SetPokemon("fx", "api", 7)
 	f.env(nil)
 	f.SetPokemon("fx", "api", 9)
-	f.env(nil, "curl", "magick")
-	f.SetPokemon("fx", "api", 25)
-	if got := waitCalls(t, f, 2); len(got) != 2 || got[1] != "||_art 25" {
+	if got := waitCalls(t, f, 2); len(got) != 2 || got[1] != "||_art 9" {
 		t.Fatalf("%q", got)
 	}
 	time.Sleep(200 * time.Millisecond)
@@ -189,7 +187,7 @@ func TestSetPokemonKeepsTheChoiceAndCutsItsArt(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 	f.SetPokemon("fx", "api", 152)
-	if f.get(t, "pokemon/fx/api") != "25" {
+	if f.get(t, "pokemon/fx/api") != "9" {
 		t.Fatal("152 is no Pokémon here")
 	}
 }
@@ -229,15 +227,22 @@ func TestMusicIsTheTrackWithItsCover(t *testing.T) {
 	}
 }
 
-func TestWithoutTheToolsThatCutNothingIsCut(t *testing.T) {
+func TestNothingIsCutThatNobodyWouldSee(t *testing.T) {
 	f := newFixture(t)
-	f.env(map[string]string{"IROOST_POKEMON": "sprite", "IROOST_POKEMON_IMAGES": "halfblocks"})
-	f.Pets(petRows(), nil, true)
-	// Nor for text tags with no browser to show a strip: nobody would see the art.
-	f.env(map[string]string{"IROOST_POKEMON": "text"}, "curl", "magick")
+	// Text tags with no browser to show a strip.
+	f.env(map[string]string{"IROOST_POKEMON": "text"})
 	f.Pets(petRows(), nil, true)
 	time.Sleep(200 * time.Millisecond)
 	if got := f.called(t); len(got) != 0 {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestSpritesAreCutWithNoOtherProgramOnTheComputer(t *testing.T) {
+	f := newFixture(t)
+	f.env(map[string]string{"IROOST_POKEMON": "sprite", "IROOST_POKEMON_IMAGES": "halfblocks"})
+	f.Pets(petRows(), nil, true)
+	if got := waitCalls(t, f, 2); len(got) != 2 {
 		t.Fatalf("%q", got)
 	}
 }
