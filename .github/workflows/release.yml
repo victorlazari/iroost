@@ -3,7 +3,9 @@ name: Release
 # Local: a personal public repository with no shared workflow to call. Every commit merged into main
 # gets its own version, tag and GitHub release.
 # Bump from the commit subject (squash merge = the PR title): "type!:" major, "feat" minor, anything else patch.
-# The first release is the VERSION in bin/iroost; later ones bump the latest v* tag.
+# Each release carries iroost for macOS and Linux on arm64 and amd64, built here and stamped with the version
+# (iroost version), their checksums.txt, which install.sh checks a download against, and the Homebrew formula.
+# The tests run on every pull request (test.yml); here, only what the release itself is made by.
 
 on:
   push:
@@ -21,7 +23,7 @@ concurrency:
 jobs:
   release:
     runs-on: ${{ vars.GENERAL_RUNNERS || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       contents: write # tag and release
     steps:
@@ -30,32 +32,20 @@ jobs:
         with:
           fetch-depth: 0
 
-      # bin/iroost builds the panel it prints its lists through (cmd/iroost-panel).
       - name: Go
         uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: Test the version rules
-        run: sh tests/next-version.sh
-
-      - name: Test the command line and the move from lzr1-panel
+      - name: Test the version rules, the release's files and the bootstrap
         run: |
-          command -v zsh >/dev/null && command -v tmux >/dev/null ||
-            sudo apt-get install -y --no-install-recommends zsh tmux
-          zsh -n bin/iroost lib/*.zsh && bash -n install.sh
-          sh tests/cli.sh
-          bash tests/migrate.sh
-
-      # Each runs on its own tmux socket and temporary HOME, with stand-ins for ssh and gh: no network.
-      - name: Test the session scan, stale machines and orphan panels
-        run: |
-          sh tests/collector.sh
-          sh tests/refresh-state.sh
-          sh tests/freeze.sh
+          sh tests/next-version.sh
+          sh tests/release-build.sh
+          bash tests/bootstrap.sh
 
       - name: Release
+        id: release
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
@@ -70,11 +60,38 @@ jobs:
           fi
           latest=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)
           if [[ -z $latest ]]; then
-            version=$(sed -n 's/^VERSION=//p' bin/iroost | head -n1)
+            version=0.1.0
           else
             subject=$(git log -1 --format=%s "$SHA")
             version=$(sh .github/scripts/next-version.sh "${latest#v}" "$subject")
           fi
+          sh .github/scripts/build-release.sh "$version" dist
+          sh .github/scripts/formula.sh "$version" dist/checksums.txt >iroost.rb
           gh release create "v$version" --target "$SHA" --title "v$version" --generate-notes \
-            ${latest:+--notes-start-tag "$latest"}
+            ${latest:+--notes-start-tag "$latest"} dist/iroost-* dist/checksums.txt iroost.rb
+          echo "version=$version" >>"$GITHUB_OUTPUT"
           echo "released v$version"
+
+      # The Homebrew tap is another repository (victorlazari/homebrew-iroost), which this workflow's token cannot
+      # write to. With a TAP_TOKEN secret (a fine-grained token: Contents read and write on the tap only) the
+      # formula is pushed there; without one, it is attached to the release and this step says so.
+      - name: Homebrew tap
+        if: steps.release.outputs.version != ''
+        env:
+          TAP_TOKEN: ${{ secrets.TAP_TOKEN }}
+          VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z $TAP_TOKEN ]]; then
+            echo "no TAP_TOKEN secret: iroost.rb is attached to the release; copy it to Formula/iroost.rb of the tap"
+            exit 0
+          fi
+          git clone --depth 1 "https://x-access-token:$TAP_TOKEN@github.com/victorlazari/homebrew-iroost.git" tap
+          mkdir -p tap/Formula && cp iroost.rb tap/Formula/iroost.rb
+          cd tap
+          git add Formula/iroost.rb
+          if git diff --cached --quiet; then echo "the tap already has v$VERSION"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "iroost $VERSION"
+          git push
