@@ -116,6 +116,16 @@ func TestSaveWritesAPrivateFileInAPrivateFolder(t *testing.T) {
 	if left, _ := filepath.Glob(filepath.Join(dir, "*.new")); len(left) != 0 {
 		t.Fatalf("left behind: %v", left)
 	}
+	// A file that cannot be put in place (a folder has its name) is an error, and nothing is left beside it.
+	if err := os.MkdirAll(filepath.Join(dir, "odd.conf", "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(dir, "odd", "type=local\n"); err == nil {
+		t.Fatal("a profile that could not be put in place is an error")
+	}
+	if left, _ := filepath.Glob(filepath.Join(dir, "*.new")); len(left) != 0 {
+		t.Fatalf("left behind: %v", left)
+	}
 	if err := Save(filepath.Join(dir, "mac.conf"), "x", "type=local\n"); err == nil {
 		t.Fatal("a folder that cannot be made is an error")
 	}

@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -106,17 +105,13 @@ func ttyEnv(p profile.Profile, env []string) []string {
 	return append(out, "TERM=xterm-256color")
 }
 
-// RunTTY runs script on the profile's machine with this process's terminal, and returns when it ends. Ctrl-C belongs
-// to what runs in the terminal: it never ends iroost under it.
+// RunTTY runs script on the profile's machine with this process's terminal, and returns when it ends.
 func (h Host) RunTTY(p profile.Profile, script string, args ...string) error {
 	argv := TTYArgv(p, h.Home, script, args...)
 	h.shared(p)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Env = ttyEnv(p, os.Environ())
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	held := make(chan os.Signal, 1)
-	signal.Notify(held, syscall.SIGINT)
-	defer signal.Stop(held)
 	return cmd.Run()
 }
 
