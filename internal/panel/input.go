@@ -160,7 +160,7 @@ func (m *Model) key(k string) tea.Cmd {
 	case "w":
 		return m.verb("_web", id)
 	case "?":
-		return m.verb("keys")
+		return m.verb("_keyhelp")
 	case "t":
 		return m.quietly("_tab", id, key)
 	case "o":

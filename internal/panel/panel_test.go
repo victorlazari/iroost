@@ -461,7 +461,7 @@ func TestAFinishedReplyAlertsOnceAndMarksTheRowUntilItIsLookedAt(t *testing.T) {
 
 func TestKeysThatNeedTheTerminalHandItOverThenRefresh(t *testing.T) {
 	cases := map[string]string{"m": "_menu 7 fx/api", "l": "_lmenu 7 fx/api", "p": "_pokemon 7 fx/api", "n": "_new opus 7 fx/api",
-		"s": "_new sonnet 7 fx/api", "a": "_new agy 7 fx/api", "c": "_new opencode 7 fx/api", "x": "_kill fx/api 7", "w": "_web 7", "?": "keys"}
+		"s": "_new sonnet 7 fx/api", "a": "_new agy 7 fx/api", "c": "_new opencode 7 fx/api", "x": "_kill fx/api 7", "w": "_web 7", "?": "_keyhelp"}
 	for key, want := range cases {
 		w := newWorld(t)
 		three(w)
