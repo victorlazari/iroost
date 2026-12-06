@@ -1,0 +1,62 @@
+package machine
+
+import (
+	"context"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/victorlazari/iroost/internal/profile"
+)
+
+func TestLocalRunsShWithTheScriptAndItsArguments(t *testing.T) {
+	got := Argv(profile.Profile{Type: profile.Local}, "/h", "echo $1", "a b")
+	if !reflect.DeepEqual(got, []string{"sh", "-c", "echo $1", "sh", "a b"}) {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestSSHSharesOneConnectionAndQuotesForTheRemoteShell(t *testing.T) {
+	p := profile.Profile{Type: profile.SSH, Host: "u@h", Key: "/h/.ssh/k", Port: "2222"}
+	got := Argv(p, "/h", "echo 'it''s' $1", "a'b", "")
+	want := []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ControlMaster=auto",
+		"-o", "ControlPath=/h/.ssh/cm/iroost-%C", "-o", "ControlPersist=10m", "-i", "/h/.ssh/k", "-p", "2222", "u@h",
+		`sh -c 'echo '\''it'\'''\''s'\'' $1' sh 'a'\''b' ''`}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got  %q\nwant %q", got, want)
+	}
+	plain := Argv(profile.Profile{Type: profile.SSH, Host: "u@h"}, "/h", "true")
+	if strings.Contains(strings.Join(plain, " "), " -i ") || strings.Contains(strings.Join(plain, " "), " -p ") {
+		t.Fatalf("no key and no port means neither flag: %q", plain)
+	}
+}
+
+func TestRunReturnsTheScriptsOutputAndNeverUsesTheCallersTmux(t *testing.T) {
+	t.Setenv("TMUX", "/tmp/x,1,1")
+	t.Setenv("TMUX_PANE", "%1")
+	out, err := Host{Home: t.TempDir()}.Run(context.Background(), profile.Profile{Type: profile.Local},
+		`printf '%s|%s|%s' "$1" "${TMUX-unset}" "${TMUX_PANE-unset}"`, "arg")
+	if err != nil || out != "arg|unset|unset" {
+		t.Fatalf("%q %v", out, err)
+	}
+}
+
+func TestRunReportsAFailingScript(t *testing.T) {
+	if _, err := (Host{Home: t.TempDir()}).Run(context.Background(), profile.Profile{Type: profile.Local}, "exit 3"); err == nil {
+		t.Fatal("exit 3 is an error")
+	}
+}
+
+func TestRunStopsAMachineThatDoesNotAnswerAndWhatItStarted(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := Host{Home: t.TempDir()}.Run(ctx, profile.Profile{Type: profile.Local}, "sleep 30 | sleep 30")
+	if err == nil {
+		t.Fatal("a timeout is an error")
+	}
+	if d := time.Since(start); d > 3*time.Second {
+		t.Fatalf("it waited %v for the script's own children", d)
+	}
+}
