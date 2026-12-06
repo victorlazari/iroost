@@ -26,43 +26,8 @@ type inputState struct {
 
 const doubleClick = 400 * time.Millisecond
 
-// verbDoneMsg: a verb gave the terminal back. afterVerbMsg: what it left in the files.
-type (
-	verbDoneMsg  struct{}
-	afterVerbMsg struct {
-		target   string
-		locked   bool
-		sess, pr int
-		scrolled bool
-	}
-)
-
-func afterVerbCmd(w World) tea.Cmd {
-	return func() tea.Msg {
-		msg := afterVerbMsg{target: w.Target(), locked: w.Locked()}
-		msg.sess, msg.pr, msg.scrolled = w.ScrollIn()
-		return msg
-	}
-}
-
-// verb hands the terminal to a bin/iroost verb (a menu, a prompt). Phase 2 replaces these with overlays.
-func (m *Model) verb(args ...string) tea.Cmd {
-	m.world.ScrollOut(m.sessScroll, m.prScroll)
-	return m.opts.Exec(m.world.Verb(args...), func(error) tea.Msg { return verbDoneMsg{} })
-}
-
-// afterVerb picks up what a verb changed: the lock, the sections' scroll, and the session in the viewer (a new
-// session, or the next one after ending one), which the highlight follows. Then it refreshes, now and a moment
-// later for what the verb left running.
-func (m *Model) afterVerb(msg afterVerbMsg) tea.Cmd {
-	m.locked = msg.locked
-	if msg.scrolled {
-		m.sessScroll, m.prScroll = msg.sess, msg.pr
-	}
-	if msg.target != "" && msg.target != m.target {
-		m.want(msg.target)
-	}
-	m.target = msg.target
+// changed refreshes after something a menu did: now, and a moment later for what it left running.
+func (m *Model) changed() tea.Cmd {
 	return tea.Batch(m.rebuild(), m.startRefresh(again), m.opts.After(1200*time.Millisecond, refreshMsg{again}))
 }
 
@@ -88,7 +53,7 @@ func (m *Model) picked(msg pickMsg) tea.Cmd {
 	if msg.seq != m.input.pickSeq {
 		return nil
 	}
-	return m.show(m.selKey, false)
+	return m.show(m.selKey, false, false)
 }
 
 // page moves the highlight by about a screen.
@@ -98,7 +63,7 @@ func (m *Model) page(down bool) tea.Cmd {
 		step = 1
 	}
 	top, _ := m.list.Span(i)
-	screen := render.ListHeight(m.height)
+	screen := render.ListHeight(m.room())
 	// Step until a row starts a screen away, or the list ends.
 	for next := m.row(i + step); next != i; next = m.row(i + step) {
 		i = next
@@ -112,21 +77,19 @@ func (m *Model) page(down bool) tea.Cmd {
 // row is the listed row nearest to i.
 func (m *Model) row(i int) int { return max(min(i, len(m.list.Items)-1), 0) }
 
-func (m *Model) key(k string) tea.Cmd {
+func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
+	k := msg.String()
 	switch k {
 	case "ctrl+c":
 		return tea.Quit
 	case "ctrl+l":
 		return tea.ClearScreen // draw everything again, whatever was written over it
 	}
+	if m.ov != nil {
+		return m.overlayKey(msg) // a menu's keys work with the shortcuts locked: the mouse opened it
+	}
 	if m.locked {
 		return nil // only the mouse works: the footer's menu unlocks
-	}
-	if form, ok := verbKeys[k]; ok {
-		return m.verb(m.args(form)...)
-	}
-	if form, ok := quietKeys[k]; ok {
-		return m.quietly(m.args(form)...)
 	}
 	if act, ok := panelKeys[k]; ok {
 		return act(m)
@@ -134,32 +97,21 @@ func (m *Model) key(k string) tea.Cmd {
 	return nil
 }
 
-// The keys that run a bin/iroost verb: ID is the panel's, KEY the highlighted row's. verbKeys take the terminal (a
-// menu, a prompt, the help); quietKeys need none.
-var (
-	verbKeys = map[string]string{
-		"m": "_menu ID KEY", "l": "_lmenu ID KEY", "p": "_pokemon ID KEY", "x": "_kill KEY ID", "w": "_web ID", "?": "_keyhelp",
-		"n": "_new opus ID KEY", "s": "_new sonnet ID KEY", "a": "_new agy ID KEY", "c": "_new opencode ID KEY",
-	}
-	quietKeys = map[string]string{"t": "_tab ID KEY", "o": "_open_url KEY", "f": "_full ID"}
-)
-
-// args fills a verb's form in. A row's key is one argument whatever it holds.
-func (m *Model) args(form string) []string {
-	args := strings.Fields(form)
-	for i, a := range args {
-		switch a {
-		case "ID":
-			args[i] = m.opts.ID
-		case "KEY":
-			args[i] = m.selKey
-		}
-	}
-	return args
-}
-
 // The keys the panel answers itself.
 var panelKeys = map[string]func(*Model) tea.Cmd{
+	"m":      func(m *Model) tea.Cmd { return m.rowMenu(m.selKey) },
+	"l":      (*Model).layoutMenu,
+	"?":      (*Model).keysHelp,
+	"w":      (*Model).webMenu,
+	"p":      func(m *Model) tea.Cmd { return m.choosePokemon(m.selKey) },
+	"x":      func(m *Model) tea.Cmd { return m.endSession(m.selKey) },
+	"n":      func(m *Model) tea.Cmd { return m.newSession(newAsk{model: "opus", key: m.selKey}) },
+	"s":      func(m *Model) tea.Cmd { return m.newSession(newAsk{model: "sonnet", key: m.selKey}) },
+	"a":      func(m *Model) tea.Cmd { return m.newSession(newAsk{model: "agy", key: m.selKey}) },
+	"c":      func(m *Model) tea.Cmd { return m.newSession(newAsk{model: "opencode", key: m.selKey}) },
+	"t":      func(m *Model) tea.Cmd { return m.tab(m.selKey) },
+	"o":      func(m *Model) tea.Cmd { return m.openLink(m.selKey) },
+	"f":      func(m *Model) tea.Cmd { return m.quietly("_full", m.opts.ID) },
 	"q":      func(*Model) tea.Cmd { return tea.Quit },
 	"esc":    func(*Model) tea.Cmd { return tea.Quit },
 	"up":     func(m *Model) tea.Cmd { return m.moveTo(m.selIdx - 1) },
@@ -201,11 +153,11 @@ func (m *Model) enter(key string) tea.Cmd {
 	case key == "+pr:dn/" || key == "+sess:dn/":
 		return m.scroll(key, +1)
 	case strings.HasPrefix(key, "+pr/") && key != "+pr/":
-		return m.quietly("_open_url", key)
+		return m.openLink(key)
 	case strings.HasSuffix(key, "/"):
-		return m.verb("_menu", m.opts.ID, key)
+		return m.rowMenu(key)
 	}
-	return m.show(key, true)
+	return m.show(key, true, true)
 }
 
 func isPR(key string) bool { return strings.HasPrefix(key, "+pr") }
@@ -274,7 +226,10 @@ func (m *Model) click(x, y int, button tea.MouseButton) tea.Cmd {
 		case render.FooterRefresh:
 			return m.startRefresh(loud)
 		case render.FooterMenu:
-			return m.verb("_fmenu", m.opts.ID, m.selKey)
+			return m.footerMenu()
+		}
+		if part, secs := f.Music(x, y); part != render.NotMusic {
+			return m.musicClick(part, secs)
 		}
 	}
 	i, ok := f.ItemAt(y)
@@ -288,7 +243,7 @@ func (m *Model) click(x, y int, button tea.MouseButton) tea.Cmd {
 	}
 	switch button {
 	case menu:
-		return tea.Batch(m.moveTo(i), m.verb("_menu", m.opts.ID, key))
+		return tea.Batch(m.moveTo(i), m.rowMenu(key))
 	case tea.MouseLeft:
 		return m.tap(i, key)
 	}
@@ -333,6 +288,6 @@ func (m *Model) wheel(button tea.MouseButton) tea.Cmd {
 }
 
 func (m *Model) flushWheel() {
-	m.offset = min(max(m.offset+m.input.wheel, 0), m.list.MaxOffset(m.height))
+	m.offset = min(max(m.offset+m.input.wheel, 0), m.list.MaxOffset(m.room()))
 	m.input.wheel, m.input.wheelSet = 0, false
 }

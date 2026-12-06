@@ -13,6 +13,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
+	"github.com/victorlazari/iroost/internal/pokemon"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
 )
@@ -59,6 +60,32 @@ type Item struct {
 	Key   string // PROFILE/, PROFILE/SESSION, +pr/, +pr/URL, +pr:up/, +pr:dn/, +sess:up/, +sess:dn/
 	Gap   int    // blank lines above it
 	Lines []Line
+	Art   []string // a session's Pokémon: one string of ArtWidth cells for each line, drawn before it as it is
+}
+
+// ArtWidth is the room a card's art takes: the sprite and a blank cell.
+const ArtWidth = pokemon.Cells + 1
+
+// PetMode is how the Pokémon theme shows.
+type PetMode int
+
+const (
+	PetsOff    PetMode = iota
+	PetsText           // a mood and the Pokémon's name on each card
+	PetsSprite         // a mood, and the Pokémon's sprite beside each card
+)
+
+// Pet is a session's Pokémon.
+type Pet struct {
+	Number        int
+	Awake, Asleep []string // its sprite's three lines; nil: not cut yet, a ball stands in
+}
+
+// Pets is the Pokémon theme for a list.
+type Pets struct {
+	Mode       PetMode
+	SleepAfter int            // seconds idle before a Pokémon sleeps
+	Of         map[string]Pet // by session key; a session not in it has none yet
 }
 
 // List is the panel's content.
@@ -82,6 +109,7 @@ type Data struct {
 	Web        bool // the panel is published to a browser
 	SessScroll int
 	PRScroll   int
+	Pets       Pets
 }
 
 // MinWidth is the narrowest the rows are laid out for: a narrower panel shows their left part.
@@ -148,7 +176,13 @@ func Build(d Data) List {
 	}
 	w := max(d.Width-2, MinWidth)
 	l := List{}
-	b := sessions{d: d, w: w}
+	b := sessions{d: d, w: w, cw: w, mode: d.Pets.Mode}
+	// A sprite needs its 11 columns and 36 for the card beside it; a narrower panel shows the tags.
+	if b.mode == PetsSprite {
+		if b.cw = w - ArtWidth; b.cw < minSpriteCard {
+			b.cw, b.mode = w, PetsText
+		}
+	}
 	b.build(&l)
 	l.Summary = fmt.Sprintf("%d sessions · %d▶ %d⧗ %d·", b.n, b.work, b.wait, b.idle)
 	if b.unread > 0 {
@@ -161,10 +195,14 @@ func Build(d Data) List {
 	return l
 }
 
+const minSpriteCard = 36
+
 // sessions builds the profiles' headings and their sessions' cards.
 type sessions struct {
 	d                           Data
-	w                           int
+	w                           int     // the columns a heading takes
+	cw                          int     // the columns a card takes: fewer beside a sprite
+	mode                        PetMode // the theme as this width allows it
 	n, work, wait, idle, unread int
 }
 
@@ -186,7 +224,7 @@ func (b *sessions) all(l *List) {
 	for i, r := range d.Rows {
 		l.Items = append(l.Items, heading(r, d.Layout.Gap(r.Profile, i+1), i, b.w))
 		for _, s := range r.Sessions {
-			l.Items = append(l.Items, Item{Key: r.Profile + "/" + s.Name, Lines: card(s, b.note(r.Profile, s), d.Tick, b.w, false)})
+			l.Items = append(l.Items, b.card(r.Profile, s, b.note(r.Profile, s), b.cw, false))
 		}
 	}
 }
@@ -208,12 +246,12 @@ func (b *sessions) window(l *List, total, visible int) {
 			if b.n <= l.SessScroll || b.n > l.SessScroll+visible {
 				continue
 			}
-			lines := card(s, mark, d.Tick, b.w-2, true)
-			lines[0] = append(lines[0], Span{" ", Plain}, sb.at(shown*3))
-			lines[1] = append(lines[1], Span{"  ", Plain}, sb.at(shown*3+1))
-			lines[2] = append(lines[2], Span{"  ", Plain}, sb.at(shown*3+2))
+			it := b.card(r.Profile, s, mark, b.cw-2, true)
+			it.Lines[0] = append(it.Lines[0], Span{" ", Plain}, sb.at(shown*3))
+			it.Lines[1] = append(it.Lines[1], Span{"  ", Plain}, sb.at(shown*3+1))
+			it.Lines[2] = append(it.Lines[2], Span{"  ", Plain}, sb.at(shown*3+2))
 			shown++
-			l.Items = append(l.Items, Item{Key: r.Profile + "/" + s.Name, Lines: lines})
+			l.Items = append(l.Items, it)
 		}
 	}
 	if rest := total - l.SessScroll - visible; rest > 0 {
@@ -279,15 +317,50 @@ func glyph(s collect.Session, mark alert.Kind, tick int) Span {
 	return Span{"·  ", Dim}
 }
 
-// card is a session's three lines: its name with model and age; its task, or what it waits for; its branch and
-// repository. padded keeps the last line as wide as the others, for a scrollbar beside it.
-func card(s collect.Session, mark alert.Kind, tick, w int, padded bool) []Line {
+// card is a session's row: three lines (its name with model and age; its task, or what it waits for; its branch
+// and repository) and, with the Pokémon theme, its Pokémon's mood, tag or sprite. padded keeps the last line as
+// wide as the others, for a scrollbar beside it.
+func (b *sessions) card(profile string, s collect.Session, mark alert.Kind, w int, padded bool) Item {
 	const indent = "     "
-	where := cut(place(s), w-6)
-	if padded {
-		where = fit(where, w-6)
+	it := Item{Key: profile + "/" + s.Name}
+	pet, has := b.d.Pets.Of[it.Key]
+	mood := pokemon.MoodOf(s.State, s.IdleSecs, mark == alert.Done, b.d.Pets.SleepAfter)
+	second := Line{{indent, Plain}, task(s, w-6)}
+	tag := ""
+	if b.mode != PetsOff {
+		second = Line{{indent, Plain}, task(s, w-6-5), {" ", Plain}, {fmt.Sprintf("%4s", mood), moodStyle[mood]}}
+		if has && b.mode == PetsText {
+			tag = pokemon.Tag(pet.Number)
+		}
 	}
-	return []Line{cardHead(s, mark, tick, w), {{indent, Plain}, task(s, w-6)}, {{indent, Plain}, {where, Dim}}}
+	if b.mode == PetsSprite {
+		it.Art = pet.art(mood == pokemon.Sleeps)
+	}
+	third := Line{{indent, Plain}}
+	switch where := place(s); {
+	case tag != "":
+		third = append(third, Span{fit(where, w-7-len(tag)), Dim}, Span{" ", Plain}, Span{tag, White})
+	case padded:
+		third = append(third, Span{fit(where, w-6), Dim})
+	default:
+		third = append(third, Span{cut(where, w-6), Dim})
+	}
+	it.Lines = []Line{cardHead(s, mark, b.d.Tick, w), second, third}
+	return it
+}
+
+var moodStyle = map[pokemon.Mood]Style{pokemon.Asks: BoldYellow, pokemon.Done: Green, pokemon.Sleeps: Dim}
+
+// art is the sprite's lines: asleep when it sleeps, and a ball while there is none.
+func (p Pet) art(sleeping bool) []string {
+	lines := p.Awake
+	if sleeping && len(p.Asleep) == pokemon.Lines {
+		lines = p.Asleep
+	}
+	if len(lines) != pokemon.Lines {
+		return pokemon.Ball()
+	}
+	return lines
 }
 
 // cardHead is a card's first line: the state glyph, the unread mark, the name, then the model, the age and whether
@@ -433,6 +506,29 @@ func (l List) Plain() string {
 		b.WriteString(it.Key + "\t" + strings.Repeat("\n", it.Gap))
 		for _, ln := range it.Lines {
 			b.WriteString(ln.Text() + "\n")
+		}
+	}
+	return b.String()
+}
+
+// Print is the list for a terminal, in color: what `iroost list` prints, or with prsOnly the pull requests alone
+// (`iroost prs`). The art beside the cards is the panel's.
+func (l List) Print(prsOnly bool) string {
+	var b strings.Builder
+	if !prsOnly {
+		b.WriteString(l.Summary + "\n")
+	}
+	first := true
+	for _, it := range l.Items {
+		if prsOnly && !strings.HasPrefix(it.Key, "+pr") {
+			continue
+		}
+		if !prsOnly || !first {
+			b.WriteString(strings.Repeat("\n", it.Gap))
+		}
+		first = false
+		for _, ln := range it.Lines {
+			b.WriteString(spans(ln, "") + "\n")
 		}
 	}
 	return b.String()

@@ -1,0 +1,30 @@
+   gx · space above: 1L|
+────────────────────────────────────────────────────────|
+▌ ↑ move profile up in sidebar        (Alt-↑)           |
+  ↓ move profile down in sidebar      (Alt-↓)|
+  + add space above this profile      (+)|
+  - reduce space above this profile   (-)|
+  ⇅ full sidebar layout & spacing     (l)|
+  + new Opus session here|
+  + new Sonnet session here|
+  + new Agy session here|
+  + new opencode session here|
+  + new terminal session here (no agent)|
+  test this machine|
+  edit this profile…|
+  remove this profile…|
+  refresh|
+  cancel|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|

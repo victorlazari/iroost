@@ -178,13 +178,13 @@ func TestAClickOnAHeadingOnlyTakesTheHighlight(t *testing.T) {
 	n := len(w.selects)
 	h.click("fx local", tea.MouseLeft)
 	h.fire(pickMsg{})
-	if !strings.Contains(h.highlighted(), "fx local") || len(w.selects) != n || len(w.execs) != 0 {
-		t.Fatalf("highlight %q selects %v execs %v", h.highlighted(), w.selects[n:], w.execs)
+	if !strings.Contains(h.highlighted(), "fx local") || len(w.selects) != n || h.title() != "" {
+		t.Fatalf("highlight %q selects %v menu %q", h.highlighted(), w.selects[n:], h.title())
 	}
 	// A second click right away is a double-click: the heading's menu.
 	h.click("fx local", tea.MouseLeft)
-	if len(w.execs) != 1 || w.execs[0] != "_menu 7 fx/" {
-		t.Fatalf("%v", w.execs)
+	if !strings.HasPrefix(h.title(), "fx · space above") {
+		t.Fatalf("%q", h.title())
 	}
 }
 
@@ -196,18 +196,22 @@ func TestAClickOutsideAnyRowDoesNothing(t *testing.T) {
 	h.send(tea.MouseClickMsg{X: 3, Y: 0, Button: tea.MouseLeft})
 	h.send(tea.MouseClickMsg{X: 3, Y: 20, Button: tea.MouseLeft})
 	h.send(tea.MouseClickMsg{X: 3, Y: 99, Button: tea.MouseLeft})
-	if h.highlighted() != before || len(w.selects) != n || len(w.execs) != 0 {
+	if h.highlighted() != before || len(w.selects) != n || h.title() != "" {
 		t.Fatal("something happened")
 	}
 }
 
-func TestRightClickOpensTheRowsMenuWithTheTerminal(t *testing.T) {
+func TestRightClickOpensTheRowsMenuOverTheList(t *testing.T) {
 	w := newWorld(t)
 	three(w)
 	h := start(t, w, nil)
 	h.click("task of web", tea.MouseRight)
-	if len(w.execs) != 1 || w.execs[0] != "_menu 7 fx/web" || !strings.Contains(h.highlighted(), "web") {
-		t.Fatalf("%v, highlight %q", w.execs, h.highlighted())
+	if h.title() != "web" || len(w.execs) != 0 {
+		t.Fatalf("menu %q, terminal handed over %v", h.title(), w.execs)
+	}
+	h.key("esc")
+	if !strings.Contains(h.highlighted(), "web") {
+		t.Fatalf("the highlight went with the click: %q", h.highlighted())
 	}
 }
 
@@ -217,16 +221,17 @@ func TestWithTheMenuOnTheLeftButtonAClickOpensIt(t *testing.T) {
 	h := start(t, w, func(o *Options) { o.MenuLeft = true })
 	n := len(w.selects)
 	h.click("task of web", tea.MouseLeft)
-	if len(w.execs) != 1 || w.execs[0] != "_menu 7 fx/web" {
-		t.Fatalf("%v", w.execs)
+	if h.title() != "web" {
+		t.Fatalf("%q", h.title())
 	}
 	for _, p := range w.selects[n:] {
 		if p.Force {
 			t.Fatal("the click only opens the menu")
 		}
 	}
+	h.key("esc")
 	h.click("task of docs", tea.MouseRight)
-	if len(w.execs) != 1 {
+	if h.title() != "" {
 		t.Fatal("the right button does nothing then")
 	}
 }
@@ -359,11 +364,11 @@ func TestOneRefreshAtATimeAndAnAskMeanwhileRunsOnceAfter(t *testing.T) {
 		t.Fatal("a second refresh must not start while one runs")
 	}
 	step(scanMsg{name: "fx", kind: profile.Local, raw: w.raw["fx"]})
-	cmds := step(trackedMsg{ok: true})
-	if len(cmds) == 0 {
+	// A refresh that ends always asks for its sessions' Pokémon: one command. Anything more is the next refresh.
+	if len(step(trackedMsg{ok: true})) < 2 {
 		t.Fatal("the ask made meanwhile runs once the first is done")
 	}
-	if len(step(trackedMsg{ok: true})) != 0 {
+	if len(step(trackedMsg{ok: true})) != 1 {
 		t.Fatal("and only once")
 	}
 }
@@ -415,11 +420,11 @@ func TestPullRequestsShowUnderTheSessionsAndEnterOpensOne(t *testing.T) {
 	}
 	h.key("down")
 	h.key("enter")
-	if len(w.quiet) != 1 || w.quiet[0] != "_open_url +pr/https://github.com/o/api/pull/9" {
-		t.Fatalf("%v", w.quiet)
+	if len(w.browsed) != 1 || w.browsed[0] != "https://github.com/o/api/pull/9" {
+		t.Fatalf("%v", w.browsed)
 	}
 	h.key("o")
-	if len(w.quiet) != 2 {
+	if len(w.browsed) != 2 {
 		t.Fatal("o opens it too")
 	}
 	h.key("alt+s")
@@ -466,37 +471,56 @@ func TestAFinishedReplyAlertsOnceAndMarksTheRowUntilItIsLookedAt(t *testing.T) {
 	}
 }
 
-func TestKeysThatNeedTheTerminalHandItOverThenRefresh(t *testing.T) {
-	cases := map[string]string{"m": "_menu 7 fx/api", "l": "_lmenu 7 fx/api", "p": "_pokemon 7 fx/api", "n": "_new opus 7 fx/api",
-		"s": "_new sonnet 7 fx/api", "a": "_new agy 7 fx/api", "c": "_new opencode 7 fx/api", "x": "_kill fx/api 7", "w": "_web 7", "?": "_keyhelp"}
+func TestKeysOpenTheirMenuOrPromptInThePanelItself(t *testing.T) {
+	cases := map[string]string{"m": "api", "l": "sidebar layout · PR gap:3L max:10 · sessions:auto-fit", "n": "new opus on fx › ",
+		"s": "new sonnet on fx › ", "a": "new agy on fx › ", "c": "new opencode on fx › ",
+		"x": "End 'api' on fx? Claude stops and its tmux session closes. [y/N]", "w": "remote is off"}
 	for key, want := range cases {
 		w := newWorld(t)
 		three(w)
+		w.browser = key == "w"
 		h := start(t, w, nil)
-		h.settle()
-		scans := len(w.scans)
 		h.key(key)
-		if len(w.execs) != 1 || w.execs[0] != want {
-			t.Errorf("%s: got %v want %q", key, w.execs, want)
+		if h.title() != want || len(w.execs) != 0 {
+			t.Errorf("%s: got %q want %q (terminal handed over: %v)", key, h.title(), want, w.execs)
 		}
-		if len(w.scans) != scans+1 {
-			t.Errorf("%s: the list refreshes when the terminal comes back", key)
-		}
-		if h.waiting(refreshMsg{}) != 1 {
-			t.Errorf("%s: and once more a moment later, for what the verb left running", key)
+		if !strings.Contains(h.screen(), want[:min(len(want), 16)]) {
+			t.Errorf("%s: it is drawn in the panel's own window:\n%s", key, h.screen())
 		}
 	}
 }
 
-func TestKeysThatNeedNoTerminalRunInTheBackground(t *testing.T) {
-	for key, want := range map[string]string{"t": "_tab 7 fx/api", "o": "_open_url fx/api", "f": "_full 7"} {
-		w := newWorld(t)
-		three(w)
-		h := start(t, w, nil)
-		h.key(key)
-		if len(w.quiet) != 1 || w.quiet[0] != want || len(w.execs) != 0 {
-			t.Errorf("%s: quiet %v execs %v", key, w.quiet, w.execs)
-		}
+func TestKeysThatDrawNothingRunInTheBackground(t *testing.T) {
+	w := newWorld(t)
+	w.mode = "ghostty"
+	w.raw["fx"] = rec("api", "work", "0", "60", "https://claude.ai/code/session_1", "opus", "/r/api", "", "main", "0", "", "")
+	h := start(t, w, nil)
+	h.key("t")
+	h.key("f")
+	h.key("o")
+	if strings.Join(w.quiet, ",") != "_tab 7 fx/api,_full 7" || len(w.browsed) != 1 || w.browsed[0] != "https://claude.ai/code/session_1" {
+		t.Fatalf("quiet %v browsed %v", w.quiet, w.browsed)
+	}
+	if h.title() != "" || len(w.execs) != 0 {
+		t.Fatal("nothing is drawn for them")
+	}
+}
+
+func TestInTheTmuxLayoutTShowsTheSessionInTheViewerWithTheKeyboard(t *testing.T) {
+	w := newWorld(t)
+	three(w)
+	h := start(t, w, nil)
+	h.key("down")
+	h.key("t")
+	last := w.selects[len(w.selects)-1]
+	if last.Key != "fx/web" || !last.Force || strings.Join(w.quiet, ",") != "_focus 7" {
+		t.Fatalf("%+v %v", last, w.quiet)
+	}
+	h.key("home")
+	h.key("t")
+	h.key("o")
+	if len(w.quiet) != 1 || len(w.browsed) != 0 {
+		t.Fatalf("a heading has no tab and no link: %v %v", w.quiet, w.browsed)
 	}
 }
 
@@ -506,39 +530,8 @@ func TestEnterOnAHeadingOpensItsMenu(t *testing.T) {
 	h := start(t, w, nil)
 	h.key("home")
 	h.key("enter")
-	if len(w.execs) != 1 || w.execs[0] != "_menu 7 fx/" {
-		t.Fatalf("%v", w.execs)
-	}
-}
-
-func TestAfterAVerbTheHighlightFollowsTheViewer(t *testing.T) {
-	w := newWorld(t)
-	three(w)
-	h := start(t, w, nil)
-	h.settle()
-	// The menu started a session: zsh's _new pointed the viewer at it, and the next scan lists it.
-	w.raw["fx"] += session("fresh", "work")
-	w.target = "fx/fresh"
-	h.key("n")
-	if !strings.Contains(h.highlighted(), "fresh") {
-		t.Fatalf("highlight on %q", h.highlighted())
-	}
-}
-
-func TestTheHighlightWaitsForARowThatIsNotListedYet(t *testing.T) {
-	w := newWorld(t)
-	three(w)
-	h := start(t, w, nil)
-	h.settle()
-	w.target = "fx/slow" // started, but the machine does not list it yet
-	h.key("n")
-	if !strings.Contains(h.highlighted(), "api") {
-		t.Fatalf("highlight on %q", h.highlighted())
-	}
-	w.raw["fx"] += session("slow", "work")
-	h.fire(refreshMsg{})
-	if !strings.Contains(h.highlighted(), "slow") {
-		t.Fatalf("highlight on %q", h.highlighted())
+	if !strings.HasPrefix(h.title(), "fx · space above") {
+		t.Fatalf("%q", h.title())
 	}
 }
 
@@ -567,8 +560,8 @@ func TestTheFooterIsTwoButtons(t *testing.T) {
 	}
 	h.settle()
 	h.send(tea.MouseClickMsg{X: 5, Y: 23, Button: tea.MouseLeft})
-	if len(w.execs) != 1 || w.execs[0] != "_fmenu 7 fx/api" {
-		t.Fatalf("[≡ menu] opens the menu: %v", w.execs)
+	if h.title() != "iroost menu" {
+		t.Fatalf("[≡ menu] opens the menu: %q", h.title())
 	}
 }
 
@@ -584,16 +577,25 @@ func TestALockedKeyboardLeavesOnlyTheMouse(t *testing.T) {
 	for _, k := range []string{"down", "n", "x", "q", "esc", "enter", "r"} {
 		h.key(k)
 	}
-	if h.highlighted() != before || len(w.execs) != 0 || h.quit {
+	if h.highlighted() != before || h.title() != "" || h.quit {
 		t.Fatal("a locked key did something")
 	}
 	h.click("task of web", tea.MouseLeft)
 	if !strings.Contains(h.highlighted(), "web") {
 		t.Fatal("the mouse still works")
 	}
-	// The footer menu unlocks: the flag is read again when the terminal comes back.
-	w.locked = false
+	// The footer menu unlocks, and its own keys work while the shortcuts are locked.
 	h.send(tea.MouseClickMsg{X: 5, Y: 23, Button: tea.MouseLeft})
+	if !strings.Contains(h.screen(), "🔓 unlock keyboard shortcuts & typing") {
+		t.Fatalf("%s", h.screen())
+	}
+	for h.highlighted() != "🔓 unlock keyboard shortcuts & typing" {
+		h.key("down")
+	}
+	h.key("enter")
+	if len(w.locks) != 1 || w.locks[0] {
+		t.Fatalf("the lock is kept for the next panel too: %v", w.locks)
+	}
 	h.key("down")
 	if !strings.Contains(h.highlighted(), "docs") || strings.Contains(h.lines()[1], "locked") {
 		t.Fatalf("unlocked: highlight %q", h.highlighted())
@@ -743,7 +745,7 @@ func TestScrollRowsScrollTheirSectionOnClickAndEnter(t *testing.T) {
 	}
 }
 
-func TestTheMenusOwnScrollingComesBackWithTheTerminal(t *testing.T) {
+func TestTheSectionsMenuScrollsThePullRequests(t *testing.T) {
 	w := newWorld(t)
 	three(w)
 	w.prs = fivePRs()
@@ -751,14 +753,15 @@ func TestTheMenusOwnScrollingComesBackWithTheTerminal(t *testing.T) {
 	h := start(t, w, nil)
 	h.send(tea.WindowSizeMsg{Width: 56, Height: 40})
 	h.key("alt+p")
-	h.key("]")
-	w.scrollBack = &[2]int{0, 3}
 	h.key("m")
-	if w.scrollOut != [2]int{0, 1} {
-		t.Fatalf("the menu starts from the panel's positions: %v", w.scrollOut)
+	h.choose("scrolldn")
+	if !strings.Contains(h.screen(), "2-3/5") {
+		t.Fatalf("%s", h.screen())
 	}
-	if !strings.Contains(h.screen(), "4-5/5") {
-		t.Fatalf("and the panel takes back what the menu left:\n%s", h.screen())
+	h.key("m")
+	h.choose("scrollup")
+	if !strings.Contains(h.screen(), "1-2/5") {
+		t.Fatalf("%s", h.screen())
 	}
 }
 

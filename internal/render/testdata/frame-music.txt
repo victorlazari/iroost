@@ -1,0 +1,34 @@
+  6 sessions · 1▶ 2⧗ 3· · 2✱|
+──────────────────────── iroost ────────────────────────|
+   ⠿ fx local · online · 5 ────────────────────────────|
+▌  ▸▹▹ billing-portal                       opus · 12m ●|
+▌      Docker dev data export and import                |
+▌      ⎇ feat/docker-dev-data +3 · billing-portal       |
+   ❯   ✱ atlas                               opus · 4m  |
+       ⧗ Do you want to run make test?                 |
+       ⎇ feat/fees +7 · atlas|
+   ·   calm                                 shell · 2h  |
+       no task yet                                     |
+       r|
+   ✓   ✱ a-very-long-session-name-that-wi… sonnet · 1d  |
+       Review the tmux layer and a very long title tha…|
+       ⎇ main · garden|
+   ✕   bye                                          5s  |
+       ⧗ Claude exited · Enter resumes                 |
+       x|
+|
+   ⠿ srv ssh · stale · 1 ──────────────────────────────|
+   ·   garden                             sonnet · 30s  |
+       Review the tmux layer                           |
+       ⎇ main · garden|
+|
+|
+|
+   ↕ pull requests victorlazari · gh · 4 ──────────────|
+────────────────────────────────────────────────────────|
+   11111111 ♪ Weird Fishes / Arpeggi|
+   22222222 Radiohead|
+   33333333 In Rainbows|
+   44444444  ⏮  ⏸  ⏭   vol 80%|
+   1:05 ━━━━━━━━──────────────────────────────── 5:18|
+   [≡ menu]  [↻] |

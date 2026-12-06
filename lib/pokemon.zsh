@@ -1,142 +1,14 @@
-# lib/pokemon.zsh: a Pokémon for every session (docs/pokemon.md). Sourced by bin/iroost after $STATE is set.
+# lib/pokemon.zsh: the art of the Pokémon theme (docs/pokemon.md). Sourced by bin/iroost after $STATE is set.
 #
-#   IROOST_POKEMON=off|text|sprite   off: nothing; text: a mood and the Pokémon's name on each card; sprite (default):
-#                                  a half-block sprite beside each card (needs curl and ImageMagick, else text)
-#                                  The [...] menu in the panel's footer sets it for good (CONFIG/pokemon).
-#
-# A session's Pokémon is a number from 1 to 151 kept in $STATE/pokemon/PROFILE/NAME (NAME as _fname writes it): picked
-# from a hash of its name, skipping the ones in use, the first time the panel sees the session; changed from the row's
-# menu. The art (PMD SpriteCollab, CC BY-NC 4.0) is downloaded at first use into $STATE/pokemon-art/NNNN and never
-# shipped. The mood is the state the panel already tracks: ! waiting, ✓ finished and not looked at yet, zZz idle for
-# 3 minutes. In Ghostty and kitty the card's sprite is a real picture (Kitty graphics), elsewhere half blocks.
-
-typeset -ga PK_DEX=(
-  bulbasaur ivysaur venusaur charmander charmeleon charizard squirtle wartortle blastoise caterpie metapod butterfree
-  weedle kakuna beedrill pidgey pidgeotto pidgeot rattata raticate spearow fearow ekans arbok pikachu raichu sandshrew
-  sandslash nidoran-f nidorina nidoqueen nidoran-m nidorino nidoking clefairy clefable vulpix ninetales jigglypuff
-  wigglytuff zubat golbat oddish gloom vileplume paras parasect venonat venomoth diglett dugtrio meowth persian psyduck
-  golduck mankey primeape growlithe arcanine poliwag poliwhirl poliwrath abra kadabra alakazam machop machoke machamp
-  bellsprout weepinbell victreebel tentacool tentacruel geodude graveler golem ponyta rapidash slowpoke slowbro magnemite
-  magneton farfetchd doduo dodrio seel dewgong grimer muk shellder cloyster gastly haunter gengar onix drowzee hypno
-  krabby kingler voltorb electrode exeggcute exeggutor cubone marowak hitmonlee hitmonchan lickitung koffing weezing
-  rhyhorn rhydon chansey tangela kangaskhan horsea seadra goldeen seaking staryu starmie mr-mime scyther jynx
-  electabuzz magmar pinsir tauros magikarp gyarados lapras ditto eevee vaporeon jolteon flareon porygon omanyte omastar
-  kabuto kabutops aerodactyl snorlax articuno zapdos moltres dratini dragonair dragonite mewtwo mew
-)
-
-# IROOST_POKEMON wins; else what the [...] menu saved in $CONFIG/pokemon; else sprite (without curl and ImageMagick the
-# panel shows text tags).
+# The panel (internal/pokemon) gives every session a Pokémon and draws it. What stays here is the cutter: `iroost
+# _art N` downloads Pokémon N's sheets (PMD SpriteCollab, CC BY-NC 4.0; never shipped) and cuts them with ImageMagick
+# into $STATE/pokemon-art/NNNN, for the panel's cards and the browser strip. PK_MODE is the theme, for `iroost doctor`:
+# IROOST_POKEMON wins; else what the panel's [≡ menu] saved in $CONFIG/pokemon; else sprite.
 PK_MODE=${IROOST_POKEMON:-}
 [[ -z $PK_MODE && -r $CONFIG/pokemon ]] && PK_MODE=$(<$CONFIG/pokemon)
 [[ $PK_MODE == (off|text|sprite) ]] || PK_MODE=sprite
 PK_ART=$STATE/pokemon-art
-PK_IDLE=${IROOST_POKEMON_SLEEP:-180}  # seconds idle before it sleeps
-[[ $PK_IDLE == <-> ]] || PK_IDLE=180
 PK_BASE=https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite
-
-# _pk_pick PROFILE FNAME KEY: the session's Pokémon number into REPLY; the first time, one from a hash of KEY that no
-# other session has (PK_TAKEN, the numbers in use, belongs to the caller), saved at once so it never shifts.
-_pk_pick() {
-  local f=$STATE/pokemon/$1/$2 n h i
-  if [[ -r $f ]]; then n=$(<$f); [[ $n == <1-151> ]] && { REPLY=$n; return 0 }; fi
-  h=$(print -rn -- $3 | cksum); h=${h%% *}; n=$(( h % 151 + 1 ))
-  for (( i = 0; i < 151; i++ )); do (( ${+PK_TAKEN[$n]} )) || break; n=$(( n % 151 + 1 )); done
-  PK_TAKEN[$n]=1
-  mkdir -p ${f:h}; print -rn -- $n >$f
-  REPLY=$n
-}
-
-# _pk_ball: a Poké Ball three lines tall, ten columns wide, in `reply`: what stands in while the art is not there
-_pk_ball() {
-  local e=$'\e'
-  reply=( "  ${e}[0m${e}[31m▄████▄${e}[0m  "
-          "  ${e}[31;47m▀▀${e}[30;47m▀▀${e}[31;47m▀▀${e}[0m  "
-          "  ${e}[0m${e}[97m▀████▀${e}[0m  " )
-}
-
-# The Kitty graphics protocol, where the terminal has it (Ghostty, kitty; not through tmux): the sprite is sent once as
-# a PNG (term.png, 240x144) with a virtual placement ten cells by three, and the card's lines hold Unicode placeholders
-# (U+10EEEE, a diacritic for the row and one for the column, the image id in the foreground color), so the picture sits
-# inside the text that fzf draws. IROOST_POKEMON_IMAGES=0 never, 1 always (where the terminal has it), else auto.
-typeset -ga PK_DIAC=( $'\u0305' $'\u030D' $'\u030E' $'\u0310' $'\u0312' $'\u033D' $'\u033E' $'\u033F' $'\u0346' $'\u034A' )
-
-# _pk_kitty_ok: true when the card's art can be a real picture (PK_PANEL names the panel that draws it)
-_pk_kitty_ok() {
-  [[ -n $PK_PANEL && ${IROOST_POKEMON_IMAGES:-auto} != 0 ]] || return 1
-  [[ ${IROOST_POKEMON_IMAGES:-auto} == 1 ]] && return 0
-  [[ -z $TMUX && ( $TERM_PROGRAM == ghostty || -n $GHOSTTY_RESOURCES_DIR || -n $KITTY_WINDOW_ID ) ]]
-}
-
-# _pk_kitty_send ID FILE: transmit the PNG as image ID with a virtual placement, to the terminal, quietly (q=2: the
-# terminal's answers would otherwise arrive as keys)
-_pk_kitty_send() {
-  local b64 chunk ctrl="a=T,f=100,t=d,i=$1,U=1,c=10,r=3,q=2" more out=
-  b64=$(base64 <$2 2>/dev/null | tr -d '\n')
-  [[ -n $b64 ]] || return 1
-  while [[ -n $b64 ]]; do
-    chunk=${b64[1,4096]}; b64=${b64[4097,-1]}
-    more=0; [[ -n $b64 ]] && more=1
-    out+=$'\e_G'"$ctrl,m=$more;$chunk"$'\e\\'
-    ctrl=q=2
-  done
-  # One write, so fzf's own drawing cannot land between the chunks.
-  { print -rn -- $out } >/dev/tty 2>/dev/null
-}
-
-# _pk_art_lines N SLEEP: the sprite's three lines in `reply` (the ball while the art is not cut yet); false for the ball.
-# A picture (Kitty graphics) when the terminal has them, else half blocks.
-_pk_art_lines() {
-  local num=${(l:4::0:)1} id marker png row col line f
-  if _pk_kitty_ok && [[ -s $PK_ART/$num/term.png ]]; then
-    id=$1 png=term.png; [[ -n $2 && -s $PK_ART/$num/term-sleep.png ]] && { id=$(( $1 + 200 )) png=term-sleep.png }
-    marker=$STATE/kitty/$PK_PANEL.$id
-    local -a fresh=( $marker(Nms-600) )  # sent again every 10 minutes, in case the terminal was reset
-    if (( ! $#fresh )); then mkdir -p $STATE/kitty; _pk_kitty_send $id $PK_ART/$num/$png && : >$marker; fi
-    if [[ -e $marker ]]; then
-      reply=()
-      for (( row = 1; row <= 3; row++ )); do
-        line=$'\e[38;2;0;0;'${id}m
-        for (( col = 1; col <= 10; col++ )); do line+=$'\U10EEEE'$PK_DIAC[row]$PK_DIAC[col]; done
-        reply+=( "$line"$'\e[0m' )
-      done
-      return 0
-    fi
-  fi
-  f=$PK_ART/$num/term${2:+-sleep}.ans
-  if [[ -s $f ]]; then reply=( ${(f)"$(<$f)"} ); (( $#reply == 3 )) && return 0; fi
-  _pk_ball; return 1
-}
-
-# _pk_mood STATE IDLE_SECONDS DONE: the mood in PK_MOOD and its color in PK_MC (D, B, Y, G are the caller's colors)
-_pk_mood() {
-  PK_MOOD= PK_MC=
-  if [[ $1 == wait ]]; then PK_MOOD='!' PK_MC=$B$Y
-  elif [[ -n $3 ]]; then PK_MOOD='✓' PK_MC=$G
-  elif [[ $1 != work && $2 == <-> ]] && (( $2 >= PK_IDLE )); then PK_MOOD=zZz PK_MC=$D; fi
-}
-
-# _jstr TEXT: TEXT as the inside of a JSON string, in REPLY
-_jstr() {
-  REPLY=${1//[$'\001'-$'\037'$'\177']/ }
-  REPLY=${REPLY//\\/\\\\}
-  REPLY=${REPLY//\"/\\\"}
-}
-
-# _pk_snapshot ROW...: what the browser strip reads (gateway/pokemon.go), written whole and moved into place. A ROW is
-# KEY<US>STATE<US>IDLE<US>DONE (0 or 1)<US>DEX.
-_pk_snapshot() {
-  zmodload zsh/datetime
-  local row k st idle fin dex dn out= sep= US=$'\037'
-  for row in "$@"; do
-    IFS=$US read -r k st idle fin dex <<<$row
-    _jstr $k
-    dn=false; [[ $fin != 0 ]] && dn=true
-    out+="$sep{\"key\":\"$REPLY\",\"state\":\"$st\",\"idle\":$idle,\"done\":$dn,\"dex\":$dex}"
-    sep=,
-  done
-  ( umask 077; print -r -- "{\"at\":$EPOCHSECONDS,\"sessions\":[$out]}" >$STATE/web-sessions.json.$$ &&
-      mv -f $STATE/web-sessions.json.$$ $STATE/web-sessions.json )
-}
 
 # ---- art -------------------------------------------------------------------------------------------------------------
 

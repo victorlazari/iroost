@@ -1,0 +1,30 @@
+  4 sessions · 2▶ 0⧗ 2·|
+──────────────────────── iroost ────────────────────────|
+   ⠿ fx local · online · 4 ────────────────────────────|
+▌  ▸▹▹ api                                   opus · 1m  |
+▌      task                                             |
+▌      ⎇ feat +2 · api                     #025 pikachu |
+   ·   web                                   opus · 1m  |
+       task of web                                     |
+       ⎇ main · web                        #143 snorlax|
+   ▸▹▹ oc                                opencode · 5s  |
+       no task yet                                     |
+       |
+   ·   sh                                   shell · 5s  |
+       no task yet                                     |
+       sh|
+|
+|
+|
+   ↕ pull requests me · gh · 3 ────────────────────────|
+   ✓ #9 a change                                    0s|
+     api · ⎇ feat · checks passed|
+   ◌ #4 broken                                      0s|
+     web · ⎇ fix · draft|
+   ⧗ #2 words                                       0s|
+     docs · review required|
+|
+|
+|
+────────────────────────────────────────────────────────|
+   [≡ menu]  [↻] |

@@ -1,11 +1,15 @@
 #!/bin/sh
-# The session scan (LIST_SCRIPT) on a real tmux server of its own: a plain terminal's screen is not read, and Git
+# The session scan (scripts/list.sh, through `iroost list`) on a real tmux server of its own: a plain terminal's screen is not read, and Git
 # runs once per folder however many sessions share it, while every row still shows its own branch and changes.
 P=$(cd "$(dirname "$0")/.." && pwd)/bin/iroost
 fail=0
 say() { echo "FAIL: $*"; fail=1; }
-command -v tmux >/dev/null && command -v git >/dev/null || { echo "skip: needs tmux and git"; exit 0; }
-T=$(mktemp -d); HOME=$T/home; export HOME; unset XDG_CONFIG_HOME XDG_CACHE_HOME TMUX TMUX_PANE
+command -v tmux >/dev/null && command -v git >/dev/null && command -v go >/dev/null || { echo "skip: needs tmux, git and go"; exit 0; }
+# Go keeps its caches under HOME: they are named before HOME changes, so building the panel downloads nothing again.
+if command -v go >/dev/null; then
+  GOPATH=$(go env GOPATH) GOCACHE=$(go env GOCACHE) GOMODCACHE=$(go env GOMODCACHE); export GOPATH GOCACHE GOMODCACHE
+fi
+T=$(cd "$(mktemp -d)" && pwd -P); HOME=$T/home; export HOME; unset XDG_CONFIG_HOME XDG_CACHE_HOME TMUX TMUX_PANE
 mkdir -p "$HOME" "$T/bin"
 export IROOST_PRS=0 IROOST_POKEMON=off IROOST_SPOTIFY=off
 SOCK=$T/tmux.sock CALLS=$T/calls RT=$(command -v tmux) RG=$(command -v git)
@@ -36,7 +40,7 @@ sleep 0.3
 rm -rf "$W/gone"
 
 : >"$CALLS"
-zsh "$P" _list 1 >/dev/null 2>"$T/err" || say "_list failed: $(cat "$T/err")"
+zsh "$P" list >/dev/null 2>"$T/err" || say "list failed: $(cat "$T/err")"
 R=$HOME/.cache/iroost/raw-fx
 [ -r "$R" ] || say "no raw rows written"
 # row NAME: "state branch changed" of NAME's record (fields 2, 9 and 10).

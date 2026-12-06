@@ -55,6 +55,22 @@ func (f Files) TakeFollow() string {
 	return key
 }
 
+// Renamed moves the target, and the session the viewer's client is on, from a session's old key to its new one. It
+// reports whether the target moved.
+func (f Files) Renamed(old, renamed string) bool {
+	if f.read("target.on") == old {
+		f.write("target.on", renamed)
+	}
+	if f.read("target") != old {
+		return false
+	}
+	f.write("target", renamed)
+	return true
+}
+
+// Clear leaves the viewer with no session to show.
+func (f Files) Clear() { f.write("target", "") }
+
 var remoteID = regexp.MustCompile(`^[0-9a-f-]+$`)
 
 // Remote is the remote's UUID when this panel is a browser's layout, else empty.

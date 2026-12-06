@@ -17,11 +17,6 @@ concurrency:
   group: test-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  FZF_VERSION: 0.74.5 # the panel needs 0.74+; Ubuntu's package is older
-  FZF_SHA256_AMD64: d47d7f882972c7d674dbbba998ffa4116e68379616ffac7695d0671e9a722c5f
-  FZF_SHA256_ARM64: cf058001da21724a469b714a29cf4aab9cbe860d218a0d6c1b5b661efad7784c
-
 jobs:
   linux:
     runs-on: ${{ vars.GENERAL_RUNNERS || 'ubuntu-latest' }}
@@ -36,21 +31,11 @@ jobs:
           go-version-file: go.mod # the panel's module; the gateway (gateway/go.mod) asks for no newer Go
           cache-dependency-path: go.sum
 
-      - name: zsh, tmux and fzf
+      - name: zsh and tmux
         run: |
-          command -v zsh >/dev/null && command -v tmux >/dev/null && command -v curl >/dev/null ||
-            sudo apt-get install -y --no-install-recommends zsh tmux curl
-          case $(uname -m) in
-            x86_64) arch=amd64 sum=$FZF_SHA256_AMD64 ;;
-            aarch64 | arm64) arch=arm64 sum=$FZF_SHA256_ARM64 ;;
-            *) echo "no fzf build for $(uname -m)"; exit 1 ;;
-          esac
-          f=fzf-$FZF_VERSION-linux_$arch.tar.gz
-          curl -sfLo "$RUNNER_TEMP/$f" "https://github.com/junegunn/fzf/releases/download/v$FZF_VERSION/$f"
-          echo "$sum  $RUNNER_TEMP/$f" | sha256sum -c -
-          mkdir -p "$HOME/.local/bin" && tar -xzf "$RUNNER_TEMP/$f" -C "$HOME/.local/bin" fzf
-          echo "$HOME/.local/bin" >>"$GITHUB_PATH"
-          "$HOME/.local/bin/fzf" --version && tmux -V && zsh --version
+          command -v zsh >/dev/null && command -v tmux >/dev/null ||
+            sudo apt-get install -y --no-install-recommends zsh tmux
+          tmux -V && zsh --version
 
       - name: The scripts parse
         run: zsh -n bin/iroost lib/*.zsh && bash -n install.sh && for f in scripts/*.sh; do sh -n "$f"; done
@@ -62,26 +47,18 @@ jobs:
           bash tests/migrate.sh
           sh tests/collector.sh
           sh tests/refresh-state.sh
-          sh tests/pr-cold.sh
           sh tests/freeze.sh
-          sh tests/glyphs.sh
 
       - name: Gateway
         working-directory: gateway
         run: go vet ./... && go test ./... -race
 
-      # The Go panel (cmd/iroost-panel, internal/): its tests start their own tmux server where they need one.
-      - name: Go panel
+      # The panel (cmd/iroost-panel, internal/): its tests start their own tmux server where they need one.
+      - name: The panel
         run: go vet ./... && go test -race ./...
 
-      - name: The Go panel under a terminal (the switch, keys, wheel, click, resize)
+      - name: The panel under a terminal (keys, wheel, click, menus, new, rename, end, resize, pictures)
         run: python3 tests/panel-go.py
-
-      - name: The panel under a terminal (refresh with a hung machine)
-        run: python3 tests/session-refresh.py
-
-      - name: The panel under a terminal (slow click, wheel, no echoed mouse reports)
-        run: python3 tests/panel-tty.py
 
   macos:
     runs-on: macos-latest
@@ -96,30 +73,26 @@ jobs:
           go-version-file: go.mod
           cache-dependency-path: go.sum
 
-      - name: tmux and fzf
+      - name: tmux
         run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install fzf tmux
-          fzf --version && tmux -V && zsh --version
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install tmux
+          tmux -V && zsh --version
 
       # /bin/bash is macOS's bash 3.2, the one install.sh must run on.
       - name: The scripts parse
         run: zsh -n bin/iroost lib/*.zsh && /bin/bash -n install.sh && for f in scripts/*.sh; do sh -n "$f"; done
 
-      # collector.sh, refresh-state.sh, pr-cold.sh and session-refresh.py only pass on Linux today (the last reads
-      # /proc): the Linux job runs them.
       - name: Shell tests
         run: |
           sh tests/next-version.sh
           sh tests/cli.sh
           bash tests/migrate.sh
+          sh tests/collector.sh
+          sh tests/refresh-state.sh
           sh tests/freeze.sh
-          sh tests/glyphs.sh
 
-      - name: Go panel
+      - name: The panel
         run: go vet ./... && go test -race ./...
 
-      - name: The Go panel under a terminal (the switch, keys, wheel, click, resize)
+      - name: The panel under a terminal (keys, wheel, click, menus, new, rename, end, resize, pictures)
         run: python3 tests/panel-go.py
-
-      - name: The panel under a terminal (slow click, wheel, no echoed mouse reports)
-        run: python3 tests/panel-tty.py

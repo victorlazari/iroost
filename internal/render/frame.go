@@ -1,6 +1,7 @@
 package render
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -14,6 +15,7 @@ type View struct {
 	Offset   int    // the first line of the list shown
 	Status   string // the footer's button: ↻, a spinner, or "✓ refreshed"
 	Locked   bool   // the keyboard shortcuts are locked
+	Music    *Music // what Spotify plays; nil: nothing
 }
 
 // Frame is one screen: the header's two lines, the list, the footer's two lines.
@@ -21,6 +23,8 @@ type Frame struct {
 	Lines  []string
 	Offset int   // the offset used, kept inside the list
 	rows   []int // for each screen line, the item drawn there, or -1
+	music  block // the music's block, and
+	musicY int   // the screen line it starts on
 }
 
 // FooterPart is what a click on the footer hits.
@@ -96,13 +100,24 @@ func paint(text string, codes ...sgr) string {
 
 // row draws one line of the list in width cells: two cells of gutter, then the line, cut at the window's edge.
 // The highlighted row gets the pointer, bold text and a background across the whole width.
-func row(ln Line, width int, selected bool) string {
-	if !selected {
-		return clip("  "+spans(ln, ""), width)
+// art, when the line has any, is drawn as it is between the gutter and the line: it brings its own colors.
+func row(ln Line, art string, width int, selected bool) string {
+	room := width - 2
+	if art != "" {
+		art, room = art+reset, room-ArtWidth
 	}
-	body := clip(spans(ln, sgr("1;"+selection)), width-2)
-	pad := strings.Repeat(" ", max(width-2-ansi.StringWidth(body), 0))
-	return clip(paint("▌", "1;33", selection)+paint(" ", selection), width) + body + paint(pad, selection)
+	if !selected {
+		if art != "" {
+			art += " "
+		}
+		return clip("  "+art+spans(ln, ""), width)
+	}
+	if art != "" {
+		art += paint(" ", selection)
+	}
+	body := clip(spans(ln, sgr("1;"+selection)), room)
+	pad := strings.Repeat(" ", max(room-ansi.StringWidth(body), 0))
+	return clip(paint("▌", "1;33", selection)+paint(" ", selection)+art, width) + body + paint(pad, selection)
 }
 
 func spans(ln Line, extra sgr) string {
@@ -140,32 +155,44 @@ func (l List) Frame(v View) Frame {
 	add(clip("  "+paint(l.Summary, "2"), v.Width), -1)
 	add(rule(v.Width, label), -1)
 
-	height := ListHeight(v.Height)
-	f.Offset = min(max(v.Offset, 0), l.MaxOffset(v.Height))
-	l.window(f.Offset, height, func(item int, ln Line) {
+	// The music's block takes its lines from the list.
+	room := v.Height - MusicLines(v.Width, v.Music)
+	height := ListHeight(room)
+	f.Offset = min(max(v.Offset, 0), l.MaxOffset(room))
+	l.window(f.Offset, height, func(item, i int, ln Line) {
 		if ln == nil {
 			add("", item) // an item's gap: never highlighted
 			return
 		}
-		add(row(ln, v.Width, item == v.Selected), item)
+		art := ""
+		if i < len(l.Items[item].Art) {
+			art = l.Items[item].Art[i]
+		}
+		add(row(ln, art, v.Width, item == v.Selected), item)
 	})
 	for len(f.Lines) < min(headerLines+height, v.Height) {
 		add("", -1)
 	}
 	add(rule(v.Width, ""), -1)
+	if v.Music != nil {
+		f.music, f.musicY = v.Music.layout(v.Width), len(f.Lines)
+		for _, line := range f.music.lines {
+			add(clip(line, v.Width), -1)
+		}
+	}
 	add(clip("  "+paint(" [≡ menu]  ["+v.Status+"] ", "33"), v.Width), -1)
 	return f
 }
 
 // window calls emit for each of the list's lines from offset on, height of them at most, with the item it belongs
-// to. A blank line above an item (its gap) is a nil line of that item.
-func (l List) window(offset, height int, emit func(item int, ln Line)) {
+// to and which of the item's lines it is. A blank line above an item (its gap) is a nil line of that item.
+func (l List) window(offset, height int, emit func(item, i int, ln Line)) {
 	n := 0
 	for i, it := range l.Items {
-		lines := append(make([]Line, it.Gap, it.Gap+len(it.Lines)), it.Lines...)
-		for _, ln := range lines {
+		lines := slices.Concat(make([]Line, it.Gap), it.Lines)
+		for j, ln := range lines {
 			if n >= offset && n < offset+height {
-				emit(i, ln)
+				emit(i, j-it.Gap, ln)
 			}
 			n++
 		}
@@ -173,11 +200,14 @@ func (l List) window(offset, height int, emit func(item int, ln Line)) {
 }
 
 // ItemAt returns the item drawn on screen line y.
-func (f Frame) ItemAt(y int) (int, bool) {
-	if y < 0 || y >= len(f.rows) || f.rows[y] < 0 {
+func (f Frame) ItemAt(y int) (int, bool) { return at(f.rows, y) }
+
+// at is what screen line y draws, from a frame's line-by-line record (-1: nothing to click).
+func at(rows []int, y int) (int, bool) {
+	if y < 0 || y >= len(rows) || rows[y] < 0 {
 		return 0, false
 	}
-	return f.rows[y], true
+	return rows[y], true
 }
 
 // Footer says what a click at column x of screen line y hits on the footer's line.
@@ -189,4 +219,10 @@ func (f Frame) Footer(x, y int) FooterPart {
 		return FooterRefresh
 	}
 	return FooterMenu
+}
+
+// Music says what a click at column x of screen line y hits on the music's block, and for its bar the second of the
+// track that column stands for.
+func (f Frame) Music(x, y int) (MusicPart, int) {
+	return f.music.hit(x, y-f.musicY) // no music: a block with no bar and no buttons, so nothing to hit
 }

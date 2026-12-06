@@ -14,11 +14,12 @@ import (
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
+	"github.com/victorlazari/iroost/internal/spotify"
 	"github.com/victorlazari/iroost/internal/viewer"
 )
 
 // fixture is a bridge over a state and a profiles folder of its own, with a stand-in for bin/iroost that writes
-// its arguments and FZF_PORT to a file.
+// its arguments to a file, after the first message and the folder a start is given.
 type fixture struct {
 	*Bridge
 	state, profiles, calls string
@@ -34,12 +35,13 @@ func newFixture(t *testing.T) fixture {
 		}
 	}
 	self := filepath.Join(dir, "iroost")
-	script := "#!/bin/sh\necho \"$FZF_PORT|$*\" >>" + f.calls + "\n"
+	script := "#!/bin/sh\necho \"$IROOST_PROMPT|$IROOST_DIR|$*\" >>" + f.calls + "\necho \"said $*\"\n"
 	if err := os.WriteFile(self, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	paths := profile.Paths{Config: filepath.Join(dir, "config"), Profiles: f.profiles, State: f.state}
 	f.Bridge = New(paths, dir, "7", self)
+	f.Player = spotify.Player{} // never this computer's Spotify
 	return f
 }
 
@@ -171,26 +173,6 @@ func TestListedWritesTheKeysWhereTheVerbsReadThem(t *testing.T) {
 	}
 }
 
-func TestScrollGoesOutToTheVerbsAndComesBack(t *testing.T) {
-	f := newFixture(t)
-	if _, _, ok := f.ScrollIn(); ok {
-		t.Fatal("no files: nothing to take back")
-	}
-	f.ScrollOut(3, 5)
-	if f.get(t, "7.sscroll") != "3" || f.get(t, "7.pscroll") != "5" {
-		t.Fatal("the scroll positions go to ID.sscroll and ID.pscroll")
-	}
-	f.put(t, "7.pscroll", "6")
-	if s, p, ok := f.ScrollIn(); !ok || s != 3 || p != 6 {
-		t.Fatalf("scroll in = %d %d %v", s, p, ok)
-	}
-	os.Remove(filepath.Join(f.state, "7.sscroll")) // the layout menu's reset removes them
-	os.Remove(filepath.Join(f.state, "7.pscroll"))
-	if s, p, ok := f.ScrollIn(); !ok || s != 0 || p != 0 {
-		t.Fatalf("after a reset: %d %d %v", s, p, ok)
-	}
-}
-
 func TestFollowIsTakenOnce(t *testing.T) {
 	f := newFixture(t)
 	f.put(t, "7.follow", "mac/two")
@@ -211,19 +193,16 @@ func TestLastShownIsABrowsersLastSession(t *testing.T) {
 	}
 }
 
-func TestVerbsRunBinIroostWithNoFzfPort(t *testing.T) {
+func TestQuietVerbsAndAlertsRunBinIroost(t *testing.T) {
 	f := newFixture(t)
 	f.Quiet("_tab", "7", "mac/one")
-	if err := f.Verb("_menu", "7", "mac/one").Run(); err != nil {
-		t.Fatal(err)
-	}
 	f.Notify([]alert.Alert{{Kind: alert.Done, Profile: "mac", Session: "one"}})
 	deadline := time.Now().Add(5 * time.Second)
-	for len(f.called(t)) < 3 && time.Now().Before(deadline) {
+	for len(f.called(t)) < 2 && time.Now().Before(deadline) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	got := f.called(t)
-	if len(got) != 3 || got[0] != "-|_tab 7 mac/one" || got[1] != "-|_menu 7 mac/one" || !strings.HasPrefix(got[2], "-|_notify done") {
+	if len(got) != 2 || got[0] != "||_tab 7 mac/one" || !strings.HasPrefix(got[1], "||_notify done") {
 		t.Fatalf("calls = %q", got)
 	}
 }
@@ -283,7 +262,7 @@ func TestTrackUnreadAndSelectShareTheStateFolder(t *testing.T) {
 	if f.Target() != "mac/one" || len(f.Unread(rows(collect.Idle))) != 0 {
 		t.Fatal("the pick is the target and is read")
 	}
-	if got := f.called(t); len(got) != 1 || got[0] != "-|_respawn 7" {
+	if got := f.called(t); len(got) != 1 || got[0] != "||_respawn 7" {
 		t.Fatalf("calls = %q", got)
 	}
 }
@@ -331,9 +310,6 @@ func TestAProfileNeverHeardFromHasNoRowsAndIsNotDown(t *testing.T) {
 	f.put(t, "down-mac", "")
 	if raw, down, ok := f.Seed("mac"); ok || down || raw != "" {
 		t.Fatalf("seed = %q %v %v", raw, down, ok)
-	}
-	if s, p, ok := f.ScrollIn(); ok || s != 0 || p != 0 {
-		t.Fatalf("scroll in before any scroll out = %d %d %v", s, p, ok)
 	}
 }
 

@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -46,7 +47,18 @@ type Model struct {
 
 	refresh refreshState
 	input   inputState
+
+	ov     *overlay // the menu, prompt or message over the list; nil: none
+	ovSeq  int      // counts overlays, so a wait's result finds its own
+	ovLine int      // the line the last answer was on: a menu that opens again starts there
+
+	pets  Pets              // the Pokémon theme
+	sent  map[int]time.Time // the pictures the terminal has, by image id, and since when
+	music *render.Music     // what Spotify plays; nil: nothing
 }
+
+// doMsg is work that came back with something to do on the model.
+type doMsg func(*Model) tea.Cmd
 
 // New makes a panel.
 func New(w World, o Options) Model {
@@ -98,10 +110,17 @@ func (m *Model) person(msg tea.Msg) tea.Cmd {
 		m.reveal()
 		return cmd
 	case tea.KeyPressMsg:
-		return m.key(msg.String())
+		return m.key(msg)
 	case tea.MouseClickMsg:
+		if m.ov != nil {
+			return m.overlayClick(msg.Y, msg.Button)
+		}
 		return m.click(msg.X, msg.Y, msg.Button)
 	case tea.MouseWheelMsg:
+		if m.ov != nil {
+			m.overlayWheel(msg.Button)
+			return nil
+		}
 		return m.wheel(msg.Button)
 	case wheelMsg:
 		m.flushWheel()
@@ -113,31 +132,38 @@ func (m *Model) person(msg tea.Msg) tea.Cmd {
 
 // clock is what the timers and the work the panel started bring back, other than a refresh.
 func (m *Model) clock(msg tea.Msg) tea.Cmd {
-	switch msg := msg.(type) {
-	case tickMsg:
-		return m.poll()
-	case pollMsg:
-		return m.polled(msg)
-	case animMsg:
-		return m.animate()
-	case shownMsg:
-		m.target, m.unread = msg.target, msg.unread
-		return m.rebuild()
-	case prsMsg:
-		m.prs = msg.list
-		return m.rebuild()
-	case verbDoneMsg:
-		return afterVerbCmd(m.world)
-	case afterVerbMsg:
-		return m.afterVerb(msg)
+	if e, ok := msg.(event); ok {
+		return e.on(m)
 	}
 	return nil
 }
 
-// View draws the frame. Bubble Tea is the terminal's only writer: it also turns the mouse on and restores the
-// terminal when a verb borrows it.
+// event is a message of the panel's own: it says what the model does when it arrives.
+type event interface{ on(*Model) tea.Cmd }
+
+func (tickMsg) on(m *Model) tea.Cmd     { return m.poll() }
+func (e pollMsg) on(m *Model) tea.Cmd   { return m.polled(e) }
+func (animMsg) on(m *Model) tea.Cmd     { return m.animate() }
+func (e doneMsg) on(m *Model) tea.Cmd   { return m.finished(e) }
+func (editedMsg) on(m *Model) tea.Cmd   { return m.changed() }
+func (e doMsg) on(m *Model) tea.Cmd     { return e(m) }
+func (e petsMsg) on(m *Model) tea.Cmd   { return m.themed(e.pets) }
+func (e sentMsg) on(m *Model) tea.Cmd   { return m.sentPictures(e) }
+func (e musicMsg) on(m *Model) tea.Cmd  { return m.playing(e.music) }
+func (askMusicMsg) on(m *Model) tea.Cmd { return m.askMusic() }
+func (e prsMsg) on(m *Model) tea.Cmd    { m.prs = e.list; return m.rebuild() }
+func (e shownMsg) on(m *Model) tea.Cmd {
+	m.target, m.unread = e.target, e.unread
+	return m.rebuild()
+}
+
+// View draws the frame: the list, or the overlay that is open over it. Bubble Tea is the terminal's only writer.
 func (m Model) View() tea.View {
-	v := tea.NewView(strings.Join(m.frame().Lines, "\n"))
+	lines := m.frame().Lines
+	if m.ov != nil {
+		lines = m.ov.Frame(m.width, m.height).Lines
+	}
+	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	v.WindowTitle = "iroost"
@@ -146,7 +172,7 @@ func (m Model) View() tea.View {
 
 func (m Model) frame() render.Frame {
 	return m.list.Frame(render.View{Width: m.width, Height: m.height, Selected: m.selIdx, Offset: m.offset,
-		Status: m.status, Locked: m.locked})
+		Status: m.status, Locked: m.locked, Music: m.music})
 }
 
 func (m Model) rows() []collect.Rows { return m.board.Rows(m.names) }
@@ -164,26 +190,27 @@ func (m *Model) rebuild() tea.Cmd {
 		list = nil
 	}
 	m.list = render.Build(render.Data{Width: m.width, Rows: rows, NoProfiles: m.loaded && len(m.names) == 0, Layout: m.layout,
-		PRs: list, Unread: m.unread, Tick: tick, Now: m.world.Now(), Web: m.web, SessScroll: m.sessScroll, PRScroll: m.prScroll})
+		PRs: list, Unread: m.unread, Tick: tick, Now: m.world.Now(), Web: m.web, SessScroll: m.sessScroll, PRScroll: m.prScroll,
+		Pets: m.petsData()})
 	m.sessScroll, m.prScroll = m.list.SessScroll, m.list.PRScroll
 
 	cmds := []tea.Cmd{m.firstPick(rows), m.listed(), m.animation(rows)}
-	if _, listed := m.find(m.input.wanted); listed {
+	_, landed := m.find(m.input.wanted)
+	if landed {
 		m.selKey, m.input.wanted = m.input.wanted, ""
 	}
 	m.highlight()
-	m.offset = min(m.offset, m.list.MaxOffset(m.height))
+	if landed {
+		m.reveal() // the row the highlight waited for may be below the screen
+	}
+	m.offset = min(m.offset, m.list.MaxOffset(m.room()))
 	return tea.Batch(cmds...)
 }
 
 // find is the listed row with that key.
 func (m Model) find(key string) (int, bool) {
-	for i, it := range m.list.Items {
-		if it.Key == key && key != "" {
-			return i, true
-		}
-	}
-	return 0, false
+	i := slices.IndexFunc(m.list.Items, func(it render.Item) bool { return it.Key == key && key != "" })
+	return i, i >= 0
 }
 
 // highlight finds the highlighted row again in a new list. When it is gone (its session ended), the highlight
@@ -206,8 +233,8 @@ func (m *Model) reveal() {
 	if m.selIdx == 0 {
 		top = 0
 	}
-	m.offset = render.Fit(m.offset, top, bottom, render.ListHeight(m.height))
-	m.offset = min(max(m.offset, 0), m.list.MaxOffset(m.height))
+	m.offset = render.Fit(m.offset, top, bottom, render.ListHeight(m.room()))
+	m.offset = min(max(m.offset, 0), m.list.MaxOffset(m.room()))
 }
 
 // firstPick shows a session in the viewer once the first rows are in: the one a reconnecting browser showed, else
@@ -233,7 +260,7 @@ func (m *Model) firstPick(rows []collect.Rows) tea.Cmd {
 	}
 	m.input.started = true
 	m.selKey = first
-	return m.show(first, false)
+	return m.show(first, false, false)
 }
 
 // listed keeps the listed rows where the zsh verbs read them, when they changed.
@@ -280,8 +307,9 @@ func (m *Model) animate() tea.Cmd {
 	return m.rebuild()
 }
 
-// show points the viewer at a session; force also moves the keyboard there (enter, a click).
-func (m Model) show(key string, force bool) tea.Cmd {
+// show points the viewer at a session. force is a choice the person made (enter, a click, a menu), not the
+// highlight passing by; focus also moves the keyboard there.
+func (m Model) show(key string, force, focus bool) tea.Cmd {
 	prof, name, ok := viewer.SplitKey(key)
 	if !ok {
 		return nil
@@ -290,7 +318,7 @@ func (m Model) show(key string, force bool) tea.Cmd {
 	w, id, rows := m.world, m.opts.ID, m.rows()
 	return func() tea.Msg {
 		w.Select(viewer.Pick{Key: key, State: s.State, Force: force})
-		if force {
+		if focus {
 			w.Quiet("_focus", id)
 		}
 		return shownMsg{target: w.Target(), unread: w.Unread(rows)}
@@ -304,6 +332,9 @@ func (m *Model) poll() tea.Cmd {
 	cmds := []tea.Cmd{m.opts.After(pollEvery, tickMsg{}), func() tea.Msg { return pollMsg{follow: w.Follow(), locked: w.Locked()} }}
 	if m.input.polls%refreshEvery == 0 {
 		cmds = append(cmds, m.startRefresh(quiet))
+	}
+	if m.input.polls%musicEvery == 0 {
+		cmds = append(cmds, m.askMusic())
 	}
 	return tea.Batch(cmds...)
 }

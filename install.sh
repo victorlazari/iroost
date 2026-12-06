@@ -6,7 +6,7 @@
 #   ./install.sh --no-shell   leave your shell rc files alone
 #   ./install.sh --uninstall  remove the links, the shell hook and the Claude skill (profiles stay)
 #
-# What it sets up: zsh, tmux, fzf (0.74+), curl, openssl, git, gh and jq; ttyd and Go if you want the panel in a browser;
+# What it sets up: zsh, tmux, Go (it builds the panel), curl, openssl, git, gh and jq; ttyd if you want the panel in a browser;
 # Claude Code if it is missing; Ghostty on macOS if you want it; the iroost command in ~/.local/bin; the Claude
 # Code skill that creates profiles; a shell hook with cl-* helpers and (optionally) the panel opening with Ghostty;
 # Ctrl+C copying in Ghostty; ImageMagick (the Pokémon sprites) and terminal-notifier (alerts) on request; GitHub sign-in;
@@ -18,7 +18,6 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BIN=$HOME/.local/bin
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}/iroost
 SKILLS=$HOME/.claude/skills
-FZF_MIN=0.74
 # Tools installed below land in ~/.local/bin, which a fresh account often has off PATH: make them visible to this run.
 case ":$PATH:" in *":$BIN:"*) ;; *) export PATH="$BIN:$PATH" ;; esac
 YES=0 SHELL_HOOK=1 UNINSTALL=0
@@ -119,8 +118,6 @@ pkg_install() {  # pkg_install NAME...: through the system's package manager
   fi
 }
 
-version_ge() { [[ "$(printf '%s\n%s\n' "$2" "$1" | sort -V | head -1)" == "$2" ]]; }
-
 step "Checking tools"
 for t in zsh tmux curl openssl git; do
   if have "$t"; then ok "$t"; else info "installing $t"; pkg_install "$t"; ok "$t installed"; fi
@@ -136,23 +133,17 @@ for t in gh jq; do
   else warn "could not install $t: your pull requests need it (https://cli.github.com)"; fi
 done
 
-fzf_version() { fzf --version 2>/dev/null | awk '{print $1}'; }
-if have fzf && version_ge "$(fzf_version)" "$FZF_MIN"; then
-  ok "fzf $(fzf_version)"
+# Go builds the panel (cmd/iroost-panel) and iroost remote's gateway. A distribution's older Go fetches the toolchain
+# go.mod names by itself.
+if have go; then
+  ok "$(go version 2>/dev/null | awk '{print $3}')"
 else
-  info "fzf $FZF_MIN or newer is needed (found: $(fzf_version || true))"
-  if [[ $OS == Darwin ]]; then
-    have fzf && brew upgrade fzf || pkg_install fzf
-  else
-    # Distribution packages lag behind; take the latest release binary.
-    arch=$(uname -m); case $arch in x86_64|amd64) arch=amd64 ;; aarch64|arm64) arch=arm64 ;; armv7l) arch=armv7 ;; esac
-    tag=$(curl -fsSL https://api.github.com/repos/junegunn/fzf/releases/latest | sed -n 's/.*"tag_name": *"v\{0,1\}\([^"]*\)".*/\1/p' | head -1)
-    [[ -n $tag ]] || { warn "could not find the latest fzf release"; exit 1; }
-    mkdir -p "$BIN"
-    curl -fsSL "https://github.com/junegunn/fzf/releases/download/v${tag}/fzf-${tag}-linux_${arch}.tar.gz" | tar -xz -C "$BIN" fzf
-    hash -r
-  fi
-  version_ge "$(fzf_version)" "$FZF_MIN" && ok "fzf $(fzf_version)" || { warn "fzf is still older than $FZF_MIN"; exit 1; }
+  info "installing Go: it builds the panel"
+  pkg=go
+  if have apt-get; then pkg=golang-go; elif have dnf; then pkg=golang; fi
+  pkg_install "$pkg"
+  hash -r
+  have go && ok "Go installed" || { warn "Go is still missing: install it (https://go.dev/dl), then run ./install.sh again"; exit 1; }
 fi
 
 if have claude || [[ -x $HOME/.local/bin/claude ]]; then
@@ -246,14 +237,10 @@ ln -sfn "$REPO/bin/iroost" "$BIN/iroost"
 ok "$BIN/iroost → $REPO/bin/iroost"
 case ":$PATH:" in *":$BIN:"*) ;; *) warn "$BIN is not on your PATH yet: the shell hook below adds it" ;; esac
 
-# The panel in Go (cmd/iroost-panel): one process that owns its terminal. Without Go, or when the build fails, iroost
-# keeps the fzf panel; IROOST_PANEL=fzf chooses that one anyway.
-if have go; then
-  if ( cd "$REPO" && go build -trimpath -o bin/iroost-panel ./cmd/iroost-panel ) >/dev/null 2>&1; then ok "the Go panel built (bin/iroost-panel)"
-  else rm -f "$REPO/bin/iroost-panel"; info "the Go panel did not build with this Go ($(go version 2>/dev/null | awk '{print $3}')): iroost uses the fzf panel"; fi
-else
-  info "no Go: iroost uses the fzf panel (install Go and run ./install.sh again for the Go one)"
-fi
+# The panel (cmd/iroost-panel): one process that owns its terminal. iroost builds it again by itself when its source
+# is newer; nothing else draws the panel, so a build that fails stops here, with go's own words.
+if out=$(cd "$REPO" && go build -trimpath -o bin/iroost-panel ./cmd/iroost-panel 2>&1); then ok "the panel built (bin/iroost-panel)"
+else warn "the panel did not build: ${out##*$'\n'}"; exit 1; fi
 
 # iroost remote's login gateway (gateway/, Go standard library only); remote on builds it too when missing.
 if [[ -z $remote ]]; then :  # declined above

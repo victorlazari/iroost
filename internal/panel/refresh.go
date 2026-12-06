@@ -125,7 +125,7 @@ func (m *Model) seeded(msg seededMsg) tea.Cmd {
 	for name, s := range msg.seeds {
 		m.board.Seed(name, m.profiles[name].Type, collect.ParseSessions(s.raw), s.down, m.world.Now())
 	}
-	return tea.Batch(m.rebuild(), m.startRefresh(loud))
+	return tea.Batch(m.rebuild(), m.petsCmd(false), m.startRefresh(loud))
 }
 
 // startRefresh begins a refresh, or queues one when a refresh is running: it may have read the machines before
@@ -213,7 +213,7 @@ func (m *Model) tracked(msg trackedMsg) tea.Cmd {
 	m.unread = msg.unread
 	r := &m.refresh
 	r.running = false
-	cmds := []tea.Cmd{m.rebuild()}
+	cmds := []tea.Cmd{m.rebuild(), m.petsCmd(true)}
 	if r.queued {
 		kind := r.queuedAs
 		r.queued, r.queuedAs = false, quiet

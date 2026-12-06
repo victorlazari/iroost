@@ -1,0 +1,12 @@
+  new opus on fx › bil |
+  type a name ↵ or click a repo|
+  repos open in their own folder|
+────────────────────────────────────────|
+▌ billing                               |
+  mobile-billing|
+|
+|
+────────────────────────────────────────|
+  art 1|
+  art 2|
+  art 3|

@@ -29,18 +29,24 @@ func TestScanParsesAsPOSIXSh(t *testing.T) {
 	}
 }
 
-// Until phase 2 deletes zsh's _select and viewer_detach, bin/iroost holds its own copy of these two scripts: this
-// fails when one side changes without the other.
-func TestTheViewerScriptsMatchTheCopiesInZsh(t *testing.T) {
+// One copy of each: bin/iroost reads the scripts and the key legend it still needs from this folder.
+func TestZshReadsTheSharedCopies(t *testing.T) {
 	b, err := os.ReadFile("../bin/iroost")
 	if err != nil {
 		t.Fatal(err)
 	}
-	zsh := strings.Join(strings.Fields(string(b)), " ")
-	for name, s := range map[string]string{"switch.sh": Switch, "detach.sh": Detach} {
-		if !strings.Contains(zsh, strings.Join(strings.Fields(s), " ")) {
-			t.Errorf("%s differs from bin/iroost's copy", name)
+	for _, name := range []string{"exp.sh", "detach.sh", "keys.txt"} {
+		if !strings.Contains(string(b), "${SELF:h:h}/scripts/"+name) {
+			t.Errorf("bin/iroost does not read scripts/%s", name)
 		}
+	}
+	if strings.Contains(string(b), "tmux detach-client -t \"$c\"") {
+		t.Error("bin/iroost holds its own copy of detach.sh again")
+	}
+}
+
+func TestTheViewerScriptsParseAsPOSIXSh(t *testing.T) {
+	for name, s := range map[string]string{"switch.sh": Switch, "detach.sh": Detach} {
 		if out, err := exec.Command("sh", "-n", "-c", s).CombinedOutput(); err != nil {
 			t.Errorf("%s: sh -n: %v: %s", name, err, out)
 		}

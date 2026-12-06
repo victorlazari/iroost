@@ -1,0 +1,8 @@
+   iroost menu|
+────────────────────────────────────────|
+  + new Opus session          (n)|
+▌ ⇅ layout: sections & gaps   (l)       |
+  ✕ quit panel                (q)|
+  cancel|
+|
+|

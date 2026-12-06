@@ -16,13 +16,13 @@ import (
 // Store is the state folder's seen/ and unread/ trees, in the zsh tool's format.
 type Store struct{ Dir string }
 
-// fileName is a session's name as one file name (a session made with plain tmux may hold a /).
-func fileName(name string) string {
+// FileName is a session's name as one file name (a session made with plain tmux may hold a /).
+func FileName(name string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(name, "%", "%25"), "/", "%2F")
 }
 
 func (s Store) path(tree, profile, name string) string {
-	return filepath.Join(s.Dir, tree, profile, fileName(name))
+	return filepath.Join(s.Dir, tree, profile, FileName(name))
 }
 
 // seen reads seen/PROFILE/NAME: "ts<US>state<US>waitfor", or an older "state<US>waitfor".
@@ -89,6 +89,17 @@ func (s Store) sweep(profile string, live map[string]bool) {
 				_ = os.RemoveAll(filepath.Join(s.Dir, tree, profile, e.Name()))
 			}
 		}
+	}
+}
+
+// Forget removes everything kept about a profile's sessions (the profile was removed), under the lock a refresh
+// holds while it writes there.
+func (s Store) Forget(profile string) {
+	if s.lock(2 * time.Second) {
+		defer s.unlock()
+	}
+	for _, tree := range []string{"seen", "unread", "pokemon"} {
+		_ = os.RemoveAll(filepath.Join(s.Dir, tree, profile))
 	}
 }
 

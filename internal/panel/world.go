@@ -1,6 +1,8 @@
 // Package panel is the sidebar's Bubble Tea model: what it knows, how keys, clicks, the wheel and timers change
-// it, and which work it starts. It draws through package render and reaches everything else (machines, files, the
-// viewer, the zsh verbs not ported yet) through World, so the whole of it runs in a test without a terminal.
+// it, and which work it starts. Its menus, prompts and questions are overlays: they are drawn in the panel's own
+// window by the same View, so nothing else ever takes the terminal. It draws through package render and reaches
+// everything else (machines, files, the viewer, GitHub, the clipboard) through World, so the whole of it runs in a
+// test without a terminal.
 package panel
 
 import (
@@ -14,6 +16,7 @@ import (
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
+	"github.com/victorlazari/iroost/internal/render"
 	"github.com/victorlazari/iroost/internal/viewer"
 )
 
@@ -51,12 +54,87 @@ type World interface {
 	LastShown() string // a reconnecting browser: the session it showed
 	Locked() bool
 	SaveLayout(l profile.Layout)
-	Quiet(args ...string)          // run a bin/iroost verb that needs no terminal
-	Verb(args ...string) *exec.Cmd // a bin/iroost verb that takes the terminal; called from Update: must not block
-	// ScrollOut hands the sections' scroll positions to a verb's menu and ScrollIn takes them back; called from
-	// Update around a verb.
-	ScrollOut(sess, pr int)
-	ScrollIn() (sess, pr int, ok bool)
+	Quiet(args ...string) // run a bin/iroost verb that draws nothing (_focus, _tab, _full)
+	Hands
+}
+
+// Hands is what a menu's action does outside the panel. Like World's, its methods may block and are called from
+// commands, except Mode, Browser, Theme and Edit, which only read what the panel was started with.
+type Hands interface {
+	Mode() string  // how the panel and the viewer are laid out: ghostty or tmux
+	Browser() bool // this panel is a browser's (iroost remote)
+	// Run runs a POSIX sh script on a profile's machine and returns what it printed.
+	Run(ctx context.Context, p profile.Profile, script string, args ...string) (string, error)
+	// Start starts a session and waits until tmux has it. key is the session's row; log is what went wrong.
+	Start(ctx context.Context, s Start) (key, log string, err error)
+	// End ends a session: its row goes from the last rows at once, then its machine is told.
+	End(ctx context.Context, p profile.Profile, session string)
+	// Renamed moves the viewer's files from a session's old key to its new one.
+	Renamed(old, new string)
+	// Clear leaves the viewer on no session (its profile is being removed).
+	Clear(key string)
+	RemoveProfile(name string)
+	// Output runs a program (gh) and returns everything it printed; Iroost does the same for a bin/iroost command.
+	Output(ctx context.Context, name string, args ...string) string
+	Iroost(ctx context.Context, args ...string) string
+	// Edit is `iroost profile edit NAME`, which asks its own questions: the one command that borrows the terminal.
+	Edit(name string) *exec.Cmd
+	Browse(url string)
+	// Copy puts text on this computer's clipboard; false when only the terminal can (OSC 52).
+	Copy(text string) bool
+	SetLocked(locked bool)
+	Theme() Theme
+	SetTheme(mode string)
+	Remote() Remote
+	// Pets gives every session of rows its Pokémon. fresh: the rows are a refresh's, so the browser strip's file is
+	// written and missing art is cut.
+	Pets(rows []collect.Rows, unread map[string]alert.Kind, fresh bool) Pets
+	SetPokemon(profile, session string, n int)
+	// Sprites are the half-block sprites cut so far, by number: the picker's previews.
+	Sprites() map[int][]string
+	// Music is what Spotify plays, nil when nothing; Play is a button of its block: prev, playpause, next, or seek
+	// to a second of the track.
+	Music(ctx context.Context) *render.Music
+	Play(ctx context.Context, action string, secs int)
+}
+
+// Pets is the Pokémon theme as the files, the tools and the terminal allow it.
+type Pets struct {
+	Mode       string         // off, text or sprite
+	SleepAfter int            // seconds idle before a Pokémon sleeps
+	Of         map[string]int // each session's Pokémon, by its key
+	Blocks     map[int]Sprite // their sprites in half blocks, by number
+	// Pictures are their sprites as PNGs by image id (the number, plus 200 asleep), when the terminal draws
+	// pictures (Kitty graphics); nil when it does not.
+	Pictures map[int][]byte
+}
+
+// Sprite is a Pokémon's art for a card: three lines each, nil when not cut.
+type Sprite struct{ Awake, Asleep []string }
+
+// Start is a session to start.
+type Start struct {
+	Profile profile.Profile
+	Model   string // opus, sonnet, agy, opencode or term
+	Name    string // taken as it is when free, else NAME-2, NAME-3...
+	Prompt  string // the agent's first message
+	Dir     string // the folder to start in; empty: the profile's rule
+}
+
+// Theme is the Pokémon theme.
+type Theme struct {
+	Mode   string // sprite, text or off
+	Forced string // IROOST_POKEMON, when the shell sets it: it wins over the menu
+}
+
+// Remote is the panel in a browser (iroost remote), as its session file tells it.
+type Remote struct {
+	On       bool
+	URL      string
+	Password string
+	Expires  time.Time
+	Browsers int
+	Allow    string // the logins allowed in last time
 }
 
 // Options are the panel's settings.
@@ -65,6 +143,7 @@ type Options struct {
 	Motion     bool   // the status glyphs move
 	PRs        bool   // list pull requests
 	MenuLeft   bool   // the left button opens a row's menu (IROOST_MENU_BUTTON=left)
+	Music      bool   // ask Spotify what plays (a Mac, and IROOST_SPOTIFY is not off)
 	WheelLines int    // lines per wheel event
 	// After delivers msg after d, and Exec hands the terminal to a command. They default to Bubble Tea's own; a test
 	// replaces them.

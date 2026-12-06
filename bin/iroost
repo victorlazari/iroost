@@ -56,9 +56,6 @@ PANEL_W=${IROOST_PANEL_WIDTH:-56}  # the panel's columns
   (( $+commands[curl] && ( $+commands[magick] || $+commands[convert] ) )) && PANEL_W=66; unset _pk0 } 2>/dev/null
 NARROW=${IROOST_NARROW:-$(( PANEL_W + 30 ))}  # a tmux layout under this many columns shows one pane at a time; 0: never
 [[ $NARROW == <-> ]] || NARROW=$(( PANEL_W + 30 ))
-# The keys the keyboard lock unbinds ($STATE/keylock exists while locked: it outlasts a panel that restarts).
-KEYLOCK_KEYS='n,s,a,c,x,w,f,t,o,p,r,m,l,q,+,=,-,[,],?,esc,enter,up,down,alt-s,alt-p,alt-up,alt-down,shift-up,shift-down'
-MENU_BUTTON=${IROOST_MENU_BUTTON:-right}  # the mouse button that opens a row's menu: right or left
 if [[ ! -d $PROFILES || ! -d $STATE ]]; then
   mkdir -p $PROFILES $STATE
   chmod 700 $CONFIG $PROFILES 2>/dev/null  # profiles hold hosts and key paths
@@ -93,34 +90,16 @@ load() {
   return 0
 }
 
-# Sidebar layout state ($CONFIG/layout.conf): custom profile order, per-profile vertical spacing (blank lines),
-# pull requests sash position (pr_gap) and visible height (pr_max), and sessions visible height cap (sess_max).
+# The sidebar's layout ($CONFIG/layout.conf) is the panel's to read and write; the profiles' order (order=a,b,c) is
+# read here too, so every command lists them as the panel does.
 LAYOUT=$CONFIG/layout.conf
-typeset -gA L_GAP
 typeset -ga L_ORDER
-typeset -gi L_PR_GAP=3 L_PR_MAX=10 L_SESS_MAX=0
 
 layout_load() {
-  L_GAP=() L_ORDER=() L_PR_GAP=3 L_PR_MAX=10 L_SESS_MAX=0
+  L_ORDER=()
   [[ -r $LAYOUT ]] || return 0
-  local k v kv
-  while IFS='=' read -r k v; do
-    case $k in
-      order) L_ORDER=( ${(s:,:)v} ) ;;
-      gaps)  for kv in ${(s:,:)v}; do [[ $kv == ?*:?* && ${kv#*:} == <-> ]] && L_GAP[${kv%%:*}]=${kv#*:}; done ;;
-      pr_gap)   [[ $v == <-> ]] && (( v <= 12 )) && L_PR_GAP=$v ;;
-      pr_max)   [[ $v == <-> ]] && (( v <= 20 )) && L_PR_MAX=$v ;;
-      sess_max) [[ $v == <-> ]] && (( v <= 30 )) && L_SESS_MAX=$v ;;
-    esac
-  done <$LAYOUT
-}
-
-layout_save() {
-  local k; local -a gs
-  for k in ${(ko)L_GAP}; do [[ ${L_GAP[$k]} == <-> ]] && gs+=( "$k:${L_GAP[$k]}" ); done
-  mkdir -p $CONFIG
-  print -rl -- "order=${(j:,:)L_ORDER}" "gaps=${(j:,:)gs}" "pr_gap=$L_PR_GAP" "pr_max=$L_PR_MAX" "sess_max=$L_SESS_MAX" >$LAYOUT.$$ &&
-    mv -f $LAYOUT.$$ $LAYOUT
+  local k v
+  while IFS='=' read -r k v; do [[ $k == order ]] && L_ORDER=( ${(s:,:)v} ); done <$LAYOUT
 }
 
 profiles() {
@@ -131,15 +110,6 @@ profiles() {
   for p in $L_ORDER; do (( ${raw[(Ie)$p]} )) && (( ! ${ordered[(Ie)$p]} )) && ordered+=( $p ); done
   for p in $raw; do (( ${ordered[(Ie)$p]} )) || ordered+=( $p ); done
   print -rl -- $ordered
-}
-
-# profile_gap PROFILE INDEX: blank lines above PROFILE (1st online profile defaults to 0, later ones to 1), into REPLY
-profile_gap() {
-  if [[ -n ${L_GAP[$1]} ]]; then REPLY=${L_GAP[$1]}
-  elif (( $2 <= 1 )); then REPLY=0
-  else REPLY=1; fi
-  (( REPLY < 0 )) && REPLY=0
-  (( REPLY > 8 )) && REPLY=8
 }
 
 # on [-t] SCRIPT ARGS...: runs a POSIX sh script on the loaded profile's machine; -t gives it a terminal.
@@ -165,7 +135,7 @@ on() {
   fi
 }
 
-# The POSIX sh sent to a profile's machine lives in scripts/, one copy that the Go panel embeds too (scripts/scripts.go).
+# The POSIX sh sent to a profile's machine lives in scripts/, one copy that the panel embeds too (scripts/scripts.go).
 # exp.sh, shared by the scripts below: expands a leading ~ on the machine that runs them.
 EXP=$(<${SELF:h:h}/scripts/exp.sh)$'\n'
 
@@ -187,11 +157,6 @@ for t in copy-mode copy-mode-vi; do
   tmux bind -T $t C-c send -X copy-pipe-and-cancel $c 2>/dev/null
 done
 '
-
-# One record per session back to the panel, fields split by \037 (empty fields survive it, unlike a tab):
-# name state attached idle-seconds rc-link model folder task branch changed-files waiting-for detail
-# $1, when set, is the profile's only= folder: sessions elsewhere are left out.
-LIST_SCRIPT=$(<${SELF:h:h}/scripts/list.sh)
 
 # ---- profile management ---------------------------------------------------------------------------------------------
 
@@ -428,138 +393,6 @@ profile_edit() {
 
 # ---- pull requests --------------------------------------------------------------------------------------------------
 
-# prs_gh: gh's search for the open pull requests (see prs_fetch); gh's exit status
-prs_gh() {
-  gh api graphql -f query='{ viewer { login }
-      search(query: "is:pr is:open author:@me sort:updated-desc", type: ISSUE, first: 20) { nodes { ... on PullRequest {
-        number title url isDraft updatedAt headRefName reviewDecision repository { nameWithOwner }
-        commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }' --jq '
-      "\(.data.viewer.login)\u001fgh",
-      (.data.search.nodes[] | [.repository.nameWithOwner, (.number | tostring), .title, .url, (.isDraft | tostring),
-        .headRefName, (.reviewDecision // ""), (.commits.nodes[0].commit.statusCheckRollup.state // ""), .updatedAt]
-        | join("\u001f"))' 2>/dev/null
-}
-
-# The open pull requests of the GitHub account on this machine, newest first: the account gh is signed in to, or,
-# without gh, the one this machine's SSH key belongs to (public PRs only, and it needs jq). The first line is
-# LOGIN<us>SOURCE; then one record per PR, fields split by \037:
-# repository number title url draft branch review-decision checks updated
-prs_fetch() {
-  local login out
-  # gh prints a failed call's error body (a 401's JSON) on stdout: kept aside, it never becomes rows of the list.
-  # A stale GITHUB_TOKEN or GH_TOKEN (a tmux server keeps the one it started with) outranks the login gh keeps in
-  # the keyring: when gh fails with one set, it gets a second try without them.
-  if command -v gh >/dev/null; then
-    out=$(prs_gh) || { [[ -n $GITHUB_TOKEN$GH_TOKEN ]] && out=$(GITHUB_TOKEN= GH_TOKEN= prs_gh) } && [[ -n $out ]] &&
-      { print -r -- "$out"; return 0 }
-  fi
-  # GitHub greets an SSH key with its account: "Hi LOGIN! You've successfully authenticated, ..."
-  login=$(ssh -T -o BatchMode=yes -o ConnectTimeout=5 git@github.com 2>&1 | sed -n 's/^Hi \([^!]*\)!.*/\1/p')
-  [[ -n $login ]] && command -v jq >/dev/null || return 1
-  print -r -- "$login"$'\037'ssh
-  curl -sf -m 10 "https://api.github.com/search/issues?q=is:pr+is:open+author:$login&sort=updated&per_page=20" |
-    jq -r '.items[] | [(.repository_url | sub(".*/repos/"; "")), (.number | tostring), .title, .html_url,
-      (.draft | tostring), "", "", "", .updated_at] | join("\u001f")'
-}
-
-# prs_stale: the next prs_refresh fetches again, but the list on disk stays until the fetch has a new one: deleting it
-# made one failed fetch (rate limit, offline, a stale token) wipe the section from the panel.
-prs_stale() { [[ -e $STATE/prs ]] && touch -t 197001010000 $STATE/prs; return 0 }
-
-# The cached list, refreshed at most once a minute (the search takes about a second); IROOST_PRS=0 turns it off.
-# A failed search keeps the last list and waits a minute too.
-prs_refresh() {
-  [[ ${IROOST_PRS:-1} == 0 ]] && return
-  local -a fresh=( $STATE/prs(Nms-60) )
-  (( $#fresh )) && return
-  prs_fetch >$STATE/prs.$$ || { rm -f $STATE/prs.$$; touch $STATE/prs; return }
-  # gh failing for a moment must not swap its full list for the SSH key's public PRs: keep the last gh list.
-  if [[ $(head -1 $STATE/prs.$$) == *$'\037'ssh && $(head -1 $STATE/prs 2>/dev/null) == *$'\037'gh ]]; then
-    rm -f $STATE/prs.$$; touch $STATE/prs; return
-  fi
-  mv $STATE/prs.$$ $STATE/prs
-}
-
-# _ago SECONDS: 45s, 12m, 3h or 2d, into REPLY
-_ago() {
-  if   (( $1 < 60 ));    then REPLY=${1}s
-  elif (( $1 < 3600 ));  then REPLY=$(( $1 / 60 ))m
-  elif (( $1 < 86400 )); then REPLY=$(( $1 / 3600 ))h
-  else REPLY=$(( $1 / 86400 ))d; fi
-}
-
-# A PR row's key is +pr/URL; the section heading's is +pr/; scrollbar step rows are +pr:up/ and +pr:dn/.
-pr_rows() {  # pr_rows WIDTH [ID]: the PR section's fzf items, after the sessions (Option A split-pane sash + scrollbar)
-  [[ ${IROOST_PRS:-1} == 0 || ! -s $STATE/prs ]] && return
-  local W=$1 id=$2 D=$'\e[90m' B=$'\e[1m' C=$'\e[36m' Y=$'\e[33m' G=$'\e[32m' E=$'\e[31m' M=$'\e[37m' R=$'\e[0m'
-  local -a got=( ${(f)"$(<$STATE/prs)"} )
-  local total=$(( $#got - 1 )); (( total <= 0 )) && return
-  local login src repo num title url draft branch review checks updated glyph words color hd fl t age pre l1 l2 line
-  IFS=$'\037' read -r login src <<<"${got[1]}"
-  zmodload zsh/datetime; local TZ=UTC  # GitHub's times are UTC
-  layout_load
-  local vis=$total pscroll=0 gap_nl=${(pl:L_PR_GAP::\n:)} cnt
-  if [[ -n $id ]]; then
-    (( L_PR_MAX == 0 )) && vis=0
-    (( L_PR_MAX > 0 && total > L_PR_MAX )) && vis=$L_PR_MAX
-    [[ -r $STATE/$id.pscroll ]] && pscroll=$(<$STATE/$id.pscroll)
-    [[ $pscroll == <-> ]] || pscroll=0
-    (( pscroll > total - vis )) && pscroll=$(( total - vis ))
-    (( pscroll < 0 )) && pscroll=0
-    print -rn -- $pscroll >$STATE/$id.pscroll
-  fi
-  if (( vis == 0 )); then cnt="$total · collapsed"
-  elif (( total > vis )); then cnt="$(( pscroll + 1 ))-$(( pscroll + vis ))/$total"
-  else cnt="$total"; fi
-  hd=" ↕ pull requests $login · $src · $cnt "
-  fl=$(( W - ${#hd} - 1 )); (( fl < 0 )) && fl=0
-  # The sash starts with L_PR_GAP blank lines: dragging the PR section down increases L_PR_GAP and shrinks L_PR_MAX.
-  print -rn -- "+pr/"$'\t'"$gap_nl $C↕$R ${B}pull requests$R $D$login · $src · $cnt ${(l:fl::─:)}$R"$'\0'
-  (( vis == 0 )) && return
-  if (( total > vis && pscroll > 0 )); then
-    print -rn -- "+pr:up/"$'\t'" $C▲$R $D$pscroll earlier pull request${${pscroll:#1}:+s} · click or [ to scroll up$R"$'\0'
-  fi
-  local PW=$W tlines=$(( vis * 2 )) max_off=$(( total - vis )) th=0 ttop=0 idx=0 l0 l1i b1 b2 pad
-  if (( total > vis )); then
-    PW=$(( W - 2 ))
-    th=$(( (vis * tlines + total / 2) / total )); (( th < 2 )) && th=2; (( th >= tlines )) && th=$(( tlines - 1 ))
-    ttop=$(( (pscroll * (tlines - th) + max_off / 2) / max_off ))
-  fi
-  for line in "${(@)got[$(( pscroll + 2 )),$(( pscroll + vis + 1 ))]}"; do
-    (( idx++ ))
-    IFS=$'\037' read -r repo num title url draft branch review checks updated <<<"$line"
-    # One glyph from the draft flag, the latest commit's checks and the review, worst first.
-    if [[ $draft == true ]]; then glyph="$D◌$R" words=draft color=$D
-    elif [[ $checks == (FAILURE|ERROR) ]]; then glyph="$E✗$R" words="checks failed" color=$E
-    elif [[ $review == CHANGES_REQUESTED ]]; then glyph="$E✗$R" words="changes requested" color=$E
-    elif [[ $checks == (PENDING|EXPECTED) ]]; then glyph="$Y⧗$R" words="checks running" color=$Y
-    elif [[ $review == REVIEW_REQUIRED ]]; then glyph="$Y⧗$R" words="review required" color=$Y
-    elif [[ $checks == SUCCESS ]]; then glyph="$G✓$R" color=$G words="checks passed${${(M)review:#APPROVED}:+ · approved}"
-    else glyph="$D·$R" words=${${review:l}//_/ } color=$D; fi
-    t=$EPOCHSECONDS; [[ -n $updated ]] && strftime -r -s t '%Y-%m-%dT%H:%M:%SZ' $updated 2>/dev/null
-    _ago $(( EPOCHSECONDS - t )); age=$REPLY
-    _cut "#$num $title" $(( PW - 6 - ${#age} )); l1=" $glyph $M${(r:PW - 6 - ${#age}:)REPLY}$R $D$age$R"
-    pre="${repo:t}${branch:+ · ⎇ $branch}${words:+ · }"
-    _cut "$pre$words" $(( PW - 4 ))
-    if (( total > vis )); then
-      pad=$(( PW - 4 - ${#REPLY} )); (( pad < 0 )) && pad=0
-      if (( ${#REPLY} > ${#pre} )); then l2="   $D$pre$R$color${REPLY:${#pre}}${(l:pad:: :)}$R"
-      else l2="   $D${(r:PW - 4:)REPLY}$R"; fi
-      l0=$(( (idx - 1) * 2 )) l1i=$(( l0 + 1 ))
-      (( l0 >= ttop && l0 < ttop + th )) && b1="$C█$R" || b1="$D░$R"
-      (( l1i >= ttop && l1i < ttop + th )) && b2="$C█$R" || b2="$D░$R"
-      l1+=" $b1" l2+=" $b2"
-    else
-      if (( ${#REPLY} > ${#pre} )); then l2="   $D$pre$R$color${REPLY:${#pre}}$R"; else l2="   $D$REPLY$R"; fi
-    fi
-    print -rn -- "+pr/$url"$'\t'"$l1"$'\n'"$l2"$'\0'
-  done
-  if (( total > vis && pscroll + vis < total )); then
-    local rem=$(( total - pscroll - vis ))
-    print -rn -- "+pr:dn/"$'\t'" $C▼$R $D$rem more pull request${${rem:#1}:+s} · click or ] to scroll down$R"$'\0'
-  fi
-}
-
 # ---- panel internals ------------------------------------------------------------------------------------------------
 
 # A row key is PROFILE/SESSION; a profile's heading row is PROFILE/.
@@ -573,7 +406,7 @@ ghostty() { print -r -- "tell application \"Ghostty\""$'\n'"$1"$'\n'"end tell" |
 # would be missing and the pull requests would fall back to your SSH key's public ones.
 genv() {
   local v; local -a kv
-  for v in GITHUB_TOKEN GH_TOKEN GH_HOST IROOST_CONFIG IROOST_PRS IROOST_MENU_BUTTON IROOST_PANEL_WIDTH IROOST_NOTIFY IROOST_SOUND IROOST_PANEL IROOST_MOTION; do
+  for v in GITHUB_TOKEN GH_TOKEN GH_HOST IROOST_CONFIG IROOST_PRS IROOST_MENU_BUTTON IROOST_PANEL_WIDTH IROOST_NOTIFY IROOST_SOUND IROOST_MOTION IROOST_POKEMON IROOST_POKEMON_IMAGES IROOST_SPOTIFY; do
     [[ -n ${(P)v} ]] && kv+=( "\"$v=${${(P)v}//(#m)[\\\"]/\\$MATCH}\"" )
   done
   (( $#kv )) && print -r -- "set environment variables of cfg to {${(j:, :)kv}}"
@@ -581,30 +414,32 @@ genv() {
 
 mode() { print -rn -- "$(<$STATE/$1.mode)" } 2>/dev/null
 
-# panel_bin [ID]: the Go panel's binary in REPLY; false when the fzf panel runs instead: IROOST_PANEL=fzf, no binary
-# (install.sh builds bin/iroost-panel when Go is there), or one older than its source that Go cannot rebuild here.
-# A browser's layout (ID.remote) keeps the fzf panel unless IROOST_PANEL=go: the Go panel has no Pokémon strip yet.
+# panel_bin: the panel's binary (cmd/iroost-panel) in REPLY, built here when it is missing or older than its source.
+# False, with one sentence in REPLY that says how to get it, when it is not there and cannot be built: nothing else
+# draws the panel. IROOST_PANEL_BIN names another binary, taken as it is.
 panel_bin() {
-  local f root=${SELF:h:h} stale=
-  REPLY=${IROOST_PANEL_BIN:-${SELF:h}/iroost-panel}
-  [[ $IROOST_PANEL == fzf ]] && return 1
-  [[ -n $1 && -e $STATE/$1.remote && $IROOST_PANEL != go ]] && return 1
-  [[ -n $IROOST_PANEL_BIN ]] && { [[ -x $REPLY ]]; return }
-  [[ -x $REPLY ]] || return 1
-  for f in $root/go.(mod|sum)(N) $root/(cmd|internal|scripts)/**/*(.N); do [[ $f -nt $REPLY ]] && { stale=1; break }; done
-  [[ -z $stale ]] && return 0
-  (( $+commands[go] )) && ( cd $root && go build -trimpath -o $REPLY ./cmd/iroost-panel ) >/dev/null 2>&1
+  local f root=${SELF:h:h} bin=${IROOST_PANEL_BIN:-${SELF:h}/iroost-panel} stale=
+  REPLY=$bin
+  if [[ -n $IROOST_PANEL_BIN ]]; then
+    [[ -x $bin ]] && return 0
+    REPLY="IROOST_PANEL_BIN names $bin, which is not a program: unset it, or build the panel there."; return 1
+  fi
+  if [[ -x $bin ]]; then
+    for f in $root/go.(mod|sum)(N) $root/(cmd|internal|scripts)/**/*(.N); do [[ $f -nt $bin ]] && { stale=1; break }; done
+    [[ -z $stale ]] && return 0
+  fi
+  if (( ! $+commands[go] )); then
+    REPLY="the panel (bin/iroost-panel) is ${${stale:+older than its source}:-not built} and Go is not installed: install Go (brew install go, or https://go.dev/dl), then run $root/install.sh."
+    return 1
+  fi
+  ( cd $root && go build -trimpath -o $bin ./cmd/iroost-panel ) >/dev/null 2>&1 && return 0
+  REPLY="the panel did not build: run 'go build -o bin/iroost-panel ./cmd/iroost-panel' in $root to see why."
+  return 1
 }
 
-browse() { if [[ $OSTYPE == darwin* ]]; then open $1; else xdg-open $1 >/dev/null 2>&1; fi }
-
-# clip TEXT: onto the clipboard of the computer in front of you (pbcopy, wl-copy, xclip, or the terminal's OSC 52).
-# CLIP_OSC (a shell variable, set by _web and _menu in a browser's panel): OSC 52 only, which ttyd's page puts on the
-# browser's clipboard; pbcopy would put it on this Mac's.
-unset CLIP_OSC
+# clip TEXT: onto the clipboard of the computer in front of you (pbcopy, wl-copy, xclip, or the terminal's OSC 52)
 clip() {
-  if [[ -n $CLIP_OSC ]]; then printf '\e]52;c;%s\a' "$(print -rn -- $1 | base64 | tr -d '\n')" >/dev/tty
-  elif command -v pbcopy >/dev/null; then print -rn -- $1 | pbcopy
+  if command -v pbcopy >/dev/null; then print -rn -- $1 | pbcopy
   elif [[ -n $WAYLAND_DISPLAY ]] && command -v wl-copy >/dev/null; then print -rn -- $1 | wl-copy
   elif [[ -n $DISPLAY ]] && command -v xclip >/dev/null; then print -rn -- $1 | xclip -selection clipboard
   else printf '\e]52;c;%s\a' "$(print -rn -- $1 | base64 | tr -d '\n')" >/dev/tty; fi
@@ -613,7 +448,7 @@ clip() {
 # _cut TEXT WIDTH: TEXT cut to WIDTH characters with an ellipsis, into REPLY
 _cut() { if (( ${#1} > $2 )); then REPLY="${1[1,$2-1]}…"; else REPLY=$1; fi }
 
-# notify_alerts RECORD...: list_rows' alerts ("kind<US>profile<US>session<US>model<US>repo<US>branch<US>text") on the
+# notify_alerts RECORD...: the panel's alerts ("kind<US>profile<US>session<US>model<US>repo<US>branch<US>text") on the
 # computer running the panel: one tone however many there are (IROOST_SOUND: 0 off, or a sound file), a notification
 # each, up to 3 (IROOST_NOTIFY=0 off). Each notification names the tmux session, agent/model, profile/folder and the
 # detailed agent request or output. The text comes from a session's screen: it reaches the notifier as an argument
@@ -701,290 +536,6 @@ _seen_unlock() { { [[ $(<$STATE/seen.lock/pid) == $$ ]] } 2>/dev/null || return 
 # _fname NAME: NAME as one file name, into REPLY (% is %25, / is %2F: a session made with plain tmux may hold one)
 _fname() { REPLY=${${1//\%/%25}//\//%2F} }
 
-# collect [ID PORT]: every profile's sessions, asked in parallel, each into $STATE/raw-PROFILE as soon as its machine
-# answers. With a panel (ID PORT), the panel redraws as each profile lands: a slow machine holds up only its own rows.
-collect() {
-  local p; local -a pids
-  for p in $(profiles); do
-    ( collect_one $p; [[ -n $2 ]] && publish $1 $2 ) &
-    pids+=( $! )
-  done
-  # The pull requests refresh on their own (once a minute): the list shows the last ones meanwhile, and the next
-  # refresh the new ones. Only a panel with no list yet waits for them.
-  if [[ -s $STATE/prs ]]; then prs_refresh >/dev/null 2>&1 &!; else prs_refresh & pids+=( $! ); fi
-  wait $pids
-}
-
-# collect_one PROFILE: its machine's sessions into $STATE/raw-PROFILE, written whole. One collection per profile at a
-# time, however many panels ask. The running one may have read the machine before this ask (a session started since),
-# so a panel that finds one running leaves collect-PROFILE.again: the running one asks the machine once more, and takes
-# the request when it starts that pass. A request still there once it is done was left too late: this panel asks.
-# A machine that does not answer in 8s is down (down-PROFILE: its last rows stay, stale) and is retried once a minute.
-collect_one() {
-  local p=$1 lk=$STATE/collect-$1
-  local -a down
-  while :; do
-    down=( $STATE/down-$p(Nms-60) )
-    (( $#down )) && return 1
-    rm -rf $lk(N/ms+20)  # left by a collection that was killed (each pass ends in 8s and freshens it)
-    mkdir $lk 2>/dev/null && break
-    : >$lk.again
-    repeat 200; do [[ -d $lk ]] || break; sleep 0.1; done
-    [[ -d $lk ]] && return 1
-    [[ -e $lk.again ]] || return 0
-  done
-  {
-    while :; do
-      rm -f $lk.again; touch $lk
-      if load $p && with_timeout 8 on "$EXP$LIST_SCRIPT" "$P_ONLY"; then
-        print -r -- $REPLY >$lk/raw && mv -f $lk/raw $STATE/raw-$p; rm -f $STATE/down-$p
-      else : >$STATE/down-$p; return 1; fi
-      [[ -e $lk.again ]] || break
-    done
-  } always { rm -rf $lk }
-}
-
-# publish ID PORT [SNAP]: redraw panel ID from the raw rows (no machine asked) into its cache and show it; with SNAP
-# (the collection's start), it is the refresh's last redraw and tracks states (alerts). One redraw at a time, so an
-# older one never lands over a newer one. It runs in the background, so it draws at the width fzf last gave _list
-# (IROOST_BG), not at the one it was started with: the panel may have been resized since.
-publish() {
-  local lk=$STATE/$1.publish fd
-  zmodload zsh/system; : >>$lk
-  zsystem flock -t 15 -f fd $lk || return 0
-  if [[ -n $3 ]]; then IROOST_BG=1 IROOST_SNAP=$3 $SELF _list $1; else IROOST_BG=1 IROOST_CACHED=1 $SELF _list $1; fi >/dev/null 2>&1
-  curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$2" -d "reload(cat ${(qq)STATE}/$1.cache)" >/dev/null 2>&1
-  zsystem flock -u $fd
-}
-
-# _glyph STATE WAITFOR DONE: the status glyph of a session in REPLY, always 3 cells (chevron run; colors are the caller's).
-# Working: a chevron runs across; waiting on you: ❯ blinks; the agent exited: ✕; answered and unread (DONE): ✓; idle: ·.
-# GL_TICK (the caller's) counts 300 ms steps, so every redraw shows the frame of its moment; _anim counts its own.
-_glyph() {
-  local -a run=( ▸▹▹ ▹▸▹ ▹▹▸ )
-  case $1 in
-    work) REPLY="$C$run[GL_TICK % 3 + 1]$R" ;;
-    wait) if [[ $2 == *' exited · Enter resumes' ]]; then REPLY=$'\e[31m✕  '$R
-          elif (( GL_TICK / 3 % 2 )); then REPLY='   '
-          else REPLY="$Y❯  $R"; fi ;;
-    *)    [[ -n $3 ]] && REPLY="$G✓  $R" || REPLY="$D·  $R" ;;
-  esac
-}
-
-# Every profile's sessions, listed in parallel, as NUL-separated fzf items: "KEY<tab>display". The first item is
-# the summary heading. A session is three lines (layout A): name with model and age; its task, or what it waits
-# for; its branch and repository. Sized to the panel ($FZF_COLUMNS).
-# With a panel ID (list_rows ID, from _list), a session that changes into "needs you" makes an alert: it finished
-# its reply (working → idle) or shows a new question. Each session's last state is kept in $STATE/seen/PROFILE/NAME
-# ("ts<US>state<US>waitfor", ts the refresh's start), shared by every open panel, so one change alerts once. An alert
-# marks the session unread ($STATE/unread/PROFILE/NAME holds its kind) and goes to notify_alerts as
-# "kind<US>profile<US>session<US>text". NAME is _fname's (a / in it is %2F).
-# An unread session shows ✱ after its glyph, and the summary counts them; the one in the viewer is read already.
-list_rows() {
-  layout_load
-  local -a names=( $(profiles) )
-  if (( ! $#names )); then
-    print -rn -- $'\t'"no profiles yet"$'\0'
-    print -rn -- $'-/\t'$'\e[90m'"run: iroost profile add"$'\e[0m\0'
-    return
-  fi
-  zmodload zsh/datetime
-  local -i GL_TICK=${IROOST_TICK:-$(( EPOCHREALTIME * 1000 / 300 ))}
-  [[ $IROOST_MOTION == on ]] || GL_TICK=0  # still unless asked: see _anim
-  # What this refresh saw is as old as its start; IROOST_SNAP: the start of the collection _refresh made already.
-  local tmp=$(mktemp -d) p snap=${IROOST_SNAP:-$EPOCHREALTIME}
-  [[ -z $IROOST_CACHED && -z $IROOST_SNAP ]] && collect
-  # A machine that did not answer keeps its last rows, stale (down-PROFILE); one never heard from is left out.
-  for p in $names; do
-    if [[ -r $STATE/raw-$p ]]; then cp $STATE/raw-$p $tmp/$p.out; [[ -e $STATE/down-$p ]] && : >$tmp/$p.stale
-    else : >$tmp/$p.fail; fi
-  done
-  local W=$(( ${FZF_COLUMNS:-${COLUMNS:-56}} - 2 )); (( W < 40 )) && W=40
-  local -a items got; local n=0 w=0 q=0 i=0 a=0 line kind glyph right l1 l2 l3 mk u pw cur hd fl
-  local name st att age url model dir title branch changed waitfor detail
-  local D=$'\e[90m' B=$'\e[1m' C=$'\e[36m' Y=$'\e[33m' G=$'\e[32m' M=$'\e[37m' R=$'\e[0m'
-  local US=$'\037' track= ptrack= health seeded= f fn pts pst pwf ak
-  local -a alerts fresh live sf sv uf uv
-  # A Pokémon for every session (lib/pokemon.zsh): its number, mood and, in sprite mode, three lines of art. The art is
-  # cut in the background for the strip of a browser too, so ⇄ web is read first.
-  local pkm=$PK_MODE pkn pkt pkw mw=0 TW=$W idles isdone sleeping ar PK_PANEL=${1:-}
-  local web=; local -A RS PK_TAKEN
-  _remote_read && _ours "$RS[gwpid]" gw $RS[uuid] && web=' · ⇄ web'
-  local -a needart pkrows
-  if [[ $pkm == sprite ]] && { ! (( $+commands[curl] && ( $+commands[magick] || $+commands[convert] ) )) ||
-     { ! _pk_kitty_ok && [[ ${IROOST_POKEMON_IMAGES:-auto} != (0|halfblocks) ]] } }; then pkm=text; fi
-  if [[ $pkm != off ]]; then
-    mw=5
-    for f in $STATE/pokemon/*/*(N); do PK_TAKEN[$(<$f)]=1; done 2>/dev/null
-    [[ $pkm == sprite ]] && TW=$(( W - 11 ))
-    (( TW < 36 )) && { pkm=text; TW=$W }
-  fi
-  if [[ -n $1 ]]; then
-    # One refresh at a time compares and writes; one that cannot get the lock in 2s skips tracking this time (the
-    # next refresh catches up). Fast cached layout redraws skip tracking.
-    if [[ -z $IROOST_CACHED ]] && _seen_lock; then
-      track=1; setopt local_options local_traps
-      trap '_seen_unlock; exit 143' TERM HUP INT; TRAPEXIT() { _seen_unlock }
-    fi
-    # A panel's first refresh only records, and only what no other panel keeps (a file written in the last
-    # minute), so it neither alerts for everything since it was last open nor eats a change another panel is due.
-    [[ -e $STATE/$1.seeded ]] && seeded=1
-    [[ -r $STATE/$1.target ]] && cur=$(<$STATE/$1.target)
-  fi
-  # Count total sessions across online profiles to size the upper Sessions viewport & independent scrollbar.
-  local total_sess=0 online_profs=0 prof_lines=0 pgap pidx=0
-  for p in $names; do
-    [[ -e $tmp/$p.fail ]] && continue
-    (( online_profs++ ))
-    profile_gap $p $online_profs; pgap=$REPLY
-    (( prof_lines += 1 + pgap ))
-    got=( ${(f)"$(<$tmp/$p.out)"} )
-    (( total_sess += $#got ))
-  done
-  local smax=9999 sscroll=0 svis=$total_sess
-  if [[ -n $1 && $L_SESS_MAX -gt 0 ]]; then
-    smax=$L_SESS_MAX
-    (( total_sess > smax )) && svis=$smax
-    [[ -r $STATE/$1.sscroll ]] && sscroll=$(<$STATE/$1.sscroll)
-    [[ $sscroll == <-> ]] || sscroll=0
-    (( sscroll > total_sess - svis )) && sscroll=$(( total_sess - svis ))
-    (( sscroll < 0 )) && sscroll=0
-    print -rn -- $sscroll >$STATE/$1.sscroll
-  fi
-  local SW=$TW stlines=$(( svis * 3 )) smax_off=$(( total_sess - svis )) sth=0 sttop=0 vis_n=0 sl0 sb1 sb2 sb3
-  if (( total_sess > svis && svis > 0 )); then
-    SW=$(( TW - 2 ))
-    sth=$(( (svis * stlines + total_sess / 2) / total_sess )); (( sth < 2 )) && sth=2; (( sth >= stlines )) && sth=$(( stlines - 1 ))
-    sttop=$(( (sscroll * (stlines - sth) + smax_off / 2) / smax_off ))
-  fi
-  if (( total_sess > svis && sscroll > 0 )); then
-    items+=( "+sess:up/"$'\t'" $C▲$R $D$sscroll earlier session${${sscroll:#1}:+s} · click or [ to scroll up$R" )
-  fi
-  for p in $names; do
-    # A profile whose machine does not answer is left out until it does.
-    [[ -e $tmp/$p.fail ]] && continue
-    (( pidx++ ))
-    load $p 2>/dev/null; kind=$P_TYPE
-    got=( ${(f)"$(<$tmp/$p.out)"} )
-    # Stale rows are what the machine said last: no alert from them, and no session counts as ended.
-    ptrack=$track health=online; [[ -e $tmp/$p.stale ]] && ptrack= health=stale
-    profile_gap $p $pidx; pgap=$REPLY
-    local pgnl=${(pl:pgap::\n:)} ginfo=
-    (( (pidx == 1 && pgap > 0) || (pidx > 1 && pgap != 1) )) && ginfo=" ↕${pgap}L"
-    hd=" ⠿ $p $kind · $health · $#got$ginfo "
-    fl=$(( W - ${#hd} - 1 )); (( fl < 0 )) && fl=0
-    items+=( "$p/"$'\t'"$pgnl $D⠿$R $B$p$R $D$kind · ${${health:#stale}:-$Y$health$D} · $#got ${(l:fl::─:)}$ginfo$R" )
-    for line in $got; do
-      IFS=$'\037' read -r name st att age url model dir title branch changed waitfor detail <<<"$line"
-      (( n++ ))
-      _fname $name; fn=$REPLY ak=
-      if [[ -n $ptrack ]]; then
-        f=$STATE/seen/$p/$fn pts=0 pst= pwf=
-        [[ -r $f ]] && IFS=$US read -r pts pst pwf <$f
-        [[ $pts == <->(.<->|) ]] || { pwf=$pst pst=$pts pts=0 }  # an older "state<US>waitfor" file
-        # A refresh that started before the one that wrote the file has nothing newer to say.
-        if (( pts <= snap )); then
-          if [[ -r $f ]]; then
-            if [[ $st == wait && $waitfor != *' exited · Enter resumes' && ( $pst != wait || $pwf != "$waitfor" ) ]]
-            then ak=question
-            elif [[ $pst == work && $st == idle ]]; then ak=done; fi
-          fi
-          fresh=( $f(Nms-60) )
-          [[ -n $seeded ]] || (( ! $#fresh )) && sf+=( $f ) sv+=( "$snap$US$st$US$waitfor" )
-          if [[ -n $ak && -n $seeded ]]; then
-            alerts+=( "$ak$US$p$US$name$US${model:-claude}$US${dir:t}$US${branch}$US${detail:-${${(M)ak:#question}:+$waitfor}${${(M)ak:#done}:+$title}}" )
-            [[ $p/$name == "$cur" ]] || uf+=( $STATE/unread/$p/$fn ) uv+=( $ak )
-          else ak=; fi
-        fi
-      fi
-      case $st in work) (( w++ )) ;; wait) (( q++ )) ;; *) (( i++ )) ;; esac
-      mk= u=$STATE/unread/$p/$fn
-      _glyph $st "$waitfor" $([[ $st == idle && ( $ak == done || ( -r $u && $(<$u) == done ) ) ]] && print 1); glyph=$REPLY
-      if [[ $pkm != off ]]; then
-        _pk_pick $p $fn $p/$name; pkn=$REPLY
-        idles=$age; [[ $idles == <-> ]] || idles=0
-        isdone=; [[ $st != work && ( $ak == done || ( -r $u && $(<$u) == done ) ) ]] && isdone=1
-        _pk_mood $st $idles $isdone
-        sleeping=; [[ $PK_MOOD == zZz ]] && sleeping=1
-        [[ -s $PK_ART/${(l:4::0:)pkn}/term.png ]] || needart+=( $pkn )
-        [[ -n $web ]] && pkrows+=( "$p/$name$US${${st:#(work|wait)}:-idle}$US$idles$US${isdone:-0}$US$pkn" )
-      fi
-      if [[ -n $1 && $p/$name == "$cur" ]]; then rm -f $u
-      elif [[ -n $1 && ( -e $u || -n $ak ) ]]; then mk="$B$Y✱$R "; (( a++ )); fi
-      if (( total_sess > svis && (n <= sscroll || n > sscroll + svis) )); then continue; fi
-      (( vis_n++ ))
-      _ago $age; age=$REPLY
-      right="${model:+$model · }$age"
-      pw=$(( SW - 8 - ${#right} )); [[ -n $mk ]] && (( pw -= 2 ))
-      _cut $name $pw; l1=" $glyph $mk${(r:pw:)REPLY} $C${model}$R${model:+$D · }$D$age$R $( (( att > 0 )) && print -n "$G●$R" || print -n ' ')"
-      if [[ -n $waitfor ]]; then _cut "⧗ $waitfor" $(( SW - 6 - mw )); l2="     $Y${(r:SW-6-mw:)REPLY}$R"
-      elif [[ -n $title ]]; then _cut $title $(( SW - 6 - mw )); l2="     $M${(r:SW-6-mw:)REPLY}$R"
-      else l2="     ${D}${(r:SW-6-mw:)${:-no task yet}}$R"; fi
-      (( mw )) && l2+=" $PK_MC${(l:4:)PK_MOOD}$R"
-      pkt=; pkw=0; [[ $pkm == text ]] && { pkt="#${(l:3::0:)pkn} $PK_DEX[$pkn]"; pkw=$(( ${#pkt} + 1 )) }
-      if [[ -n $branch ]]; then _cut "⎇ $branch${${changed:#0}:+ +$changed} · ${dir:t}" $(( SW - 6 - pkw ))
-      else _cut "${dir:t}" $(( SW - 6 - pkw )); fi
-      if [[ -n $pkt ]]; then l3="     $D${(r:SW-6-pkw:)REPLY}$R $M$pkt$R"
-      elif (( total_sess > svis )); then l3="     $D${(r:SW-6:)REPLY}$R"
-      else l3="     $D$REPLY$R"; fi
-      if [[ $pkm == sprite ]]; then
-        _pk_art_lines $pkn $sleeping; ar=( "${reply[@]}" )
-        l1="$ar[1] $l1" l2="$ar[2] $l2" l3="$ar[3] $l3"
-      fi
-      if (( total_sess > svis )); then
-        sl0=$(( (vis_n - 1) * 3 ))
-        (( sl0 >= sttop && sl0 < sttop + sth )) && sb1="$C█$R" || sb1="$D░$R"
-        (( sl0 + 1 >= sttop && sl0 + 1 < sttop + sth )) && sb2="$C█$R" || sb2="$D░$R"
-        (( sl0 + 2 >= sttop && sl0 + 2 < sttop + sth )) && sb3="$C█$R" || sb3="$D░$R"
-        l1+=" $sb1" l2+="  $sb2" l3+="  $sb3"
-      fi
-      items+=( "$p/$name"$'\t'"$l1"$'\n'"$l2"$'\n'"$l3" )
-    done
-    # A session that ended leaves no state behind, so a new one with its name starts fresh.
-    if [[ -n $ptrack ]]; then
-      live=( ${got%%$US*} ); live=( ${${live//\%/%25}//\//%2F} )
-      for f in $STATE/(seen|unread|pokemon)/$p/*(N); do (( ${live[(Ie)${f:t}]} )) || rm -rf $f; done
-    fi
-  done
-  if (( total_sess > svis && sscroll + svis < total_sess )); then
-    local srem=$(( total_sess - sscroll - svis ))
-    items+=( "+sess:dn/"$'\t'" $C▼$R $D$srem more session${${srem:#1}:+s} · click or ] to scroll down$R" )
-  fi
-  rm -rf $tmp
-  if [[ -n $track ]]; then
-    # Alerts go out before the new states are kept: a refresh killed in between repeats one, never loses it. The
-    # notifier runs in its own process group, off fzf's pipe: fzf killing this refresh, or a slow tone, never stops
-    # or holds up either. setsid also takes the terminal from it, so a bell tone rings here, from the refresh.
-    local -a det=() snd=()
-    if (( $+commands[setsid] )); then det=( setsid ); elif (( $+commands[perl] )); then det=( perl -e 'setpgrp; exec @ARGV' ); fi
-    for (( f = 1; f <= $#uf; f++ )); do mkdir -p $uf[f]:h; print -r -- $uv[f] >$uf[f]; done
-    if (( $#alerts )); then
-      _tone; [[ $reply[1] == bell ]] && { { print -n '\a' >/dev/tty } 2>/dev/null; snd=( IROOST_SOUND=0 ) }
-      { env $snd $det $SELF _notify $alerts </dev/null >/dev/null 2>&1 &! }
-    fi
-    for (( f = 1; f <= $#sf; f++ )); do mkdir -p $sf[f]:h; print -r -- $sv[f] >$sf[f]; done
-    [[ -n $seeded ]] || : >$STATE/$1.seeded
-    mkdir -p $STATE/seen $STATE/unread; touch $STATE/seen $STATE/unread  # open sweeps what is a day old
-    _seen_unlock
-  fi
-  # The browser strip's snapshot, and the art it and the sprites need (cut in the background, off fzf's pipe).
-  [[ -n $web && -n $1 && -z $IROOST_CACHED ]] && _pk_snapshot $pkrows
-  if [[ -z $IROOST_CACHED ]] && (( $#needart )) && [[ $pkm == sprite || -n $web ]] && (( $+commands[curl] && ( $+commands[magick] || $+commands[convert] ) )); then
-    local -a pdet=(); local an
-    if (( $+commands[setsid] )); then pdet=( setsid ); elif (( $+commands[perl] )); then pdet=( perl -e 'setpgrp; exec @ARGV' ); fi
-    for an in ${(u)needart[1,3]}; do { $pdet $SELF _art $an </dev/null >/dev/null 2>&1 &! }; done
-  fi
-  # ⇄ web was read above: one ps, no cleanup of a stale session file (_remote_live's job), RS local.
-  print -rn -- $'\t'"$n sessions · $w▶ $q⧗ $i·${${a:#0}:+ · $a✱}$web"$'\0'
-  (( $#items )) && print -rn -- ${(pj:\0:)items}$'\0'
-  pr_rows $W $1
-}
-
-# after ID: the fzf actions that follow anything that changed a session or a profile: redraw from the last list at once
-# (<15ms, no machine asked), then refresh in the background (_refresh: footer spinner; `again` queues one when a
-# refresh is already running). Never reload-sync: it holds the panel's keys and clicks until every machine answers.
-after() { print -rn -- "reload(IROOST_CACHED=1 $SELF _list $1)+execute-silent($SELF _refresh $1 \$FZF_PORT again)"; }
-
 # first_key ID SKIP...: the first session in the panel's last list, other than the SKIP keys, into REPLY
 first_key() {
   local id=$1 it; shift; REPLY=
@@ -994,28 +545,6 @@ first_key() {
     REPLY=$it; return 0
   done
   return 1
-}
-
-# _fast_reload ID PORT [FOCUS_KEY]: redraw the panel from cached raw state in <15ms (used by live sash/profile/scroll actions)
-_fast_reload() {
-  local id=$1 port=$2 key=$3 out=$STATE/$1.rf.$$ i=0 line pos=
-  local cols=${FZF_COLUMNS:-${COLUMNS:-$PANEL_W}} lines=${FZF_LINES:-${LINES:-40}}
-  [[ -n $id && -n $port && $port != - ]] || return 0
-  IROOST_CACHED=1 FZF_COLUMNS=$cols FZF_LINES=$lines $SELF _list $id >$out 2>/dev/null
-  if [[ -s $out ]]; then
-    mv -f $out $STATE/$id.cache
-    if [[ -n $key ]]; then
-      local -a its=( "${(@0)$(<$STATE/$id.cache)}" )
-      for line in "${(@)its[2,-1]}"; do
-        [[ -n $line ]] || continue
-        (( i++ ))
-        [[ ${line%%$'\t'*} == $key ]] && { pos="+pos($i)"; break }
-      done
-    fi
-    curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$port" -d "reload(cat ${(qq)STATE}/$id.cache)$pos" >/dev/null 2>&1
-  else
-    rm -f $out
-  fi
 }
 
 # remote_last ID KEY: a browser's layout (open, IROOST_REMOTE) shows KEY: the remote's .last keeps it for a reconnect
@@ -1083,7 +612,7 @@ to_panel() {
 
 viewer_detach() {  # viewer_detach ID KEY: detach the viewer's client from KEY's machine
   split_key $2; load $KP 2>/dev/null || return 0
-  on 'c=$(cat "$HOME/.cache/iroost-viewer/$1" 2>/dev/null); [ -n "$c" ] && tmux detach-client -t "$c" 2>/dev/null; true' $1
+  on "$(<${SELF:h:h}/scripts/detach.sh)" $1
 }
 
 # If the agent exits (Ctrl-C twice, /exit, a crash) its session stays, and Enter runs RESUME: the same conversation.
@@ -1547,115 +1076,6 @@ _remote_who() {
   return 0
 }
 
-# ---- Spotify: the now-playing block above the footer (macOS, the desktop app, signed in) ---------------------------------
-# It shows only while Spotify runs and has a track (a signed-out or idle app has none), so there is nothing to turn on.
-# IROOST_SPOTIFY=off hides it. A poller (_spotpoll) renders it into $SPOT/foot every 2s; the footer reads that file.
-
-SPOT=$STATE/spotify
-
-# spot_query: REPLY = state, title, artist, album, position (s), duration (ms), cover URL and volume, split by \037.
-# False when Spotify is not running (asking AppleScript would start it) or has no track.
-# with_timeout SECS CMD...: CMD's stdout in REPLY; rc 124 when it ran longer than SECS (it is killed). A Spotify that
-# does not answer an Apple Event must never hold up the panel, or pile up one osascript per poll.
-with_timeout() {
-  local secs=$1 f=$(mktemp) pid wd rc; shift
-  "$@" >$f 2>/dev/null </dev/null &
-  pid=$!
-  { sleep $secs; pkill -KILL -P $pid; kill -KILL $pid } >/dev/null 2>&1 &
-  wd=$!
-  wait $pid 2>/dev/null; rc=$?
-  pkill -P $wd 2>/dev/null; kill $wd 2>/dev/null
-  (( rc == 137 )) && rc=124
-  REPLY=$(<$f); rm -f $f
-  return $rc
-}
-
-spot_query() {
-  REPLY=
-  [[ $OSTYPE == darwin* && $IROOST_SPOTIFY != off ]] || return 1
-  pgrep -x Spotify >/dev/null 2>&1 || return 1
-  with_timeout 3 osascript -e 'tell application "Spotify"
-  set pst to (player state as text)
-  if pst is "stopped" then return pst
-  set tr to current track
-  set sep to (ASCII character 31)
-  return pst & sep & (name of tr) & sep & (artist of tr) & sep & (album of tr) & sep & (player position as text) & sep & ((duration of tr) as text) & sep & (artwork url of tr) & sep & (sound volume as text)
-end tell'
-  [[ $REPLY == (playing|paused)$'\037'* ]]
-}
-
-# spot_cover URL: 8x4 cells of half blocks for a cover, cached in $SPOT/c-KEY.ans; its path in REPLY, false without one
-spot_cover() {
-  local url=$1 key f tmp x y e=$'\e' line k
-  local -a IM t b out
-  local -A P
-  [[ -n $url ]] || return 1
-  key=$(print -rn -- $url | shasum | cut -c1-16); f=$SPOT/c-$key.ans
-  [[ -s $f ]] && { REPLY=$f; return 0 }
-  (( $+commands[curl] )) || return 1
-  if (( $+commands[magick] )); then IM=( magick ); elif (( $+commands[convert] )); then IM=( convert ); else return 1; fi
-  tmp=$SPOT/.dl-$$; mkdir -p $SPOT
-  curl -sf -m 6 -o $tmp $url || { rm -f $tmp; return 1 }
-  $IM $tmp -alpha off -resize 8x8\! -depth 8 txt:- 2>/dev/null |
-    while IFS= read -r line; do
-      [[ $line == (#b)([0-9]##),([0-9]##):\ \(([0-9.]##),([0-9.]##),([0-9.]##)* ]] || continue
-      P[$match[1],$match[2]]="${match[3]%.*} ${match[4]%.*} ${match[5]%.*}"
-    done
-  rm -f $tmp
-  (( $#P )) || return 1
-  for (( y = 0; y < 8; y += 2 )); do
-    line=
-    for (( x = 0; x < 8; x++ )); do
-      t=( ${=P[$x,$y]:-0 0 0} ); b=( ${=P[$x,$(( y + 1 ))]:-0 0 0} )
-      line+="${e}[38;2;$t[1];$t[2];$t[3];48;2;$b[1];$b[2];$b[3]m▀"
-    done
-    out+=( "$line${e}[0m" )
-  done
-  print -rl -- $out >$f; REPLY=$f
-}
-
-# spot_render: write $SPOT/foot (the block's lines) and $SPOT/meta (rows, bar row, bar column, bar width, duration ms);
-# both removed, and false, when there is nothing playing. Cover on the left (8x4) when the panel is wide enough.
-spot_render() {
-  local -a cov
-  local pst name artist album pos dur art vol W=$(( ${PANEL_W:-56} - 4 )) e=$'\e' G D B R pp t1 t2 bw bs fill psec dsec n
-  local l1 l2 l3 l4 bar
-  if ! spot_query; then rm -f $SPOT/foot $SPOT/meta; return 1; fi
-  IFS=$'\037' read -r pst name artist album pos dur art vol <<<$REPLY
-  pos=${pos/,/.} dur=${dur%%[.,]*} vol=${vol%%[.,]*}
-  [[ $dur == <-> && $dur -gt 0 ]] || dur=1000
-  mkdir -p $SPOT
-  G="${e}[38;2;30;215;96m" D="${e}[90m" B="${e}[1m" R="${e}[0m"
-  psec=${pos%%[.,]*}; [[ $psec == <-> ]] || psec=0; dsec=$(( dur / 1000 ))
-  (( psec > dsec )) && psec=$dsec
-  t1=$(printf '%d:%02d' $(( psec / 60 )) $(( psec % 60 ))) t2=$(printf '%d:%02d' $(( dsec / 60 )) $(( dsec % 60 )))
-  [[ $pst == playing ]] && pp="⏸" || pp="▶"
-  bw=$(( W - 4 - ${#t1} - ${#t2} )); (( bw < 6 )) && bw=6
-  bs=$(( ${#t1} + 3 ))
-  fill=$(( bw * psec / (dsec > 0 ? dsec : 1) )); (( fill > bw )) && fill=$bw
-  bar="${G}${(l:fill::━:)}${e}[38;5;238m${(l:bw-fill::─:)}${R}"
-  [[ $vol == <-> ]] && vol=" ${D}vol ${vol}%${R}" || vol=
-  if (( W >= 36 )) && spot_cover $art; then
-    cov=( ${(f)"$(<$REPLY)"} )
-    n=$(( W - 12 ))
-    _cut $name $(( n - 2 )); l1=" $cov[1] ${G}${B}♪${R} ${B}$REPLY${R}"
-    _cut $artist $n;         l2=" $cov[2] ${D}$REPLY${R}"
-    _cut $album $n;          l3=" $cov[3] ${D}$REPLY${R}"
-    l4=" $cov[4]  ⏮  ${G}${pp}${R}  ⏭  $vol"
-    print -r -- "$l1"$'\n'"$l2"$'\n'"$l3"$'\n'"$l4"$'\n'" ${D}$t1${R} $bar ${D}$t2${R}" >$SPOT/foot.new
-    print -r -- "5 5 $bs $bw $dur" >$SPOT/meta.new
-  else
-    _cut "$name · $artist" $(( W - 5 )); l1=" ${G}${B}♪${R} ${B}$REPLY${R}"
-    l3="  ⏮  ${G}${pp}${R}  ⏭  $vol"
-    print -r -- "$l1"$'\n'" ${D}$t1${R} $bar ${D}$t2${R}"$'\n'"$l3" >$SPOT/foot.new
-    print -r -- "3 2 $bs $bw $dur" >$SPOT/meta.new
-  fi
-  mv -f $SPOT/foot.new $SPOT/foot; mv -f $SPOT/meta.new $SPOT/meta
-}
-
-# foot_cmd STATUS: fzf's transform-footer command: the Spotify block (if any), then the menu line with STATUS in [ ].
-# A plain shell line, so a refresh's spinner redraws it without starting this script.
-foot_cmd() { print -rn -- "cat ${(qq)SPOT}/foot 2>/dev/null; printf ' [≡ menu]  [%s] ' ${(qq)1:-↻}"; }
 
 # _suggest: the few commands worth trying first (a bare `iroost`, or one that was mistyped).
 _suggest() {
@@ -1706,18 +1126,13 @@ _reap)  # _reap: end the panels (and their quits and viewers) a dead layout left
 close)  # close: end every open iroost (panels, viewers, layouts, their pollers); the machines' tmux sessions stay
   local pid ppid rest f n=0
   local self_real=$SELF self_raw=${0:a}
-  for f in $STATE/<->.mode(N); do : >$STATE/${${f:t}%.mode}.quit; done  # pollers end first
   tmux -L iroost kill-server 2>/dev/null  # the layouts (a tmux layout, a browser's) live on this server only
   ps -axo pid=,ppid=,command= | while read -r pid ppid rest; do
-    [[ $rest == *" $self_real "(_panel|_quit|_viewer|_ticker|_spotpoll)" "<->* || $rest == *" $self_raw "(_panel|_quit|_viewer|_ticker|_spotpoll)" "<->* ]] || continue
+    [[ $rest == *" $self_real "(_panel|_quit|_viewer)" "<->* || $rest == *" $self_raw "(_panel|_quit|_viewer)" "<->* ]] || continue
     [[ $rest == *" $self_real _viewer "* || $rest == *" $self_raw _viewer "* ]] && pkill -TERM -P $pid 2>/dev/null  # its attach: detaches, the session stays
     kill -TERM $pid 2>/dev/null && [[ $rest == *" $self_real _panel "* || $rest == *" $self_raw _panel "* ]] && (( n++ ))
   done
   print -r -- "closed $n iroost panel(s); the tmux sessions keep running"
-  ;;
-
-_timeout)  # _timeout SECS CMD...: CMD's output, or rc 124 when it ran longer (tests/freeze.sh)
-  shift; with_timeout "$@"; local rc=$?; print -r -- $REPLY; exit $rc
   ;;
 
 start)  # start PROFILE opus|sonnet|agy|opencode NAME [claude, agy or opencode args]
@@ -1803,8 +1218,8 @@ start)  # start PROFILE opus|sonnet|agy|opencode NAME [claude, agy or opencode a
   ;;
 
 prs)  # your open pull requests, fresh
-  prs_stale; prs_refresh
-  local it; for it in "${(@0)$(pr_rows ${COLUMNS:-80})}"; do [[ -n $it ]] && print -r -- ${it#*$'\t'}; done
+  panel_bin || die $REPLY
+  $REPLY --prs --width $(( COLUMNS > 0 ? COLUMNS : 80 ))
   [[ -s $STATE/prs ]] || print -ru2 -- "iroost: no GitHub account found (sign in with: gh auth login)"
   ;;
 
@@ -1814,17 +1229,12 @@ doctor)  # checks this computer, GitHub and every profile, with the fix for anyt
   _ok()   { print -r -- "  ✓ $*" }
   _no()   { print -r -- "  ✗ $*"; bad=1 }
   _hint() { print -r -- "      → $*" }
-  autoload -Uz is-at-least
   print "this computer"
   for v in zsh tmux git curl openssl; do
     (( $+commands[$v] )) && _ok $v || { _no "$v is missing"; _hint "./install.sh installs it" }
   done
-  v=$(fzf --version 2>/dev/null); v=${v%% *}
-  if [[ -n $v ]] && is-at-least 0.74 $v; then _ok "fzf $v"
-  else _no "fzf ${v:-is missing} (0.74 or newer is needed)"; _hint "./install.sh installs it"; fi
-  if [[ $IROOST_PANEL == fzf ]]; then print "  · the fzf panel (IROOST_PANEL=fzf)"
-  elif [[ -x ${IROOST_PANEL_BIN:-${SELF:h}/iroost-panel} ]]; then _ok "the Go panel (${IROOST_PANEL_BIN:-bin/iroost-panel}; IROOST_PANEL=fzf for the fzf one)"
-  else print "  · the fzf panel: the Go one is not built"; _hint "with Go installed: ./install.sh, or go build -o bin/iroost-panel ./cmd/iroost-panel"; fi
+  if panel_bin; then _ok "the panel (${IROOST_PANEL_BIN:-bin/iroost-panel})"
+  else _no "$REPLY"; fi
   # Optional, like run --agy / --opencode finds them: without them only those sessions are unavailable.
   v=${commands[agy]:-$HOME/.local/bin/agy}
   if [[ -x $v ]]; then v=${"$($v --version 2>/dev/null)"##* }; _ok "agy${v:+ ${v#v}}"
@@ -2040,17 +1450,9 @@ attach)  # attach PROFILE NAME: this terminal into a session (Ctrl-b d leaves it
   exec $SELF _attach "$2/$3"
   ;;
 
-list)
-  local it; for it in "${(@0)$(list_rows)}"; do [[ -n $it ]] && print -r -- ${it#*$'\t'}; done; :
-  ;;
-
-_list)  # _list ID: rows for fzf, cached for _pos
-  zmodload zsh/system
-  local c=$STATE/$2.cache.$sysparams[pid] w
-  # fzf's own reloads know the panel's width ($ID.cols keeps it); a background redraw (IROOST_BG) takes it from there.
-  if [[ -n $IROOST_BG ]]; then { w=$(<$STATE/$2.cols) } 2>/dev/null; [[ $w == <-> ]] && FZF_COLUMNS=$w
-  elif [[ $FZF_COLUMNS == <-> ]]; then print -r -- $FZF_COLUMNS >$c.cols && mv -f $c.cols $STATE/$2.cols; fi
-  { list_rows $2 | tee $c; mv -f $c $STATE/$2.cache } always { rm -f $c $STATE/$2.rfwait }
+list)  # every profile's sessions, then your open pull requests, as the panel lists them
+  panel_bin || die $REPLY
+  exec $REPLY --list --width $(( COLUMNS > 0 ? COLUMNS : 56 ))
   ;;
 
 profile)
@@ -2074,7 +1476,7 @@ open)  # panel on the left, viewer on the right
   local id=$$ term
   # A reused ID is a new panel: its first refresh only records, it starts wide, and it is not a browser's layout.
   # (N): a glob with no match stops the whole command, and kitty/ID.* almost never has one.
-  $SELF _sweep; rm -rf $STATE/$id.seeded $STATE/$id.narrow $STATE/$id.fit $STATE/$id.remote $STATE/kitty/$id.*(N)
+  $SELF _sweep; rm -rf $STATE/$id.narrow $STATE/$id.fit $STATE/$id.remote
   iroost_splash open
   if [[ $OSTYPE == darwin* && ( $TERM_PROGRAM == ghostty || -n $GHOSTTY_RESOURCES_DIR ) && -z $TMUX ]]; then
     # Ghostty: split this pane; it becomes the viewer.
@@ -2216,229 +1618,8 @@ _viewer)  # _viewer ID: attaches to whatever the panel picked, waits when nothin
   done
   ;;
 
-_select)  # _select ID KEY [force]: point the viewer at KEY (debounced, so arrowing through rows stays cheap)
-  local id=$2 key=$3 tfile=$STATE/$2.target
-  split_key $key
-  [[ -z $KP || -z $KS || $KP == +* ]] && exit 0
-  # A click on another row, enter or a new session brings back a viewer pane that was closed.
-  if [[ $4 == force || $(<$tfile 2>/dev/null) != $key ]] && ! kill -0 $(<$STATE/$id.vpid 2>/dev/null) 2>/dev/null; then
-    print -rn -- $key >$tfile; _fname $KS; rm -f $STATE/unread/$KP/$REPLY; remote_last $id $key
-    $SELF _respawn $id
-    exit 0
-  fi
-  [[ $(<$tfile 2>/dev/null) == $key ]] && exit 0
-  # Right after a new session, the panel's refresh briefly re-sends the old row: ignore it for 3s.
-  local -a hold=( $STATE/$id.hold(Nms-3) )  # globbed here: [[ ]] does not glob
-  [[ $4 != force && -n $hold && $(<$hold) != $key ]] && exit 0
-  # The session the viewer was detached from comes back only on enter or a double-click.
-  [[ $4 != force && $(<$tfile.detached 2>/dev/null) == $key ]] && exit 0
-  rm -f $tfile.detached
-  print -rn -- $key >$tfile.want
-  sleep 0.35
-  [[ $(<$tfile.want 2>/dev/null) == $key ]] || exit 0
-  local was=$(<$tfile 2>/dev/null)
-  print -rn -- $key >$tfile; _fname $KS; rm -f $STATE/unread/$KP/$REPLY; remote_last $id $key
-  [[ -z $was ]] && exit 0  # an idle viewer picks the target up by itself
-  if [[ ${was%%/*} == $KP ]]; then
-    # Same machine: switch the attached client in place; .on tells the viewer its client is on KEY now.
-    load $KP && [[ $(on '
-      c=$(cat "$HOME/.cache/iroost-viewer/$1" 2>/dev/null)
-      tmux set-option -t "=$2:" window-size smallest 2>/dev/null || :
-      [ -n "$c" ] && tmux list-clients -F "#{client_tty}" | grep -qx "$c" && tmux switch-client -c "$c" -t "=$2" &&
-        tmux refresh-client -c "$c" 2>/dev/null && echo switched
-      true' $id $KS) == switched ]] && print -rn -- $key >$tfile.on
-  else
-    # Another machine: let go of the old one; the viewer then attaches the new target.
-    viewer_detach $id $was
-  fi
-  ;;
-
-_ticker)  # _ticker ID PORT: show the first session in the viewer (a reconnecting browser: the one it showed), then
-         # reload the panel every 15s while it is alive
-  local id=$2 port=$3
-  ( local i u last=
-    local -a keys
-    [[ -r $STATE/$id.remote ]] && u=$(<$STATE/$id.remote) && [[ -r $RDIR/$u.last ]] && last=$(<$RDIR/$u.last)
-    for i in {1..50}; do
-      keys=( ${(f)"$(curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" "localhost:$port?limit=200" |
-        grep -o '"text":"[^"]*' | sed 's/^"text":"//; s/\\t.*//' | grep -v '/$' | grep '/' | grep -v '^+')"} )
-      if (( $#keys )); then
-        if [[ -n $last && ${keys[(Ie)$last]} -gt 0 ]]; then $SELF _select $id $last; $SELF _pos $id $port $last &
-        else $SELF _select $id $keys[1]; fi
-        break
-      fi
-      sleep 0.2
-    done
-    # Every second: follow the viewer when it moved on by itself (a session ended); every 15s: reload.
-    local n=0 key
-    while sleep 1; do
-      [[ -e $STATE/$id.quit ]] && exit 0
-      if [[ -s $STATE/$id.follow ]]; then
-        key=$(<$STATE/$id.follow); rm -f $STATE/$id.follow
-        $SELF _pos $id $port $key &
-      fi
-      (( ++n % 15 )) && continue
-      curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" "localhost:$port?limit=0" >/dev/null || exit 0
-      $SELF _refresh $id $port tick
-    done ) >/dev/null 2>&1 &!
-  ;;
-
-_anim)  # _anim ID PORT: with IROOST_MOTION=on, while a session works, redraw the cached panel every 250 ms so the
-        # glyphs move (each ask carries its frame number; no machine is asked). Off unless asked for: fzf cannot
-        # repaint one cell, only reload the list, and with --track it drops every key, click and wheel event until
-        # the highlighted row arrives again: the panel was deaf for close to half of each second a session worked.
-  [[ $IROOST_MOTION == on ]] || exit 0
-  local id=$2 port=$3
-  ( local -i n=0
-    while sleep 0.25; do
-      [[ -e $STATE/$id.quit ]] && exit 0
-      [[ -e $STATE/$id.rflock ]] && continue  # a refresh draws the panel itself
-      grep -qa $'\037work\037' $STATE/raw-*(N) 2>/dev/null || continue
-      curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$port" \
-        -d "reload(IROOST_CACHED=1 IROOST_TICK=$(( ++n )) $SELF _list $id)" >/dev/null 2>&1 || exit 0
-    done ) >/dev/null 2>&1 &!
-  ;;
-
-_pos)  # _pos ID PORT KEY: move the panel's highlight to KEY once the panel lists it (tries for ~6s)
-  local id=$2 port=$3 key=$4 i line api=(curl -s -m 2 -H "x-api-key: $FZF_API_KEY" "localhost:$3")
-  [[ $port == - ]] && exit 0  # the Go panel ran this verb: its highlight follows the viewer's target by itself
-  local -a its
-  repeat 20; do
-    $SELF _refresh $id $port again  # one refresh at a time; the panel shows KEY once one lists it
-    sleep 0.8
-    i=0
-    its=( "${(@0)$(<$STATE/$id.cache)}" )
-    for line in "${(@)its[2,-1]}"; do
-      [[ -n $line ]] || continue
-      (( i++ )); [[ ${line%%$'\t'*} == $key ]] || continue
-      print -rn -- $key >$STATE/$id.target.want
-      $api -XPOST -d "pos($i)" >/dev/null; sleep 0.2
-      [[ $($api "?limit=1" | grep -o '"current":{[^}]*' ) == *"\"text\":\"$key\\t"* ]] && exit 0
-    done
-  done
-  ;;
-
-_prpos)  # _prpos ID: fzf's action that moves the highlight to the pull requests' heading (alt-p: a phone's tab), if any
-  local id=$2 i=0 line
-  [[ -r $STATE/$id.cache ]] || exit 0
-  local -a its=( "${(@0)$(<$STATE/$id.cache)}" )
-  for line in "${(@)its[2,-1]}"; do
-    [[ -n $line ]] || continue
-    (( i++ )); [[ ${line%%$'\t'*} == +pr/ ]] && { print -r -- "pos($i)"; exit 0 }
-  done
-  ;;
-
-_theme)  # _theme: the [...] footer menu: the Pokémon theme on (sprites or text tags) or off, kept in $CONFIG/pokemon
-  local cur=$PK_MODE pick m D=$'\e[90m' G=$'\e[32m' R=$'\e[0m' hdr=" Pokémon theme"
-  local -a acts
-  [[ -n $IROOST_POKEMON ]] && hdr+=" ${D}(IROOST_POKEMON=$IROOST_POKEMON in your shell wins over this)$R"
-  local k lbl mark
-  for m in "sprite"$'\t'"on, with sprites" "text"$'\t'"on, text tags only" "off"$'\t'"off"; do
-    k=${m%%$'\t'*} lbl=${m#*$'\t'} mark="  "
-    [[ $k == $cur ]] && mark="$G●$R "
-    acts+=( "$k"$'\t'"$mark$lbl" )
-  done
-  acts+=( "cancel"$'\t'"${D}cancel$R" )
-  pick=$(print -rl -- $acts | fzf --ansi --layout=reverse --no-input --no-sort --delimiter=$'\t' --with-nth=2 \
-    --info=hidden --gutter=' ' --pointer='▌' --highlight-line --color='header:bold,pointer:yellow,current-fg:bold' \
-    --header=$hdr --header-border=bottom \
-    --bind 'left-click:accept,double-click:accept,right-click:abort,q:abort,esc:abort') || exit 0
-  pick=${pick%%$'\t'*}
-  [[ $pick == (sprite|text|off) ]] || exit 0
-  mkdir -p $CONFIG; print -r -- $pick >$CONFIG/pokemon
-  ;;
-
-_art)  # _art N: cut Pokémon N's art into the cache (curl and ImageMagick; from list_rows, in the background)
+_art)  # _art N: cut Pokémon N's art into the cache (curl and ImageMagick; the panel asks, in the background)
   pk_fetch $2
-  ;;
-
-_pkpreview)  # _pkpreview N: the picker's preview: Pokémon N's sprite, cut now if it is not yet
-  [[ $2 == <1-151> ]] || exit 0
-  local PK_PANEL=pick
-  if _pk_art_lines $2; then print -rl -- $reply
-  else
-    print -rl -- $reply; print -r -- $'\e[90m'"cutting the sprite…"$'\e[0m'
-    [[ -s $PK_ART/${(l:4::0:)2}/meta.json ]] || { $SELF _art $2 </dev/null >/dev/null 2>&1 &! }
-  fi
-  ;;
-
-_pokemon)  # _pokemon ID KEY: choose the session's Pokémon from the 151: type a name or number, enter or click picks
-  local id=$2 key=$3 pn i cur sel
-  split_key $key
-  [[ -n $KP && -n $KS && $KP != +* ]] || exit 0
-  _fname $KS; pn=$STATE/pokemon/$KP/$REPLY
-  [[ -r $pn ]] && cur=$(<$pn)
-  [[ $cur == <1-151> ]] || cur=
-  local -a rows; for (( i = 1; i <= 151; i++ )); do rows+=( "${(l:3::0:)i} $PK_DEX[$i]" ); done
-  sel=$(print -rl -- $rows | fzf --layout=reverse --no-sort --info=inline --prompt="Pokémon for $KS › " \
-    --gutter=' ' --pointer='▌' --highlight-line --color='header:dim,pointer:yellow,current-fg:bold' \
-    ${cur:+--header="now #${(l:3::0:)cur} $PK_DEX[$cur]"} --header-border=bottom \
-    --preview "$SELF _pkpreview {1}" --preview-window=down,5,border-top \
-    ${cur:+"--bind=load:pos($cur)"} --bind 'left-click:accept,double-click:accept,esc:abort') || exit 0
-  sel=${sel%% *}; [[ $sel == <-> ]] || exit 0
-  mkdir -p ${pn:h}; print -rn -- $(( 10#$sel )) >$pn
-  [[ -s $PK_ART/${(l:4::0:)sel}/meta.json ]] || { $SELF _art $(( 10#$sel )) </dev/null >/dev/null 2>&1 &! }
-  ;;
-
-_new)  # _new opus|sonnet|opencode ID KEY [NAME [PROMPT]]: type a name on KEY's profile (or take NAME); starts in the background,
-       # shows it in the viewer; PROMPT is the first message
-  local model=$2 id=$3 p=${4%%/*} name=$5 prompt=$6
-  # Only the machines that answered on the last refresh.
-  local -a all=( ${${(M)${(@0)"$(<$STATE/$id.cache)"}:#[^+/]##/$'\t'*}%%/*} )
-  (( $#all )) || all=( $(profiles) )
-  # IROOST_PICKED: a row's own menu started this, so its profile is the machine; no second question.
-  local given=; [[ -n $IROOST_PICKED && -n $p && -e $PROFILES/$p.conf ]] && given=1
-  [[ -n $p && -e $PROFILES/$p.conf ]] || p=${all[1]}
-  if (( $#all > 1 )) && [[ -z $given ]]; then
-    # Several machines: confirm which one, starting from the highlighted row's.
-    p=$(print -rl -- $p ${all:#$p} | fzf --layout=reverse --prompt="new $model on › " --info=hidden \
-          --gutter=' ' --pointer='▌' --highlight-line --color='pointer:yellow,current-fg:bold' \
-          --header='click a machine · esc cancels' --header-border=bottom \
-          --bind 'left-click:accept,double-click:accept') || exit 0
-  fi
-  [[ -n $p ]] || { print "no profiles yet: iroost profile add — press a key"; read -k1 -s; exit 0 }
-  load $p || { read -k1 -s; exit 0 }
-  # Type a name and press enter, or click a repository. Enter with nothing typed takes the highlighted one.
-  local -a picked
-  [[ -z $name ]] && picked=( "${(@f)$(on "$EXP"'ls -1 "$(exp "$1")" 2>/dev/null' $P_REPOS |
-    fzf --layout=reverse --print-query --prompt="new $model on $p › " --info=hidden --no-sort \
-      --gutter=' ' --pointer='▌' --highlight-line --color='pointer:yellow,current-fg:bold' \
-      --header=$'type a name ↵ or click a repo\nrepos open in their own folder' \
-      --header-border=bottom \
-      --bind 'enter:transform:[ -n {q} ] && echo print-query || echo accept' \
-      --bind 'tab:replace-query,left-click:accept,double-click:accept,esc:abort')}" )
-  [[ -z $name ]] && name=${picked[2]:-${picked[1]}}
-  [[ -z $name ]] && exit 0
-  if [[ $name == *[.:/\|]* ]]; then
-    print -r -- 'session names cannot contain ".", ":", "/" or "|" — press a key'; read -k1 -s; exit 0
-  fi
-  # A name already running (a second agent in the same folder) becomes NAME-2, NAME-3...; start opens them in NAME's folder.
-  name=${$(on 'n=$1 i=1; while tmux has-session -t "=$n" 2>/dev/null; do i=$((i + 1)); n=$1-$i; done; printf %s "$n"' $name):-$name}
-  IROOST_PROMPT=$prompt $SELF start $p $model $name >$STATE/$id.startlog 2>&1 &!
-  # Back to the list as soon as tmux has the session; the viewer shows Claude starting in it.
-  if ! on 'i=0; while [ $i -lt 100 ]; do tmux has-session -t "=$1" 2>/dev/null && exit 0; i=$((i + 1)); sleep 0.1; done; exit 1' $name; then
-    print -r -- "could not start $name:"; cat $STATE/$id.startlog; print "press a key"; read -k1 -s; exit 0
-  fi
-  print -rn -- "$p/$name" >$STATE/$id.hold
-  $SELF _select $id "$p/$name" force
-  # The panel reloads after this returns; then its highlight moves to the new row.
-  $SELF _pos $id $FZF_PORT "$p/$name" >/dev/null 2>&1 &!
-  ;;
-
-_newhere)  # _newhere opus|sonnet|agy|opencode|term ID PROFILE DIR: a new session in DIR, the folder of a session already
-           # running there (named after the folder, then NAME-2...); term is a plain shell, no agent
-  local model=$2 id=$3 p=$4 dir=$5 name
-  [[ -n $p && -n $dir && -e $PROFILES/$p.conf ]] || exit 0
-  load $p || { read -k1 -s; exit 0 }
-  name=${${dir:t}//[.:\/|]/-}; [[ -n $name ]] || name=session
-  name=${$(on 'n=$1 i=1; while tmux has-session -t "=$n" 2>/dev/null; do i=$((i + 1)); n=$1-$i; done; printf %s "$n"' $name):-$name}
-  IROOST_DIR=$dir $SELF start $p $model $name >$STATE/$id.startlog 2>&1 &!
-  if ! on 'i=0; while [ $i -lt 100 ]; do tmux has-session -t "=$1" 2>/dev/null && exit 0; i=$((i + 1)); sleep 0.1; done; exit 1' $name; then
-    print -r -- "could not start $name:"; cat $STATE/$id.startlog; print "press a key"; read -k1 -s; exit 0
-  fi
-  print -rn -- "$p/$name" >$STATE/$id.hold
-  $SELF _select $id "$p/$name" force
-  $SELF _pos $id $FZF_PORT "$p/$name" >/dev/null 2>&1 &!
   ;;
 
 _respawn)  # _respawn ID: open a new viewer pane to the right of the panel
@@ -2455,15 +1636,6 @@ _respawn)  # _respawn ID: open a new viewer pane to the right of the panel
       set v to split (terminal id \"$me\") direction right with configuration cfg
       return id of v" >$STATE/$id.vterm.new
   fi && mv $STATE/$id.vterm.new $STATE/$id.vterm
-  ;;
-
-_unclick)  # _unclick ID PANE: after a row's menu in the tmux layout (see _panel): a button release typed into the
-           # panel, then the menu's reload, sent once fzf has read that release (it drops input while it reloads)
-  tmux -L iroost send-keys -t $3 -l $'\e[<0;1;1m' 2>/dev/null
-  { sleep 0.2
-    curl -s -m 5 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$FZF_PORT" -d "reload(IROOST_CACHED=1 $SELF _list $2)"
-    $SELF _refresh $2 $FZF_PORT again
-  } >/dev/null 2>&1 &!
   ;;
 
 _focus)  # _focus ID: move the keyboard to the viewer (narrow: the viewer alone)
@@ -2516,347 +1688,6 @@ _full)  # _full ID: the viewer alone, so a terminal app's own selection (Termius
   [[ -n $vt && $(mode $2) == tmux ]] && zoom_pane $vt
   ;;
 
-_url)  # _url KEY: the session's Remote Control link
-  split_key $2; [[ -n $KS ]] || exit 0
-  load $KP && on 'tmux show-options -v -t "=$1:" @rc_url 2>/dev/null' $KS
-  ;;
-
-_open_url)  # _open_url KEY: a session's Remote Control link, or a PR
-  local u
-  split_key $2
-  if [[ $KP == +pr ]]; then u=$KS; else u=$($SELF _url $2); fi
-  [[ -n $u ]] && browse $u
-  ;;
-
-_go)  # _go ID KEY: enter and double-click; a session goes to the viewer with the keyboard, a PR opens in the browser
-  split_key $3
-  if [[ $KP == +pr ]]; then [[ -n $KS ]] && browse $KS
-  elif [[ $KP != +* && -n $KS ]]; then $SELF _select $2 $3 force; $SELF _focus $2; fi
-  ;;
-
-_enter)  # _enter ID KEY: enter and double-click transform; a profile/sash header opens its menu, a scroll row scrolls
-  case $3 in
-    +(pr|sess):(up|dn)/)
-      print -r -- "execute-silent($SELF _tap $2 {1} \$FZF_PORT &)" ;;
-    */)
-      if [[ $(mode $2) == tmux && -s $STATE/$2.me ]]; then
-        print -r -- "execute($SELF _menu $2 {1})+execute-silent($SELF _unclick $2 $(<$STATE/$2.me))"
-      else
-        print -r -- "execute($SELF _menu $2 {1})+$(after $2)"
-      fi ;;
-    *)
-      print -r -- "execute-silent($SELF _go $2 {1} &)" ;;
-  esac
-  ;;
-
-_layout)  # _layout ID PORT ACTION [KEY]: Option A live section sash, scrollbar & profile order/gap adjustments
-  local id=$2 port=$3 act=$4 key=$5 cur i sw
-  local -a all
-  layout_load
-  split_key $key
-  case $act in
-    move-up)
-      if [[ $KP == +pr* ]]; then
-        (( L_PR_GAP > 0 )) && (( L_PR_GAP-- ))
-        (( L_PR_MAX < 20 )) && (( L_PR_MAX++ ))
-        layout_save; _fast_reload $id "$port" +pr/
-      elif [[ -n $KP && $KP != +* ]]; then
-        all=( $(profiles) ); L_ORDER=( $all )
-        i=${L_ORDER[(Ie)$KP]}
-        if (( i > 1 )); then
-          sw=$L_ORDER[i-1]; L_ORDER[i-1]=$KP; L_ORDER[i]=$sw
-          layout_save; _fast_reload $id "$port" "$key"
-        fi
-      fi ;;
-    move-down)
-      if [[ $KP == +pr* ]]; then
-        (( L_PR_GAP < 10 )) && (( L_PR_GAP++ ))
-        (( L_PR_MAX > 1 )) && (( L_PR_MAX-- ))
-        layout_save; _fast_reload $id "$port" +pr/
-      elif [[ -n $KP && $KP != +* ]]; then
-        all=( $(profiles) ); L_ORDER=( $all )
-        i=${L_ORDER[(Ie)$KP]}
-        if (( i > 0 && i < $#L_ORDER )); then
-          sw=$L_ORDER[i+1]; L_ORDER[i+1]=$KP; L_ORDER[i]=$sw
-          layout_save; _fast_reload $id "$port" "$key"
-        fi
-      fi ;;
-    gap-inc)
-      if [[ $KP == +pr* ]]; then
-        (( L_PR_MAX < 20 )) && (( L_PR_MAX++ ))
-        layout_save; _fast_reload $id "$port" "$key"
-      elif [[ -n $KP && $KP != +* ]]; then
-        all=( $(profiles) ); L_ORDER=( $all ); i=${L_ORDER[(Ie)$KP]}
-        profile_gap $KP $i; L_GAP[$KP]=$(( REPLY < 8 ? REPLY + 1 : 8 ))
-        layout_save; _fast_reload $id "$port" "$key"
-      fi ;;
-    gap-dec)
-      if [[ $KP == +pr* ]]; then
-        (( L_PR_MAX > 0 )) && (( L_PR_MAX-- ))
-        layout_save; _fast_reload $id "$port" "$key"
-      elif [[ -n $KP && $KP != +* ]]; then
-        all=( $(profiles) ); L_ORDER=( $all ); i=${L_ORDER[(Ie)$KP]}
-        profile_gap $KP $i; L_GAP[$KP]=$(( REPLY > 0 ? REPLY - 1 : 0 ))
-        layout_save; _fast_reload $id "$port" "$key"
-      fi ;;
-    pr-toggle)
-      if (( L_PR_MAX == 0 )); then L_PR_MAX=10; else L_PR_MAX=0; fi
-      layout_save; _fast_reload $id "$port" +pr/ ;;
-    scroll-up)
-      if [[ $KP == +pr* ]] || (( L_SESS_MAX == 0 )); then
-        cur=0; [[ -r $STATE/$id.pscroll ]] && cur=$(<$STATE/$id.pscroll)
-        [[ $cur == <-> ]] || cur=0
-        (( cur > 0 )) && print -rn -- $(( cur - 1 )) >$STATE/$id.pscroll
-      else
-        cur=0; [[ -r $STATE/$id.sscroll ]] && cur=$(<$STATE/$id.sscroll)
-        [[ $cur == <-> ]] || cur=0
-        (( cur > 0 )) && print -rn -- $(( cur - 1 )) >$STATE/$id.sscroll
-      fi
-      _fast_reload $id "$port" ;;
-    scroll-down)
-      if [[ $KP == +pr* ]] || (( L_SESS_MAX == 0 )); then
-        cur=0; [[ -r $STATE/$id.pscroll ]] && cur=$(<$STATE/$id.pscroll)
-        [[ $cur == <-> ]] || cur=0
-        print -rn -- $(( cur + 1 )) >$STATE/$id.pscroll
-      else
-        cur=0; [[ -r $STATE/$id.sscroll ]] && cur=$(<$STATE/$id.sscroll)
-        [[ $cur == <-> ]] || cur=0
-        print -rn -- $(( cur + 1 )) >$STATE/$id.sscroll
-      fi
-      _fast_reload $id "$port" ;;
-  esac
-  ;;
-
-_lmenu)  # _lmenu ID [KEY]: interactive Option A sidebar layout & spacing organizer
-  local id=$2 key=$3 D=$'\e[90m' C=$'\e[36m' G=$'\e[32m' R=$'\e[0m' pick act p i g sc
-  local -a acts all
-  while true; do
-    layout_load
-    all=( $(profiles) ); L_ORDER=( $all )
-    sc="auto-fit"; (( L_SESS_MAX > 0 )) && sc="${L_SESS_MAX} rows"
-    acts=(
-      "prdn"$'\t'"$C↓$R move pull requests down   ${D}(gap ${L_PR_GAP}L, max ${L_PR_MAX} PRs · Alt-↓)$R"
-      "prup"$'\t'"$C↑$R move pull requests up     ${D}(gap ${L_PR_GAP}L, max ${L_PR_MAX} PRs · Alt-↑)$R"
-      "prless"$'\t'"$C-$R fewer visible PR rows     ${D}(now ${L_PR_MAX} · adds scrollbar · -)$R"
-      "prmore"$'\t'"$C+$R more visible PR rows      ${D}(now ${L_PR_MAX} · +)$R"
-      "prtoggle"$'\t'"⊟ $( (( L_PR_MAX == 0 )) && print -n 'expand' || print -n 'collapse' ) pull requests"
-      "sesscap"$'\t'"↕ max visible sessions: $sc ${D}(cycle auto / 3 / 5 / 8)$R"
-    )
-    for (( i = 1; i <= $#all; i++ )); do
-      p=$all[i]; profile_gap $p $i; g=$REPLY
-      (( i > 1 )) && acts+=( "pup:$p"$'\t'"$G↑$R move profile $p up       ${D}(#${i} in sidebar)$R" )
-      (( i < $#all )) && acts+=( "pdn:$p"$'\t'"$G↓$R move profile $p down     ${D}(#${i} in sidebar)$R" )
-      acts+=(
-        "pginc:$p"$'\t'"+ more space above $p      ${D}(now ${g}L)$R"
-        "pgdec:$p"$'\t'"- less space above $p      ${D}(now ${g}L)$R"
-      )
-    done
-    acts+=(
-      "reset"$'\t'"↺ reset layout & spacing to defaults"
-      "done"$'\t'"${D}✓ done$R"
-    )
-    pick=$(print -rl -- $acts | fzf --ansi --layout=reverse --no-input --no-sort --delimiter=$'\t' --with-nth=2 \
-      --info=hidden --gutter=' ' --pointer='▌' --highlight-line --color='header:bold,pointer:yellow,current-fg:bold' \
-      --header=" sidebar layout · PR gap:${L_PR_GAP}L max:${L_PR_MAX} · sessions:$sc" --header-border=bottom \
-      --bind 'left-click:accept,double-click:accept,right-click:abort,q:abort,esc:abort') || break
-    act=${pick%%$'\t'*}
-    case $act in
-      prdn)     $SELF _layout $id - move-down +pr/ ;;
-      prup)     $SELF _layout $id - move-up +pr/ ;;
-      prless)   $SELF _layout $id - gap-dec +pr/ ;;
-      prmore)   $SELF _layout $id - gap-inc +pr/ ;;
-      prtoggle) $SELF _layout $id - pr-toggle +pr/ ;;
-      sesscap)
-        case $L_SESS_MAX in 0) L_SESS_MAX=3 ;; 3) L_SESS_MAX=5 ;; 5) L_SESS_MAX=8 ;; *) L_SESS_MAX=0 ;; esac
-        : >$STATE/$id.sscroll; layout_save ;;
-      pup:*)    $SELF _layout $id - move-up "${act#pup:}/" ;;
-      pdn:*)    $SELF _layout $id - move-down "${act#pdn:}/" ;;
-      pginc:*)  $SELF _layout $id - gap-inc "${act#pginc:}/" ;;
-      pgdec:*)  $SELF _layout $id - gap-dec "${act#pgdec:}/" ;;
-      reset)    rm -f $LAYOUT $STATE/$id.pscroll $STATE/$id.sscroll ;;
-      done|*)   break ;;
-    esac
-  done
-  ;;
-
-_footer)  # _footer ID: fzf's action for a click on the footer (" [≡ menu]  [↻] "). The row's key stays a {1}
-         # that fzf fills in, quoted, when it runs the action: the transform's own text never holds a session's name.
-  # The Spotify block's lines come first (meta: rows, bar row, bar column, bar width, duration ms): a button or the bar.
-  if [[ -s $SPOT/meta && ${FZF_CLICK_FOOTER_LINE:-0} -ge 1 ]]; then
-    local -a sm=( ${=$(<$SPOT/meta)} )
-    if (( FZF_CLICK_FOOTER_LINE <= sm[1] )); then
-      if (( FZF_CLICK_FOOTER_LINE == sm[2] )); then
-        (( FZF_CLICK_FOOTER_COLUMN >= sm[3] && FZF_CLICK_FOOTER_COLUMN < sm[3] + sm[4] )) &&
-          print -r -- "execute-silent($SELF _spotctl seek $(( (FZF_CLICK_FOOTER_COLUMN - sm[3]) * (sm[5] / 1000) / sm[4] )) &)"
-      else
-        case $FZF_CLICK_FOOTER_WORD in
-          ⏮)    print -r -- "execute-silent($SELF _spotctl prev &)" ;;
-          ⏸|▶)  print -r -- "execute-silent($SELF _spotctl playpause &)" ;;
-          ⏭)    print -r -- "execute-silent($SELF _spotctl next &)" ;;
-        esac
-      fi
-      exit 0
-    fi
-  fi
-  if [[ $FZF_CLICK_FOOTER_WORD == (*↻*|*refresh*|*✓*) ]] || (( ${FZF_CLICK_FOOTER_COLUMN:-0} >= 11 )); then
-    print -r -- "execute-silent($SELF _refresh $2 \$FZF_PORT &)"
-  elif [[ $(mode $2) == tmux && -s $STATE/$2.me ]]; then
-    print -r -- "execute($SELF _fmenu $2 {1})+transform($SELF _keysync)+execute-silent($SELF _unclick $2 $(<$STATE/$2.me))"
-  else
-    print -r -- "execute($SELF _fmenu $2 {1})+transform($SELF _keysync)+$(after $2)"
-  fi
-  ;;
-
-_refresh)  # _refresh ID PORT [DELAY|again|tick]: refresh the panel with a live spinner in the footer while machines
-          # answer; each profile shows as soon as its machine does. The only way a panel asks its machines (start, r,
-          # changes, _pos, and _ticker's quiet `tick`: no spinner, no new pull requests, nothing queued).
-  local id=$2 port=$3 delay=$4 cols=${FZF_COLUMNS:-${COLUMNS:-$PANEL_W}} again= tick=
-  [[ $delay == again ]] && again=1 delay=
-  [[ $delay == tick ]] && tick=1 delay=
-  [[ -n $id && -n $port && $port != - ]] || exit 0  # -: the Go panel ran this verb, and refreshes itself
-  rmdir $STATE/$id.rflock(Nms+15) 2>/dev/null
-  # `again`: a refresh already running may have read the machines before this change; it runs once more when done.
-  mkdir $STATE/$id.rflock 2>/dev/null || { [[ -n $again ]] && : >$STATE/$id.rfagain; exit 0 }
-  (
-    local i=0 pid snap
-    local -a api=(curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" "localhost:$port")
-    local -a sp=( ⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏ )
-    trap 'rm -rf $STATE/$id.rflock' EXIT HUP TERM INT
-    [[ -n $delay ]] && sleep $delay
-    [[ -z $again$tick ]] && prs_stale  # a session or profile change does not need new pull requests
-    zmodload zsh/datetime; snap=$EPOCHREALTIME
-    FZF_COLUMNS=$cols collect $id $port &
-    pid=$!
-    while [[ -z $tick ]] && { kill -0 $pid 2>/dev/null || (( i < 8 )) }; do
-      (( i++ ))
-      $api -XPOST -d "transform-footer($(foot_cmd "${sp[$(( (i - 1) % $#sp + 1 ))]} refreshing…"))" >/dev/null 2>&1 || exit 0
-      sleep 0.08
-    done
-    wait $pid 2>/dev/null
-    # The last redraw keeps the states it saw (alerts), unless a newer refresh already kept newer ones.
-    FZF_COLUMNS=$cols publish $id $port $snap
-    if [[ -z $tick ]]; then
-      sleep 0.08
-      $api -XPOST -d "transform-footer($(foot_cmd '✓ refreshed'))" >/dev/null 2>&1
-      sleep 0.6
-      $api -XPOST -d "transform-footer($(foot_cmd))" >/dev/null 2>&1
-    fi
-    # rflock is a directory: rm -f would leave it, and the rerun (exec: no EXIT trap) would find it held and give up.
-    if [[ -e $STATE/$id.rfagain ]]; then rm -rf $STATE/$id.rfagain $STATE/$id.rflock; exec $SELF _refresh $id $port; fi
-  ) >/dev/null 2>&1 &!
-  ;;
-
-_fmenu)  # _fmenu ID KEY: the footer [≡ menu] list, replacing individual footer buttons so narrow panels never clip
-  local id=$2 key=$3 D=$'\e[90m' E=$'\e[31m' R=$'\e[0m' pick act
-  local -a acts=(
-    $'opus\t+ new Opus session          (n)'
-    $'sonnet\t+ new Sonnet session        (s)'
-    $'agy\t+ new Agy session           (a)'
-    $'opencode\t+ new opencode session      (c)'
-    $'term\t+ new terminal (no agent)'
-    $'layout\t⇅ layout: sections & gaps   (l)'
-    $'refresh\t↻ refresh list now          (r)'
-    $'web\t⇄ remote panel in browser   (w)'
-  )
-  if [[ -e $STATE/keylock ]]; then acts+=( $'keylock\t🔓 unlock keyboard shortcuts & typing' )
-  else acts+=( $'keylock\t🔒 lock keyboard shortcuts & typing' ); fi
-  [[ $(mode $id) == tmux ]] && acts+=( $'full\t⤢ full viewer (hide panel)  (f)' )
-  acts+=(
-    "theme"$'\t'"◐ Pokémon theme ($PK_MODE)"
-    $'keys\t? keyboard shortcuts        (?)'
-    "quit"$'\t'"${E}✕ quit panel                (q)$R"
-    "cancel"$'\t'"${D}cancel$R"
-  )
-  pick=$(print -rl -- $acts | fzf --ansi --layout=reverse --no-input --no-sort --delimiter=$'\t' --with-nth=2 \
-    --info=hidden --gutter=' ' --pointer='▌' --highlight-line --color='header:bold,pointer:yellow,current-fg:bold' \
-    --header=' iroost menu' --header-border=bottom \
-    --bind 'left-click:accept,double-click:accept,right-click:abort,q:abort,esc:abort') || exit 0
-  act=${pick%%$'\t'*}
-  case $act in
-    opus|sonnet|agy|opencode|term) $SELF _new $act $id $key ;;
-    layout)  $SELF _lmenu $id $key ;;
-    refresh) $SELF _refresh $id $FZF_PORT 0.25 ;;
-    web)     $SELF _web $id ;;
-    keylock) $SELF _keylock ;;
-    full)    $SELF _full $id ;;
-    theme)   $SELF _theme ;;
-    keys)    $SELF keys; read -k1 -s ;;
-    quit)    $SELF _quit $id ;;
-  esac
-  ;;
-
-_spotpoll)  # _spotpoll ID PORT PANELPID: keep the Spotify block in the footer current while the panel (PANELPID) lives
-  [[ $OSTYPE == darwin* && $IROOST_SPOTIFY != off ]] || exit 0
-  ( local prev cur
-    while kill -0 $4 2>/dev/null && [[ ! -e $STATE/$2.quit ]]; do
-      spot_render
-      cur=$(cat $SPOT/foot $SPOT/meta 2>/dev/null | cksum)
-      # Not during a refresh's spinner: its last frame redraws the footer with the block.
-      if [[ $cur != $prev && ! -e $STATE/$2.rflock ]]; then
-        curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$3" -d "transform-footer($(foot_cmd))" >/dev/null 2>&1 && prev=$cur
-      fi
-      sleep 2
-    done ) >/dev/null 2>&1 &!
-  ;;
-
-_spotctl)  # _spotctl prev|playpause|next|seek SECONDS: from a click on the block; then the block redraws at once
-  [[ $OSTYPE == darwin* ]] && pgrep -x Spotify >/dev/null 2>&1 || exit 0
-  case $2 in
-    prev)      osascript -e 'tell application "Spotify" to previous track' ;;
-    next)      osascript -e 'tell application "Spotify" to next track' ;;
-    playpause) osascript -e 'tell application "Spotify" to playpause' ;;
-    seek)      [[ $3 == <-> ]] && osascript -e "tell application \"Spotify\" to set player position to $3" ;;
-    *) exit 0 ;;
-  esac >/dev/null 2>&1
-  sleep 0.3; spot_render
-  [[ -n $FZF_PORT ]] && curl -sf -m 2 -H "x-api-key: $FZF_API_KEY" -XPOST "localhost:$FZF_PORT" -d "transform-footer($(foot_cmd))" >/dev/null 2>&1
-  ;;
-
-_keyhelp)  # _keyhelp: the ? key: the keys, until a key is pressed
-  $SELF keys; read -k1 -s
-  ;;
-
-_keylock)  # _keylock: toggle the keyboard lock (locked: only the mouse works; the footer [≡ menu] unlocks). It only flips
-            # the flag: fzf applies it itself, through _keysync, once the menu that called this has closed.
-  if [[ -e $STATE/keylock ]]; then rm -f $STATE/keylock; else : >$STATE/keylock; fi
-  ;;
-
-_keysync)  # _keysync: fzf actions (a transform) that make the panel's keys match the lock flag
-  if [[ -e $STATE/keylock ]]; then print -r -- "unbind($KEYLOCK_KEYS)+change-header-label( iroost · 🔒 keys locked )"
-  else print -r -- "rebind($KEYLOCK_KEYS)+change-header-label( iroost )"; fi
-  ;;
-
-_tap)  # _tap ID KEY [PORT]: a left click on a row; a scroll row scrolls its section, and a session shows in the viewer
-       # with the keyboard (narrow: the viewer alone), as enter does; a header or a PR row only takes the highlight
-  case $3 in
-    +pr:up/)   $SELF _layout $2 $4 scroll-up +pr/; exit 0 ;;
-    +pr:dn/)   $SELF _layout $2 $4 scroll-down +pr/; exit 0 ;;
-    +sess:up/) $SELF _layout $2 $4 scroll-up sess; exit 0 ;;
-    +sess:dn/) $SELF _layout $2 $4 scroll-down sess; exit 0 ;;
-  esac
-  case $3 in +*/*|*/) ;; */?*) $SELF _go $2 $3 ;; esac
-  ;;
-
-_kill)  # _kill KEY [ID]: end the session (Claude and its tmux session); with ID, the panel and the viewer then move
-       # to the first session left
-  local id=$3 next= it
-  split_key $2; [[ -n $KS && $KP != +* ]] || exit 0
-  print -rn -- "End ${(qq)KS} on $KP? Claude stops and its tmux session closes. [y/N] "
-  read -q || { print; exit 0 }
-  print
-  [[ -n $id ]] && first_key $id $2 && next=$REPLY
-  # The viewer moves first, so it is never left on a session that is gone.
-  [[ -n $next ]] && $SELF _select $id $next force
-  # The row goes at once (the panel redraws from the trimmed last list); the machine is told in the background, and
-  # the refresh that follows shows what it really has.
-  if [[ -r $STATE/raw-$KP ]]; then
-    local -a rawl=( ${(f)"$(<$STATE/raw-$KP)"} )
-    print -rl -- ${rawl:#$KS$'\037'*} >$STATE/raw-$KP.new && mv -f $STATE/raw-$KP.new $STATE/raw-$KP
-  fi
-  { load $KP && on 'tmux kill-session -t "=$1"' $KS; $SELF _refresh $id $FZF_PORT again } </dev/null >/dev/null 2>&1 &!
-  [[ -n $next ]] && $SELF _pos $id $FZF_PORT $next >/dev/null 2>&1 &!
-  ;;
-
 _tab)  # _tab ID KEY: the session in a new Ghostty tab (in the tmux layout: switch the viewer to it)
   split_key $3; [[ -n $KS && $KP != +* ]] || exit 0
   if [[ $(mode $2) == ghostty ]]; then
@@ -2869,243 +1700,6 @@ _tab)  # _tab ID KEY: the session in a new Ghostty tab (in the tmux layout: swit
   fi
   ;;
 
-_menu)  # _menu ID KEY: the row's menu (right-click, or m): click an action, or move to it and press enter
-  local id=$2 key=$3 D=$'\e[90m' E=$'\e[31m' R=$'\e[0m' head line act new pick pr= cur next=
-  local -a acts  # ACTION<tab>label
-  local name st att age url model dir title branch changed waitfor detail
-  local repo num ptitle purl draft pbranch review checks updated
-  [[ -r $STATE/$id.remote ]] && CLIP_OSC=1  # a browser's panel: its copies go to the browser
-  split_key $key
-  if [[ $KP == +pr && -n $KS ]]; then
-    for line in ${(f)"$(<$STATE/prs)"}; do
-      IFS=$'\037' read -r repo num ptitle purl draft pbranch review checks updated <<<"$line"
-      [[ $purl == $KS ]] && break
-    done
-    [[ $purl == $KS ]] || exit 0
-    head="#$num $ptitle"
-    acts=( $'open\topen in the browser' $'checks\topen its checks' $'files\topen its files' $'copy\tcopy its link' )
-    [[ -n $pbranch ]] && acts+=( $'copybranch\tcopy its branch' )
-    acts+=( $'session\tnew session on '${repo:t} $'review\task Claude to review it' )
-    [[ $checks == (FAILURE|ERROR) ]] && acts+=( $'fix\task Claude to fix the failing checks' $'rerun\tre-run the failed checks' )
-    [[ $draft == true ]] && acts+=( $'ready\tmark it ready for review' )
-    [[ $checks == SUCCESS && $draft != true && $review != (CHANGES_REQUESTED|REVIEW_REQUIRED) ]] &&
-      acts+=( "merge"$'\t'"${E}merge it (squash)…$R" )
-    acts+=( "close"$'\t'"${E}close it…$R" )
-  elif [[ $KP == +pr* ]]; then
-    layout_load
-    head="pull requests · gap ${L_PR_GAP}L · max ${L_PR_MAX}"
-    acts=(
-      $'prdn\t↓ move pull requests section down   (Alt-↓)'
-      $'prup\t↑ move pull requests section up     (Alt-↑)'
-      $'prless\t- fewer visible PR rows (scrollbar) (-)'
-      $'prmore\t+ more visible PR rows              (+)'
-      $'scrolldn\t▼ scroll pull requests down         (])'
-      $'scrollup\t▲ scroll pull requests up           ([)'
-      $'prtoggle\t⊟ collapse / expand pull requests'
-      $'layout\t⇅ full sidebar layout & spacing     (l)'
-      $'all\topen all your pull requests on GitHub'
-      $'refresh\trefresh the list now'
-    )
-  elif [[ -z $KS ]]; then
-    [[ -e $PROFILES/$KP.conf ]] || exit 0
-    layout_load
-    local -a pall=( $(profiles) )
-    profile_gap $KP ${pall[(Ie)$KP]}
-    head="$KP · space above: ${REPLY}L"
-    acts=(
-      $'pup\t↑ move profile up in sidebar        (Alt-↑)'
-      $'pdn\t↓ move profile down in sidebar      (Alt-↓)'
-      $'pginc\t+ add space above this profile      (+)'
-      $'pgdec\t- reduce space above this profile   (-)'
-      $'layout\t⇅ full sidebar layout & spacing     (l)'
-      $'opus\t+ new Opus session here'
-      $'sonnet\t+ new Sonnet session here'
-      $'agy\t+ new Agy session here'
-      $'opencode\t+ new opencode session here'
-      $'term\t+ new terminal session here (no agent)'
-      $'test\ttest this machine'
-      $'edit\tedit this profile…'
-      "remove"$'\t'"${E}remove this profile…$R"
-      $'reload\trefresh'
-    )
-  else
-    load $KP || exit 0
-    for line in ${(f)"$(<$STATE/raw-$KP)"}; do
-      IFS=$'\037' read -r name st att age url model dir title branch changed waitfor detail <<<"$line"
-      [[ $name == $KS ]] && break
-    done
-    [[ $name == $KS ]] || exit 0
-    head=$KS
-    acts=( $'view\tview it here' $'focus\tview it and type in it' )
-    [[ $(mode $id) == ghostty ]] && acts+=( $'tab\topen it in a new Ghostty tab' )
-    [[ -n $url ]] && acts+=( $'rc\topen its Remote Control link' $'copyrc\tcopy its Remote Control link' )
-    # Its pull request: one of yours on the same branch, in a repository named like its folder.
-    if [[ -n $branch && -s $STATE/prs ]]; then
-      for line in "${(@)${(f)"$(<$STATE/prs)"}[2,-1]}"; do
-        IFS=$'\037' read -r repo num ptitle purl draft pbranch review checks updated <<<"$line"
-        [[ $pbranch == $branch && ${repo:t} == ${dir:t} ]] && { pr=$purl; acts+=( $'pr\topen its pull request #'$num ); break }
-      done
-    fi
-    [[ -n $dir ]] && acts+=( $'github\topen its repository on GitHub' )
-    [[ $PK_MODE != off ]] && acts+=( $'pokemon\tchoose its Pokémon' )
-    acts+=( $'attach\tcopy the attach command' )
-    [[ $P_TYPE == local && -n $dir ]] && acts+=( $'folder\topen its folder' )
-    if [[ -n $dir ]]; then
-      acts+=( $'termhere\t+ new terminal in this folder (no agent)' $'opushere\t+ another Opus session in this folder'
-              $'sonnethere\t+ another Sonnet session in this folder' $'agyhere\t+ another Agy session in this folder'
-              $'ochere\t+ another opencode session in this folder' )
-    fi
-    acts+=( $'newterm\tnew terminal on this machine' )
-    acts+=( $'new\tnew session on this machine' $'newagy\tnew Agy session on this machine' $'newoc\tnew opencode session on this machine' )
-    if [[ $st == work ]]; then
-      [[ $model == (opencode|agy) ]] && acts+=( $'esc\tinterrupt it (Esc)' ) || acts+=( $'esc\tinterrupt Claude (Esc)' )
-    fi
-    acts+=( $'rename\trename it' "end"$'\t'"${E}end it: ${${${model:#shell}:#(opencode|agy)}:+stop Claude and }${${(M)model:#(opencode|agy)}:+stop $model and }close its tmux session…$R" )
-  fi
-  acts+=( "cancel"$'\t'"${D}cancel$R" )
-  _cut $head $(( ${COLUMNS:-56} - 3 ))
-  pick=$(print -rl -- $acts | fzf --ansi --layout=reverse --no-input --no-sort --delimiter=$'\t' --with-nth=2 \
-    --info=hidden --gutter=' ' --pointer='▌' --highlight-line --color='header:bold,pointer:yellow,current-fg:bold' \
-    --header=" $REPLY" --header-border=bottom \
-    --bind 'left-click:accept,double-click:accept,right-click:abort,q:abort,esc:abort') || exit 0
-  act=${pick%%$'\t'*}
-  # gh_do WHAT COMMAND...: runs a GitHub change where you can read its answer; the PR list refreshes after it.
-  gh_do() { print -r -- "$1 ..."; shift; "$@" 2>&1; prs_stale; print -n "press a key"; read -k1 -s }
-  case $act in
-    open)  browse $purl ;;
-    checks) browse $purl/checks ;;
-    files) browse $purl/files ;;
-    copy)  clip $purl ;;
-    copybranch) clip $pbranch ;;
-    session) $SELF _new opus $id +pr/ ${repo:t} ;;
-    review) $SELF _new opus $id +pr/ ${repo:t}-pr$num "Review pull request #$num of $repo ($purl). If this folder \
-is not a clone of $repo, clone it first. Check it out with gh pr checkout $num, read the diff and the discussion, \
-and report what you find, most severe first." ;;
-    fix) $SELF _new opus $id +pr/ ${repo:t}-pr$num "The checks of pull request #$num of $repo ($purl) are failing. \
-If this folder is not a clone of $repo, clone it first. Check it out with gh pr checkout $num, find out why with \
-gh pr checks $num, fix it and push." ;;
-    rerun) gh_do "re-running the failed checks of #$num" gh run rerun \
-             "$(gh run list --repo $repo --branch $pbranch --status failure -L 1 --json databaseId -q '.[0].databaseId')" \
-             --failed --repo $repo ;;
-    ready) gh_do "marking #$num ready for review" gh pr ready $num --repo $repo ;;
-    merge) print -rn -- "Merge #$num of $repo (squash)? [y/N] "
-           read -q && { print; gh_do "merging #$num" gh pr merge $num --repo $repo --squash } ;;
-    close) print -rn -- "Close #$num of $repo without merging? [y/N] "
-           read -q && { print; gh_do "closing #$num" gh pr close $num --repo $repo } ;;
-    prdn)     $SELF _layout $id - move-down +pr/ ;;
-    prup)     $SELF _layout $id - move-up +pr/ ;;
-    prless)   $SELF _layout $id - gap-dec +pr/ ;;
-    prmore)   $SELF _layout $id - gap-inc +pr/ ;;
-    scrolldn) $SELF _layout $id - scroll-down +pr/ ;;
-    scrollup) $SELF _layout $id - scroll-up +pr/ ;;
-    prtoggle) $SELF _layout $id - pr-toggle +pr/ ;;
-    pup)      $SELF _layout $id - move-up $key ;;
-    pdn)      $SELF _layout $id - move-down $key ;;
-    pginc)    $SELF _layout $id - gap-inc $key ;;
-    pgdec)    $SELF _layout $id - gap-dec $key ;;
-    layout)   $SELF _lmenu $id $key ;;
-    all)   browse https://github.com/pulls ;;
-    refresh) prs_stale ;;
-    opus|sonnet|agy|opencode|term) IROOST_PICKED=1 $SELF _new $act $id $key ;;
-    test)  $SELF profile test $KP; print -n "press a key"; read -k1 -s ;;
-    edit)  $SELF profile edit $KP; print -n "press a key"; read -k1 -s ;;
-    remove)
-      print -rn -- "Remove profile $KP? Its sessions keep running in tmux; the panel stops listing them. [y/N] "
-      read -q || { print; exit 0 }
-      print
-      # The viewer moves first, to the first session of another profile (or to none), so it never stays on a
-      # session the panel no longer lists.
-      cur=$(<$STATE/$id.target 2>/dev/null)
-      if [[ $cur == $KP/* ]]; then
-        first_key $id ${(M)${${(@0)"$(<$STATE/$id.cache 2>/dev/null)"}%%$'\t'*}:#$KP/*} && next=$REPLY
-        if [[ -n $next ]]; then $SELF _select $id $next force
-        else : >$STATE/$id.target; viewer_detach $id $cur; fi
-      fi
-      $SELF profile remove $KP
-      _seen_lock; rm -rf $STATE/raw-$KP $STATE/seen/$KP $STATE/unread/$KP $STATE/down-$KP; _seen_unlock
-      [[ -n $next ]] && $SELF _pos $id $FZF_PORT $next >/dev/null 2>&1 &! ;;
-    view)  $SELF _select $id $key force ;;
-    focus) $SELF _select $id $key force; $SELF _focus $id ;;
-    tab)   $SELF _tab $id $key ;;
-    pokemon) $SELF _pokemon $id $key ;;
-    rc)    browse $url ;;
-    copyrc) clip $url ;;
-    pr)    browse $pr ;;
-    github)
-      line=$(on 'git -C "$1" remote get-url origin 2>/dev/null' $dir)
-      line=${${line%.git}/#(git@github.com:|ssh:\/\/git@github.com\/)/https://github.com/}
-      [[ $line == https://* ]] && browse $line ;;
-    attach)
-      if [[ $P_TYPE == local ]]; then clip "tmux attach -t =$KS"
-      else clip "ssh ${P_KEY:+-i $P_KEY }${P_PORT:+-p $P_PORT }-t $P_HOST tmux attach -t =$KS"; fi ;;
-    folder) browse $dir ;;
-    new)    IROOST_PICKED=1 $SELF _new opus $id $key ;;
-    newagy) IROOST_PICKED=1 $SELF _new agy $id $key ;;
-    newoc)  IROOST_PICKED=1 $SELF _new opencode $id $key ;;
-    newterm) IROOST_PICKED=1 $SELF _new term $id $key ;;
-    termhere)   $SELF _newhere term $id $KP $dir ;;
-    opushere)   $SELF _newhere opus $id $KP $dir ;;
-    sonnethere) $SELF _newhere sonnet $id $KP $dir ;;
-    agyhere)    $SELF _newhere agy $id $KP $dir ;;
-    ochere)     $SELF _newhere opencode $id $KP $dir ;;
-    # opencode 2.0 stops only on a second Esc within a few seconds.
-    esc)   on 'tmux send-keys -t "=$1:" Escape
-             if [ "$2" = opencode ] || [ "$(tmux show-options -qv -t "=$1:" @iroost_agent)" = opencode ]; then
-               sleep 0.3; tmux send-keys -t "=$1:" Escape; fi' $KS $model ;;
-    rename)
-      read -r "new?Rename $KS to: "
-      [[ -z $new || $new == $KS ]] && exit 0
-      [[ $new == *[.:/\|]* ]] && { print -r -- 'names cannot contain ".", ":", "/" or "|" — press a key'; read -k1 -s; exit 0 }
-      on 'tmux rename-session -t "=$1" "$2"' $KS $new || { print -n "press a key"; read -k1 -s; exit 0 }
-      [[ $(<$STATE/$id.target 2>/dev/null) == $key ]] && print -rn -- "$KP/$new" >$STATE/$id.target &&
-        remote_last $id "$KP/$new"
-      cur=$STATE/$id.target.on
-      [[ -r $cur && $(<$cur) == $key ]] && print -rn -- "$KP/$new" >$cur ;;
-    end)   $SELF _kill $key $id ;;
-  esac
-  ;;
-
-_web)  # _web ID: w and [web]. Off: remote on here (its own allowlist prompt and output). On: copy the URL or the password,
-       # who is connected, rotate, off. A browser's own panel ($STATE/ID.remote) gets the copies, to the browser's
-       # clipboard, and who only: never the switch to the remote it is using.
-  local id=$2 D=$'\e[90m' E=$'\e[31m' R=$'\e[0m' web= n s pick act
-  local -a acts
-  [[ -r $STATE/$id.remote ]] && web=1 CLIP_OSC=1
-  _key() { print -n "press a key"; read -k1 -s }
-  clear  # not the text an earlier action left on this screen
-  if ! _remote_live; then
-    if [[ -n $web ]]; then print "remote is off"; else $SELF remote on; fi
-    _key; exit 0
-  fi
-  zmodload zsh/datetime
-  _remote_browsers $RS[uuid]; n=$REPLY; (( n == 1 )) && s="1 browser" || s="$n browsers"
-  acts=( $'url\tcopy the URL' $'password\tcopy the password' $'who\twho is connected' )
-  [[ -z $web ]] && acts+=( "rotate"$'\t'"${E}rotate the password: logs every browser out…$R" "off"$'\t'"${E}turn it off…$R" )
-  acts+=( "cancel"$'\t'"${D}cancel$R" )
-  _cut "web · on until $(strftime %H:%M $RS[expires]) · $s" $(( ${COLUMNS:-56} - 3 ))
-  pick=$(print -rl -- $acts | fzf --ansi --layout=reverse --no-input --no-sort --delimiter=$'\t' --with-nth=2 \
-    --info=hidden --gutter=' ' --pointer='▌' --highlight-line --color='header:bold,pointer:yellow,current-fg:bold' \
-    --header=" $REPLY" --header-border=bottom \
-    --bind 'left-click:accept,double-click:accept,right-click:abort,q:abort,esc:abort') || exit 0
-  act=${pick%%$'\t'*}
-  clear
-  case $act in
-    url)      clip $RS[url]; print "copied the URL"; sleep 1 ;;
-    password) clip $RS[password]; print "copied the password"; sleep 1 ;;
-    who)      $SELF remote who; _key ;;
-    rotate|off)
-      # Asked again here: never from a browser's panel, whatever called this.
-      if [[ -r $STATE/$id.remote ]]; then print -r -- "not from a browser's panel: $act it on the computer"; _key; exit 0; fi
-      if (( n )); then
-        [[ $act == off ]] && print -rn -- "$s will be logged out. Turn it off? [y/N] " ||
-          print -rn -- "$s will be logged out. Rotate the password? [y/N] "
-        read -q || { print; exit 0 }
-        print
-      fi
-      $SELF remote $act; _key ;;
-  esac
-  ;;
-
 _attach)  # _attach KEY
   split_key $2; load $KP || exit 1
   on -t "$CLIP"'unset TMUX; exec tmux attach -t "=$1"' $KS
@@ -3113,7 +1707,6 @@ _attach)  # _attach KEY
 
 _panel)  # _panel ID
   local id=$2 me
-  rm -f $STATE/$id.quit
   trap '$SELF _quit $id' HUP TERM INT
   printf '\e]2;iroost\a'
   if [[ $(mode $id) == tmux ]]; then
@@ -3130,84 +1723,14 @@ _panel)  # _panel ID
       (( c0 > c1 && c1 > PANEL_W )) && ghostty "perform action \"resize_split:left,$(( (c1 - PANEL_W) * 200 / (c0 - c1) ))\" on (terminal id \"$me\")" >/dev/null
     fi
   fi
-  local S=$SELF
-  # The Go panel (cmd/iroost-panel), when it is built; the fzf panel below otherwise, and with IROOST_PANEL=fzf.
-  if panel_bin $id; then
-    IROOST_SELF=$SELF $REPLY --id $id
-    $SELF _quit $id
-    exit 0
-  fi
-  # A row's menu opens on the right button (IROOST_MENU_BUTTON=left: on the left one, which then also picks the row).
-  local menu="execute($S _menu $id {1})+$(after $id)" button=right-click
-  [[ $MENU_BUTTON == left ]] && button=left-click
-  # fzf runs a footer click on the button's release, and only when it saw that button's press. A click opens the menu
-  # on its press and the menu takes the release, so the next footer click would be lost. In the tmux layout a release
-  # typed into the panel once the menu is gone clears that (_unclick); a Ghostty split cannot be typed into.
-  [[ $(mode $id) == tmux ]] && menu="execute($S _menu $id {1})+execute-silent($S _unclick $id $me)"
-  # A left click on a session's row shows it and moves the keyboard to the viewer (enter's action; narrow: the viewer
-  # alone) instead of only moving the highlight (_tap decides); the arrow keys still only show it. A hidden panel (1 column behind the zoomed viewer) skips the reload a resize otherwise
-  # makes. A row's key ({1}) only ever reaches a command as one argument fzf quotes, never text a shell evaluates: a
-  # session's name can hold "$(...)".
-  local lmenu="execute($S _lmenu $id {1})+$(after $id)"
-  [[ $(mode $id) == tmux ]] && lmenu="execute($S _lmenu $id {1})+execute-silent($S _unclick $id $me)"
-  # Every execute-silent that can take time ends in " &": fzf runs a bound command in its foreground, and after one
-  # second of it fzf leaves raw mode with its screen still up. The terminal then echoes every key and mouse report
-  # as text over the panel, and fzf comes back with mouse reporting off. Nothing but fzf writes to this terminal.
-  # The wheel scrolls the view (fzf's own action, no process per wheel event) and the highlight stays where it is, so
-  # the viewer does not change session under the pointer.
-  # fzf starts every command below with /bin/sh, not $SHELL: a login shell reads its startup files on each key, click
-  # and reload. So the commands are POSIX sh, and what iroost quotes into them is single-quoted ((qq), never (q)).
-  local -a tap=()
-  [[ $button != left-click ]] && tap=( --bind "left-click:execute-silent($S _tap $id {1} \$FZF_PORT &)" )
-  # The ticker and _pos send reloads through fzf's port, which plain --listen refuses; a per-panel key keeps
-  # any other local process from sending commands to it.
-  export FZF_API_KEY=$(openssl rand -hex 16)
-  # A panel that restarts (or a second one) keeps the lock: its start action locks it again.
-  local lockstart=; [[ -e $STATE/keylock ]] && lockstart="+unbind($KEYLOCK_KEYS)+change-header-label( iroost · 🔒 keys locked )"
-  fzf --ansi --read0 --no-input --layout=reverse --no-sort --track --id-nth=1 --with-shell '/bin/sh -c' \
-    --delimiter=$'\t' --with-nth=2 --header-lines=1 \
-    --listen-unsafe --no-scrollbar --info=hidden --pointer='▌' --gutter=' ' --highlight-line \
-    --border=none --header-border=bottom --header-label=' iroost ' \
-    --footer=' [≡ menu]  [↻] ' --footer-border=top \
-    --color='header:dim,footer:yellow,pointer:yellow,current-fg:bold' \
-    --bind "start:reload(IROOST_CACHED=1 $S _list $id)+execute-silent($S _refresh $id \$FZF_PORT)+execute-silent($S _ticker $id \$FZF_PORT)+execute-silent($S _anim $id \$FZF_PORT)+execute-silent($S _spotpoll $id \$FZF_PORT $$)$lockstart" \
-    --bind "resize:transform:[ \$FZF_COLUMNS -gt 2 ] && echo 'reload(IROOST_CACHED=1 $S _list $id)'" $tap \
-    --bind 'scroll-up:offset-up,scroll-down:offset-down' \
-    --bind "focus:execute-silent($S _select $id {1} &)" \
-    --bind "enter:transform:$S _enter $id {1}" \
-    --bind "double-click:transform:$S _enter $id {1}" \
-    --bind "$button:$menu" --bind "m:$menu" \
-    --bind "l:$lmenu" \
-    --bind "alt-up:execute-silent($S _layout $id \$FZF_PORT move-up {1} &)" \
-    --bind "shift-up:execute-silent($S _layout $id \$FZF_PORT move-up {1} &)" \
-    --bind "alt-down:execute-silent($S _layout $id \$FZF_PORT move-down {1} &)" \
-    --bind "shift-down:execute-silent($S _layout $id \$FZF_PORT move-down {1} &)" \
-    --bind "+:execute-silent($S _layout $id \$FZF_PORT gap-inc {1} &)" \
-    --bind "=:execute-silent($S _layout $id \$FZF_PORT gap-inc {1} &)" \
-    --bind "-:execute-silent($S _layout $id \$FZF_PORT gap-dec {1} &)" \
-    --bind "[:execute-silent($S _layout $id \$FZF_PORT scroll-up {1} &)" \
-    --bind "]:execute-silent($S _layout $id \$FZF_PORT scroll-down {1} &)" \
-    --bind "t:execute-silent($S _tab $id {1} &)" \
-    --bind "o:execute-silent($S _open_url {1} &)" \
-    --bind "p:execute($S _pokemon $id {1})+$(after $id)" \
-    --bind "n:execute($S _new opus $id {1})+$(after $id)" \
-    --bind "s:execute($S _new sonnet $id {1})+$(after $id)" \
-    --bind "a:execute($S _new agy $id {1})+$(after $id)" \
-    --bind "c:execute($S _new opencode $id {1})+$(after $id)" \
-    --bind "x:execute($S _kill {1} $id)+$(after $id)" \
-    --bind "w:execute($S _web $id)+$(after $id)" \
-    --bind "f:execute-silent($S _full $id &)" \
-    --bind "alt-s:first" --bind "alt-p:transform($S _prpos $id)" \
-    --bind "r:execute-silent($S _refresh $id \$FZF_PORT &)" \
-    --bind "?:execute($S _keyhelp)" \
-    --bind "q:abort,esc:abort" \
-    --bind "click-footer:transform:$S _footer $id"
+  # The panel is cmd/iroost-panel. Without it there is nothing to draw: say how to get it, and wait to be read.
+  if panel_bin; then IROOST_SELF=$SELF $REPLY --id $id
+  else print -r -- "iroost: $REPLY"; print -r -- "press a key to close"; read -sk1; fi
   # q (or esc) closes the viewer too, so the window closes with the panel.
   $SELF _quit $id
   ;;
 
 _quit)  # _quit ID: close the viewer and, in the tmux layout, the layout itself
-  : >$STATE/$2.quit  # first: this panel's pollers (_spotpoll, _ticker) end, though killing the layout ends us too
   if [[ $(mode $2) == tmux ]]; then
     local tty=$(tmux -L iroost list-clients -t iroost-$2 -F '#{client_tty}' 2>/dev/null | head -1)
     tmux -L iroost kill-session -t iroost-$2 2>/dev/null
@@ -3227,54 +1750,11 @@ _quit)  # _quit ID: close the viewer and, in the tmux layout, the layout itself
   fi
   ;;
 
-keys)
-  cat <<'EOF'
-
-  iroost keys
-
-  click            show that session in the viewer and move the keyboard there
-  ↑ ↓              show that session in the viewer (the keyboard stays in the panel)
-  enter / dbl-click  show it and move the keyboard to the viewer (a PR: open it)
-  right-click / m  the row's menu: links, copy, Claude on a PR, rename, end...
-                   incl. a plain terminal (no agent) or another agent in the same folder
-  now playing      with Spotify's desktop app open and signed in: a block above the footer; click ⏮ ⏸/▶ ⏭, or the bar to seek
-                   (IROOST_SPOTIFY=off hides it)
-  [≡ menu]         the footer menu: lock the keyboard (mouse only), new sessions (agents or a plain terminal), layout, refresh, web, theme, quit
-  l                sidebar layout: move pull requests section, reorder profiles & gaps
-  Alt-↑ / Alt-↓    move highlighted profile or pull requests section up / down
-  + / -            add / reduce space above profile, or grow / shrink pull requests height
-  [ / ]            scroll overflowing sessions or pull requests scrollbar (█/░) up / down
-  r  or [↻]        refresh now with live progress (it also refreshes every 15s)
-  n                new Opus session on the highlighted row's profile
-  s                new Sonnet session (a repository name opens in its folder)
-  a                new Agy session (--dangerously-skip-permissions)
-  c                new opencode session (auto-approve on)
-  t                open the session in a new Ghostty tab
-  o                open its Remote Control link (a PR: the PR) in the browser
-  p                choose its Pokémon (docs/pokemon.md)
-  x                end the session (asks first); the next one shows
-  f                the viewer alone (select text without the panel; tap the yellow bar to return)
-  w                in a browser too: on, copy, who, off
-  q                close the panel and the viewer (the window closes)
-
-  In the viewer: Ctrl-b d leaves a session; Ctrl-C goes to Claude.
-  Narrow window: tap a row; the bottom bar: the panel.
-  Copy: drag over the text, then Ctrl-C (Cmd-C does not reach Claude). Cmd-V pastes.
-  Terminal's own selection: Cmd-R (macOS Terminal) or Shift-drag (Ghostty), then Cmd-C.
-  If the agent exits, its session stays: Enter resumes it.
-
-  glyphs: ▸▹▹ working  ❯ waiting on you  ✓ answered  ✕ exited  · idle  ● a terminal is attached
-          ✱ finished or asking since you last looked
-  the glyphs move in the Go panel (IROOST_MOTION=off stills them); in the fzf panel only with IROOST_MOTION=on,
-  and it then misses some keys and clicks while a session works
-  Pokémon: ! waiting on you  ✓ finished, not looked at yet  zZz idle 3 minutes or more
-  PRs:    ✓ checks passed  ✗ failed or changes requested  ⧗ running or review pending  ◌ draft
-
-  press a key
-EOF
+keys)  # the panel's keys: the legend its ? shows
+  cat ${SELF:h:h}/scripts/keys.txt
   ;;
 
-_notify)  # _notify RECORD...: list_rows' alerts, from a process of its own
+_notify)  # _notify RECORD...: the panel's alerts, from a process of its own
   shift; notify_alerts "$@"
   ;;
 

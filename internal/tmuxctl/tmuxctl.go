@@ -36,3 +36,15 @@ func (l Layout) SetView(id, key, state string) {
 		_, _ = l.Run("refresh-client", "-t", c)
 	}
 }
+
+// Browsers counts the browsers that have remote UUID open: each has a layout marked @iroost_remote UUID.
+func (l Layout) Browsers(uuid string) int {
+	out, _ := l.Run("list-sessions", "-F", "#{session_name} #{@iroost_remote}")
+	n := 0
+	for _, line := range strings.Split(out, "\n") {
+		if _, mark, _ := strings.Cut(line, " "); mark == uuid && uuid != "" {
+			n++
+		}
+	}
+	return n
+}

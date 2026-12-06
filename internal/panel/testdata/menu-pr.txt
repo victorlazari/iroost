@@ -1,0 +1,30 @@
+   #9 a change|
+────────────────────────────────────────────────────────|
+▌ open in the browser                                   |
+  open its checks|
+  open its files|
+  copy its link|
+  copy its branch|
+  new session on api|
+  ask Claude to review it|
+  merge it (squash)…|
+  close it…|
+  cancel|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
