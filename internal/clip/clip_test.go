@@ -64,3 +64,16 @@ func TestTheTerminalIsAskedWithOSC52(t *testing.T) {
 		t.Fatalf("%q", b.String())
 	}
 }
+
+func TestACommandWithNoTerminalCopiesNothingAndDoesNotFail(t *testing.T) {
+	tty := t.TempDir() + "/tty"
+	viaTerminal(tty, "hi") // no such terminal
+	if _, err := os.Stat(tty); err == nil {
+		t.Fatal("a terminal that is not there is not made")
+	}
+	os.WriteFile(tty, nil, 0o600)
+	viaTerminal(tty, "hi")
+	if got, _ := os.ReadFile(tty); string(got) != "\x1b]52;c;aGk=\a" {
+		t.Fatalf("%q", got)
+	}
+}

@@ -41,10 +41,14 @@ func Terminal(tty io.Writer, text string) {
 // Copy copies text with this computer's program, else through the terminal this command runs in.
 func Copy(text string) {
 	has := func(p string) bool { _, err := exec.LookPath(p); return err == nil }
-	if Run(Program(has, os.Getenv), text) {
-		return
+	if !Run(Program(has, os.Getenv), text) {
+		viaTerminal("/dev/tty", text)
 	}
-	if tty, err := os.OpenFile("/dev/tty", os.O_WRONLY, 0); err == nil {
+}
+
+// viaTerminal asks the terminal at path; nothing when there is none (a command with no terminal).
+func viaTerminal(path, text string) {
+	if tty, err := os.OpenFile(path, os.O_WRONLY, 0); err == nil {
 		Terminal(tty, text)
 		tty.Close()
 	}
