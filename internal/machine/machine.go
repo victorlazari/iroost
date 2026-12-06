@@ -39,6 +39,29 @@ func Argv(p profile.Profile, home, script string, args ...string) []string {
 	return append(argv, p.Host, remote)
 }
 
+// TTYArgv is Argv for a script that needs a terminal (tmux attach): over SSH it asks for one.
+func TTYArgv(p profile.Profile, home, script string, args ...string) []string {
+	argv := Argv(p, home, script, args...)
+	if p.Type == profile.Local {
+		return argv
+	}
+	n := len(argv) - 2
+	return append(append(append([]string{}, argv[:n]...), "-t"), argv[n:]...)
+}
+
+// TTY is the command that runs script on the profile's machine on this terminal. The machine may not know this
+// terminal's TERM (xterm-ghostty, say), and tmux needs one it knows. The caller sets its streams and runs it.
+func (h Host) TTY(p profile.Profile, script string, args ...string) *exec.Cmd {
+	argv := TTYArgv(p, h.Home, script, args...)
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Env = withoutTmux(os.Environ())
+	if p.Type == profile.SSH {
+		_ = os.MkdirAll(filepath.Join(h.Home, ".ssh", "cm"), 0o700)
+		cmd.Env = append(cmd.Env, "TERM=xterm-256color")
+	}
+	return cmd
+}
+
 // quote makes s one word for the remote shell.
 func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 

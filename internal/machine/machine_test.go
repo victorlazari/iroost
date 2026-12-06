@@ -60,3 +60,49 @@ func TestRunStopsAMachineThatDoesNotAnswerAndWhatItStarted(t *testing.T) {
 		t.Fatalf("it waited %v for the script's own children", d)
 	}
 }
+
+func TestATerminalScriptAsksSSHForATerminalBeforeTheHost(t *testing.T) {
+	p := profile.Profile{Type: profile.SSH, Host: "u@h", Port: "2222"}
+	got := TTYArgv(p, "/h", "exec tmux attach", "a b")
+	plain := Argv(p, "/h", "exec tmux attach", "a b")
+	n := len(got)
+	if n != len(plain)+1 || got[n-3] != "-t" || got[n-2] != "u@h" || got[n-1] != plain[len(plain)-1] {
+		t.Fatalf("%q", got)
+	}
+	local := profile.Profile{Type: profile.Local}
+	if !reflect.DeepEqual(TTYArgv(local, "/h", "true", "x"), Argv(local, "/h", "true", "x")) {
+		t.Fatal("this computer needs no -t")
+	}
+}
+
+func TestATerminalScriptRunsOnTheCallersStreamsWithoutItsTmux(t *testing.T) {
+	t.Setenv("TMUX", "/tmp/x,1,1")
+	var out strings.Builder
+	h := Host{Home: t.TempDir()}
+	c := h.TTY(profile.Profile{Type: profile.Local}, `printf '%s|%s' "$1" "${TMUX-unset}"; exit 3`, "arg")
+	c.Stdout = &out
+	err := c.Run()
+	if out.String() != "arg|unset" || err == nil {
+		t.Fatalf("%q %v", out.String(), err)
+	}
+}
+
+func TestATerminalOverSSHNamesATermTheMachineKnows(t *testing.T) {
+	t.Setenv("TERM", "xterm-ghostty")
+	c := Host{Home: t.TempDir()}.TTY(profile.Profile{Type: profile.SSH, Host: "u@h"}, "true")
+	term := ""
+	for _, kv := range c.Env {
+		if strings.HasPrefix(kv, "TERM=") {
+			term = kv
+		}
+	}
+	if term != "TERM=xterm-256color" {
+		t.Fatalf("TERM is %q", term)
+	}
+	l := Host{Home: t.TempDir()}.TTY(profile.Profile{Type: profile.Local}, "true")
+	for _, kv := range l.Env {
+		if kv == "TERM=xterm-256color" {
+			t.Fatal("this computer keeps its own TERM")
+		}
+	}
+}

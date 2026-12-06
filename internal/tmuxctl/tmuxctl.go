@@ -1,9 +1,10 @@
 // Package tmuxctl talks to the tmux server that holds iroost's own layouts (`tmux -L iroost`: the panel and the
-// viewer side by side), never to a machine's sessions. Phase 1 only needs the title contract with the browser
-// client; the layout itself (open, _fit, _back) is still zsh.
+// viewer side by side), never to a machine's sessions. It holds the server's name and the title contract with the
+// browser client; the layout itself (open, _fit, _back) is package layout.
 package tmuxctl
 
 import (
+	"os"
 	"os/exec"
 	"strings"
 )
@@ -13,12 +14,23 @@ type Layout struct {
 	Run func(args ...string) (string, error)
 }
 
-func argv(args ...string) []string { return append([]string{"tmux", "-L", "iroost"}, args...) }
+// Socket is the layout server's name: iroost, or what IROOST_TMUX_SOCKET names (a test's own server).
+func Socket(getenv func(string) string) string {
+	if s := getenv("IROOST_TMUX_SOCKET"); s != "" {
+		return s
+	}
+	return "iroost"
+}
 
-// System is the Layout on this computer's `tmux -L iroost` server.
+// Argv is a tmux command on the layout server.
+func Argv(getenv func(string) string, args ...string) []string {
+	return append([]string{"tmux", "-L", Socket(getenv)}, args...)
+}
+
+// System is the Layout on this computer's layout server.
 func System() Layout {
 	return Layout{Run: func(args ...string) (string, error) {
-		a := argv(args...)
+		a := Argv(os.Getenv, args...)
 		out, err := exec.Command(a[0], a[1:]...).Output()
 		return string(out), err
 	}}
