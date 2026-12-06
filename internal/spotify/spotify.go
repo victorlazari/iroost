@@ -73,11 +73,12 @@ end tell`
 
 // whole is the number before a decimal point or comma (AppleScript writes numbers in the system's language).
 func whole(s string) (int, bool) {
-	if i := strings.IndexAny(s, ".,"); i >= 0 {
-		s = s[:i]
-	}
+	s, _, _ = strings.Cut(strings.ReplaceAll(s, ",", "."), ".")
 	n, err := strconv.Atoi(strings.TrimSpace(s))
-	return n, err == nil && n >= 0
+	if err != nil || n < 0 {
+		return 0, false
+	}
+	return n, true
 }
 
 // Parse reads the app's answer; false when it has no track.
@@ -88,10 +89,8 @@ func Parse(out string) (Track, bool) {
 	}
 	t := Track{Playing: f[0] == "playing", Name: f[1], Artist: f[2], Album: f[3], Art: f[6], Volume: -1}
 	t.Pos, _ = whole(f[4])
-	if ms, ok := whole(f[5]); ok && ms > 0 {
-		t.Dur = ms / 1000
-	}
-	t.Dur = max(t.Dur, 1)
+	ms, _ := whole(f[5]) // no number: 0, and a track is never shorter than a second
+	t.Dur = max(ms/1000, 1)
 	if v, ok := whole(f[7]); ok {
 		t.Volume = v
 	}
@@ -197,16 +196,12 @@ func blocks(img image.Image) []string {
 
 func average(img image.Image, r image.Rectangle) [3]uint32 {
 	var sum [3]uint32
-	count := uint32(0)
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
 			cr, cg, cb, _ := img.At(x, y).RGBA()
 			sum[0], sum[1], sum[2] = sum[0]+cr>>8, sum[1]+cg>>8, sum[2]+cb>>8
-			count++
 		}
 	}
-	if count == 0 {
-		return sum
-	}
+	count := uint32(max(r.Dx()*r.Dy(), 1)) // a picture under 8 pixels wide has parts with none
 	return [3]uint32{sum[0] / count, sum[1] / count, sum[2] / count}
 }

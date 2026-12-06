@@ -57,7 +57,7 @@ var _ panel.World = (*Bridge)(nil)
 func New(paths profile.Paths, home, id, self string) *Bridge {
 	return &Bridge{Paths: paths, Home: home, ID: id, Self: self,
 		Runner: machine.Host{Home: home}, Fetch: prs.System().Fetch, Args: processArgs, SetView: tmuxctl.System().SetView,
-		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv, Has: onPath, Player: player(paths.State),
+		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv, Has: onPath, Player: player(runtime.GOOS, os.Getenv("IROOST_SPOTIFY"), paths.State),
 		files: viewer.Files{State: paths.State, ID: id}, seen: alert.Store{Dir: paths.State},
 		prs: prs.Store{Path: filepath.Join(paths.State, "prs")}}
 }
@@ -68,8 +68,8 @@ func onPath(program string) bool {
 }
 
 // player is Spotify on a Mac whose shell does not say IROOST_SPOTIFY=off.
-func player(state string) spotify.Player {
-	if runtime.GOOS != "darwin" || os.Getenv("IROOST_SPOTIFY") == "off" {
+func player(goos, setting, state string) spotify.Player {
+	if goos != "darwin" || setting == "off" {
 		return spotify.Player{}
 	}
 	return spotify.System(filepath.Join(state, "spotify"))

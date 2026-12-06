@@ -87,12 +87,13 @@ type fakeWorld struct {
 	remote    Remote
 
 	// The Pokémon theme and Spotify.
-	pets    Pets
-	petAsks []bool // each Pets call: was it a refresh's
-	chosen  []string
-	sprites map[int][]string
-	music   *render.Music
-	played  []string
+	pets      Pets
+	petAsks   []bool // each Pets call: was it a refresh's
+	chosen    []string
+	sprites   map[int][]string
+	music     *render.Music
+	musicAsks int
+	played    []string
 }
 
 var scriptNames = map[string]string{scripts.Exp + scripts.Repos: "repos", scripts.Rename: "rename", scripts.Interrupt: "interrupt",
@@ -162,6 +163,7 @@ func (w *fakeWorld) SetPokemon(profile, session string, n int) {
 }
 func (w *fakeWorld) Sprites() map[int][]string { return w.sprites }
 func (w *fakeWorld) Music(context.Context) *render.Music {
+	w.musicAsks++
 	if w.music == nil {
 		return nil
 	}

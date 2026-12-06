@@ -196,3 +196,39 @@ func TestGetReadsThePageAndRefusesAnError(t *testing.T) {
 		t.Error("an address that is not one: no error")
 	}
 }
+
+func TestAVolumeOfZeroIsKnownAndANegativeNumberIsNone(t *testing.T) {
+	tr, _ := Parse("paused\x1fA\x1fB\x1fC\x1f0\x1f999\x1f\x1f0")
+	if tr.Volume != 0 || tr.Pos != 0 || tr.Dur != 1 {
+		t.Errorf("muted, at the start, under a second long: %+v", tr)
+	}
+	tr, _ = Parse("paused\x1fA\x1fB\x1fC\x1f-3\x1f-5000\x1f\x1f-1")
+	if tr.Volume != -1 || tr.Pos != 0 || tr.Dur != 1 {
+		t.Errorf("negative numbers are no numbers: %+v", tr)
+	}
+}
+
+func TestACellOfTheCoverIsTwoRowsOfThePicture(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 8, 8))
+	for y := range 8 {
+		for x := range 8 {
+			img.Set(x, y, color.RGBA{uint8(y * 10), uint8(x), 0, 255})
+		}
+	}
+	lines := blocks(img)
+	if want := "\x1b[38;2;0;0;0;48;2;10;0;0m▀\x1b[38;2;0;1;0;48;2;10;1;0m▀"; !strings.HasPrefix(lines[0], want) {
+		t.Errorf("the first line is rows 0 over 1: %q", lines[0])
+	}
+	if want := "\x1b[38;2;60;0;0;48;2;70;0;0m▀"; !strings.HasPrefix(lines[3], want) {
+		t.Errorf("the last line is rows 6 over 7: %q", lines[3])
+	}
+}
+
+func TestAPictureSmallerThanTheCoverStillDraws(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 2, 2))
+	img.Set(0, 0, color.RGBA{200, 100, 50, 255})
+	lines := blocks(img)
+	if len(lines) != 4 || !strings.Contains(lines[0], "38;2;0;0;0;48;2;0;0;0") || !strings.Contains(lines[1], "48;2;200;100;50") {
+		t.Errorf("parts with no pixel are black, the others their color: %q", lines)
+	}
+}

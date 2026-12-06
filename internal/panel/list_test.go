@@ -38,6 +38,9 @@ func TestListAsksEveryMachineOnceAndKeepsADownMachinesLastRows(t *testing.T) {
 	if strings.Join(w.scans, ",") != "fx,srv" && strings.Join(w.scans, ",") != "srv,fx" {
 		t.Fatalf("scans %v", w.scans)
 	}
+	if strings.Join(w.kept, ",") != "fx,srv" || w.keptFailed[0] || !w.keptFailed[1] {
+		t.Fatalf("srv did not answer, fx did: kept %v, failed %v", w.kept, w.keptFailed)
+	}
 	if len(w.kept) != 2 || len(w.petAsks) != 1 || w.petAsks[0] {
 		t.Fatalf("the answers are kept for the panels; nothing is cut for a listing: kept %v, pets %v", w.kept, w.petAsks)
 	}

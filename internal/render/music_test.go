@@ -123,3 +123,67 @@ func TestTheBarFillsWithTheTrack(t *testing.T) {
 		}
 	}
 }
+
+func TestACoverNeedsFortyColumns(t *testing.T) {
+	if MusicLines(40, playing()) != 5 {
+		t.Error("40 columns: the cover fits")
+	}
+}
+
+func TestTheBlockShowsAMutedVolumeAndNeverANegativePosition(t *testing.T) {
+	mu := playing()
+	mu.Volume, mu.Pos = 0, -5
+	b := mu.layout(56)
+	if got := ansi.Strip(b.lines[3]); !strings.HasSuffix(got, " vol 0%") {
+		t.Errorf("%q", got)
+	}
+	if got := ansi.Strip(b.lines[4]); !strings.HasPrefix(got, "   0:00 ") {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestTheBlockCutsLongNamesToTheRoomBesideTheCover(t *testing.T) {
+	mu := playing()
+	long := strings.Repeat("abcdefghij", 6)
+	mu.Name, mu.Artist, mu.Album = long, long, long
+	b := mu.layout(56) // 52 columns: 3 of gutter, 8 of cover, a space, then 40
+	want := []string{
+		"   11111111 ♪ " + long[:37] + "…",
+		"   22222222 " + long[:39] + "…",
+		"   33333333 " + long[:39] + "…",
+	}
+	for i, w := range want {
+		if got := ansi.Strip(b.lines[i]); got != w {
+			t.Errorf("line %d\n got %q\nwant %q", i, got, w)
+		}
+	}
+}
+
+func TestAButtonTakesACellToEachSide(t *testing.T) {
+	b := playing().layout(56)
+	for x, want := range map[int]MusicPart{b.prev - 1: MusicPrev, b.prev + 1: MusicPrev, b.play - 1: MusicPlay, b.play + 1: MusicPlay,
+		b.next - 1: MusicNext, b.next + 1: MusicNext, b.prev - 2: NotMusic, b.next + 2: NotMusic} {
+		if got, secs := b.hit(x, b.buttons); got != want || secs != 0 {
+			t.Errorf("column %d: %v %d, want %v", x, got, secs, want)
+		}
+	}
+}
+
+func TestClicksOnTheShortBlock(t *testing.T) {
+	mu := playing()
+	mu.Cover = nil
+	f := Build(fixture()).Frame(View{Width: 56, Height: 34, Music: mu}) // title 30, bar 31, buttons 32, menu 33
+	b := mu.layout(56)
+	if part, secs := f.Music(b.barAt+b.barW/2, 31); part != MusicSeek || secs != 159 {
+		t.Errorf("the bar's middle: %v %d", part, secs)
+	}
+	if part, _ := f.Music(b.play, 32); part != MusicPlay {
+		t.Errorf("the play button: %v", part)
+	}
+	if part, secs := f.Music(b.play, 30); part != NotMusic || secs != 0 {
+		t.Errorf("the title: %v %d", part, secs)
+	}
+	if part, _ := f.Music(b.barAt+b.barW-1, 32); part != NotMusic {
+		t.Errorf("under the bar is no bar: %v", part)
+	}
+}

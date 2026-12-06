@@ -112,10 +112,8 @@ func (o Overlay) Frame(width, height int) OverlayFrame {
 	for _, l := range bottom {
 		add(l, -1)
 	}
-	for len(f.Lines) < height {
-		add("", -1)
-	}
-	f.Lines, f.rows = f.Lines[:max(height, 0)], f.rows[:max(height, 0)]
+	n := max(height, 0) // a window too short for the top and the preview loses the end
+	f.Lines, f.rows = f.Lines[:n], f.rows[:n]
 	return f
 }
 

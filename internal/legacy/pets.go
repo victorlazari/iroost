@@ -4,7 +4,6 @@ import (
 	"context"
 	"path/filepath"
 	"strconv"
-	"syscall"
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
@@ -111,10 +110,9 @@ func (b *Bridge) sprite(p *panel.Pets, art pokemon.Art, n int) {
 	if p.Pictures == nil {
 		return
 	}
-	for _, sleeping := range []bool{false, true} {
-		if id, png := art.Picture(n, sleeping); id != 0 {
-			p.Pictures[id] = png
-		}
+	for _, sleeping := range []bool{false, true} { // it is cut: both are there, the sleeping one maybe the awake one
+		id, png := art.Picture(n, sleeping)
+		p.Pictures[id] = png
 	}
 }
 
@@ -122,7 +120,7 @@ func (b *Bridge) sprite(p *panel.Pets, art pokemon.Art, n int) {
 // own lock, so asking twice cuts once.
 func (b *Bridge) cut(n int) {
 	c := b.verb("_art", strconv.Itoa(n))
-	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	detach(c)
 	go func() { _ = c.Run() }()
 }
 

@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -208,12 +209,8 @@ func (m *Model) rebuild() tea.Cmd {
 
 // find is the listed row with that key.
 func (m Model) find(key string) (int, bool) {
-	for i, it := range m.list.Items {
-		if it.Key == key && key != "" {
-			return i, true
-		}
-	}
-	return 0, false
+	i := slices.IndexFunc(m.list.Items, func(it render.Item) bool { return it.Key == key && key != "" })
+	return i, i >= 0
 }
 
 // highlight finds the highlighted row again in a new list. When it is gone (its session ended), the highlight

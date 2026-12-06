@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -268,7 +269,7 @@ func TestRemoteReadsTheSessionFileAndCountsTheBrowsers(t *testing.T) {
 	f.put(t, "remote/session", "uuid=abc-1\ngwpid=4242\nurl=https://m.ts.net/abc-1/\npassword=pw\nexpires=1767375000\n")
 	f.Args = func(int) string { return "/x/iroost-remote-gw --ttl 8h --base /abc-1/ --listen x" }
 	got := f.Remote()
-	if !got.On || got.URL != "https://m.ts.net/abc-1/" || got.Password != "pw" || got.Browsers != 5 || got.Expires.Unix() != 1767375000 || got.Allow != "me@example.com" {
+	if !got.On || got.URL != "https://m.ts.net/abc-1/" || got.Password != "pw" || got.Browsers != 5 || !got.Expires.Equal(time.Unix(1767375000, 0)) || got.Allow != "me@example.com" {
 		t.Fatalf("on: %+v", got)
 	}
 }
@@ -358,4 +359,49 @@ func TestBrowseOpensWithTheDesktopsOpener(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("nothing was opened")
+}
+
+func TestCopyGivesTheClipboardProgramItsArguments(t *testing.T) {
+	f, _ := stubbed(t)
+	dir := t.TempDir()
+	got := filepath.Join(dir, "args")
+	if err := os.WriteFile(filepath.Join(dir, "xclip"), []byte("#!/bin/sh\necho \"$*\" >"+got+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("DISPLAY", ":0")
+	if !f.Copy("x") {
+		t.Fatal("xclip is there")
+	}
+	if b, _ := os.ReadFile(got); string(b) != "-selection clipboard\n" {
+		t.Fatalf("%q", b)
+	}
+}
+
+func TestTheOpenerIsTheDesktops(t *testing.T) {
+	if opener("darwin") != "open" || opener("linux") != "xdg-open" {
+		t.Fatalf("%q %q", opener("darwin"), opener("linux"))
+	}
+}
+
+func TestADetachedCommandLeadsItsOwnSession(t *testing.T) {
+	c := exec.Command("/bin/sh", "-c", "echo $$; ps -o pgid= -p $$; :")
+	detach(c)
+	out, err := c.Output()
+	f := strings.Fields(string(out))
+	if err != nil || len(f) != 2 || f[0] != f[1] {
+		t.Fatalf("its process group is its own: %q %v", out, err)
+	}
+}
+
+func TestSpotifyIsAskedOnlyOnAMacThatDidNotTurnItOff(t *testing.T) {
+	if p := player("darwin", "", "/state"); p.Dir != "/state/spotify" || p.Run == nil {
+		t.Fatalf("%+v", p)
+	}
+	for _, c := range [][2]string{{"linux", ""}, {"darwin", "off"}, {"linux", "off"}} {
+		if p := player(c[0], c[1], "/state"); p.Dir != "" || p.Run != nil {
+			t.Fatalf("%v: %+v", c, p)
+		}
+	}
 }

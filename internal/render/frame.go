@@ -1,6 +1,7 @@
 package render
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -188,7 +189,7 @@ func (l List) Frame(v View) Frame {
 func (l List) window(offset, height int, emit func(item, i int, ln Line)) {
 	n := 0
 	for i, it := range l.Items {
-		lines := append(make([]Line, it.Gap, it.Gap+len(it.Lines)), it.Lines...)
+		lines := slices.Concat(make([]Line, it.Gap), it.Lines)
 		for j, ln := range lines {
 			if n >= offset && n < offset+height {
 				emit(i, j-it.Gap, ln)
@@ -223,8 +224,5 @@ func (f Frame) Footer(x, y int) FooterPart {
 // Music says what a click at column x of screen line y hits on the music's block, and for its bar the second of the
 // track that column stands for.
 func (f Frame) Music(x, y int) (MusicPart, int) {
-	if line := y - f.musicY; f.musicY > 0 && line >= 0 && line < len(f.music.lines) && y < len(f.Lines) {
-		return f.music.hit(x, line)
-	}
-	return NotMusic, 0
+	return f.music.hit(x, y-f.musicY) // no music: a block with no bar and no buttons, so nothing to hit
 }

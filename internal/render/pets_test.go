@@ -179,3 +179,17 @@ func TestPrintCanKeepToThePullRequests(t *testing.T) {
 		t.Fatal("no pull requests, nothing to print")
 	}
 }
+
+func TestPrintOfThePullRequestsDropsOnlyTheGapAboveTheFirst(t *testing.T) {
+	l := List{Summary: "s", Items: []Item{
+		{Key: "fx/api", Gap: 1, Lines: []Line{{{"session", Plain}}}},
+		{Key: "+pr/1", Gap: 2, Lines: []Line{{{"one", Plain}}}},
+		{Key: "+pr/2", Gap: 1, Lines: []Line{{{"two", Plain}}}},
+	}}
+	if got := ansi.Strip(l.Print(true)); got != "one\n\ntwo\n" {
+		t.Errorf("%q", got)
+	}
+	if got := ansi.Strip(l.Print(false)); got != "s\n\nsession\n\n\none\n\ntwo\n" {
+		t.Errorf("%q", got)
+	}
+}

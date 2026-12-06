@@ -47,7 +47,7 @@ func (b *Bridge) Start(ctx context.Context, s panel.Start) (key, log string, err
 	c := b.verb("start", s.Profile.Name, s.Model, name)
 	c.Env = append(os.Environ(), "IROOST_PROMPT="+s.Prompt, "IROOST_DIR="+s.Dir)
 	c.Stdout, c.Stderr = out, out
-	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // it outlives a panel that closes
+	detach(c)
 	if err := c.Start(); err != nil {
 		return "", err.Error(), err
 	}
@@ -131,15 +131,20 @@ func (b *Bridge) Edit(name string) *exec.Cmd {
 
 // Browse opens a link, or a folder, with the desktop's opener.
 func (b *Bridge) Browse(url string) {
-	opener := "xdg-open"
-	if runtime.GOOS == "darwin" {
-		opener = "open"
-	}
-	c := exec.Command(opener, url)
-	if c.Start() == nil {
-		go func() { _ = c.Wait() }()
-	}
+	c := exec.Command(opener(runtime.GOOS), url)
+	go func() { _ = c.Run() }()
 }
+
+func opener(goos string) string {
+	if goos == "darwin" {
+		return "open"
+	}
+	return "xdg-open"
+}
+
+// detach gives a command its own session: it outlives a panel that closes, and a signal to the panel's terminal
+// does not reach it.
+func detach(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
 // clipboard is the program that copies its input on this computer, or none.
 func clipboard(has func(string) bool, getenv func(string) string) []string {

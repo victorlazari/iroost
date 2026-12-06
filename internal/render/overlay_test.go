@@ -107,3 +107,74 @@ func TestOverlayKeepsWhatIsTypedInSightWhenTheLineIsLongerThanTheWindow(t *testi
 		t.Fatalf("a line that fits is not cut: %q", got)
 	}
 }
+
+func TestOverlayCutsTheStartOfATypedLineOneCellTooLong(t *testing.T) {
+	o := Overlay{Input: true, Prompt: "exactly 18 cells: "} // with the gutter and the cursor: 21
+	if got := ansi.Strip(o.Frame(20, 3).Lines[0]); got != "…exactly 18 cells:  " {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestOverlayTextStartsAtItsFirstLineAndWrapsInTheNarrowestWindow(t *testing.T) {
+	o := Overlay{Body: []string{"one", "two", "three"}}
+	for _, scroll := range []int{0, -3} {
+		o.Scroll = scroll
+		if got := ansi.Strip(o.Frame(20, 4).Lines[1]); got != "  one" {
+			t.Errorf("scroll %d: the first line is %q", scroll, got)
+		}
+	}
+	if got := (Overlay{Body: []string{"ab"}}).body(1); len(got) != 2 {
+		t.Errorf("a window one cell wide still wraps: %q", got)
+	}
+}
+
+func TestOverlayMaxScroll(t *testing.T) {
+	o := Overlay{Body: []string{"one", "two", "three"}}
+	if got := o.MaxScroll(20, 4); got != 0 {
+		t.Errorf("text that fits does not scroll: %d", got)
+	}
+	if got := o.MaxScroll(20, 3); got != 1 {
+		t.Errorf("three lines in two: %d", got)
+	}
+	if got := o.MaxScroll(20, 0); got != 3 {
+		t.Errorf("no room at all: every line is out of sight, got %d", got)
+	}
+}
+
+func TestOverlayOnlyAChoicesLineIsAChoice(t *testing.T) {
+	o := Overlay{Body: []string{"text"}, Choices: []Choice{{ID: "a", Line: Line{{"a", Plain}}}, {ID: "b", Line: Line{{"b", Plain}}}},
+		Preview: []string{"p1", "p2"}}
+	f := o.Frame(20, 8) // rule, text, a, b, 1 blank, rule, p1, p2
+	for y, want := range []int{-1, -1, 0, 1, -1, -1, -1, -1} {
+		i, ok := f.ChoiceAt(y)
+		if ok != (want >= 0) || (ok && i != want) {
+			t.Errorf("line %d (%q): choice %d %v, want %d", y, ansi.Strip(f.Lines[y]), i, ok, want)
+		}
+	}
+}
+
+func TestOverlayAFullListLeavesThePreviewItsLines(t *testing.T) {
+	var o Overlay
+	for i := range 9 {
+		o.Choices = append(o.Choices, Choice{ID: string(rune('a' + i)), Line: Line{{string(rune('a' + i)), Plain}}})
+	}
+	o.Preview = []string{"p1", "p2"}
+	f := o.Frame(20, 6) // rule, 2 choices, rule, p1, p2
+	if got := otext(f); !strings.HasSuffix(got, "  p1|\n  p2|\n") || strings.Count(got, strings.Repeat("─", 20)) != 2 {
+		t.Errorf("%q", got)
+	}
+}
+
+func TestAtReadsALinesRecord(t *testing.T) {
+	rows := []int{3, -1, 0}
+	for y, want := range map[int]int{0: 3, 2: 0} {
+		if i, ok := at(rows, y); !ok || i != want {
+			t.Errorf("line %d: %d %v, want %d", y, i, ok, want)
+		}
+	}
+	for _, y := range []int{-1, 1, 3} {
+		if i, ok := at(rows, y); ok || i != 0 {
+			t.Errorf("line %d draws nothing to click: %d %v", y, i, ok)
+		}
+	}
+}

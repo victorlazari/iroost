@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -207,5 +208,41 @@ func TestTheSnapshotIsWhatTheGatewayReads(t *testing.T) {
 	}
 	if left, _ := filepath.Glob(path + ".*"); len(left) != 0 {
 		t.Fatalf("left behind: %v", left)
+	}
+}
+
+func TestWithEveryPokemonTakenASessionGetsItsHashs(t *testing.T) {
+	s := Store{Dir: t.TempDir()}
+	for n := 1; n <= Count; n++ {
+		s.Set("zoo", "s"+strconv.Itoa(n), n)
+	}
+	want := int(cksum([]byte("fx/api"))%Count) + 1
+	if got := s.Number("fx", "api"); got != want {
+		t.Errorf("got %d, want %d", got, want)
+	}
+}
+
+func TestAnEmptyPictureIsNoPictureAndAOneByteOneIs(t *testing.T) {
+	dir := t.TempDir()
+	a := Art{Dir: dir}
+	os.MkdirAll(filepath.Join(dir, "0007"), 0o755)
+	os.WriteFile(filepath.Join(dir, "0007", "term.png"), nil, 0o644)
+	if id, _ := a.Picture(7, false); id != 0 || a.Cut(7) {
+		t.Error("an empty term.png (a cut that was interrupted) is not a picture")
+	}
+	os.WriteFile(filepath.Join(dir, "0007", "term.png"), []byte("p"), 0o644)
+	os.WriteFile(filepath.Join(dir, "0007", "term-sleep.png"), nil, 0o644)
+	if id, png := a.Picture(7, true); id != 7 || string(png) != "p" || !a.Cut(7) {
+		t.Errorf("an empty sleeping picture: the awake one, got %d %q", id, png)
+	}
+	os.WriteFile(filepath.Join(dir, "0007", "term-sleep.png"), []byte("z"), 0o644)
+	if id, png := a.Picture(7, true); id != 207 || string(png) != "z" {
+		t.Errorf("got %d %q", id, png)
+	}
+}
+
+func TestAPictureOfOneChunkSaysNoMoreFollows(t *testing.T) {
+	if got, want := Transmit(7, []byte("png")), "\x1b_Ga=T,f=100,t=d,i=7,U=1,c=10,r=3,q=2,m=0;cG5n\x1b\\"; got != want {
+		t.Errorf("%q", got)
 	}
 }

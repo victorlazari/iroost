@@ -64,7 +64,7 @@ func settings(args []string, getenv func(string) string) (config, error) {
 	lines, _ := strconv.Atoi(getenv("IROOST_WHEEL_LINES")) // not a number: 0
 	c.options = panel.Options{ID: *id, Motion: getenv("IROOST_MOTION") != "off", PRs: prs,
 		MenuLeft: getenv("IROOST_MENU_BUTTON") == "left", WheelLines: max(lines, 1),
-		Music: runtime.GOOS == "darwin" && getenv("IROOST_SPOTIFY") != "off"}
+		Music: music(runtime.GOOS, getenv("IROOST_SPOTIFY"))}
 	return c, nil
 }
 
@@ -91,6 +91,9 @@ func start(c config) error {
 	_, err := tea.NewProgram(panel.New(world, c.options), programOptions(world.Pictures())...).Run()
 	return err
 }
+
+// music: the now-playing block asks Spotify through AppleScript, so only a Mac has it.
+func music(goos, setting string) bool { return goos == "darwin" && setting != "off" }
 
 func printList(out io.Writer, world panel.World, c config) error {
 	_, err := io.WriteString(out, panel.List(context.Background(), world, *c.list).Print(c.prsOnly))

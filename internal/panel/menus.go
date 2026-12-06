@@ -99,13 +99,14 @@ func (m *Model) themeMenu() tea.Cmd {
 }
 
 // layoutMenu is l: the sidebar's sections, order and spacing. It stays open, on the same line, until done.
-func (m *Model) layoutMenu() tea.Cmd { m.openLayout("prdn", 0); return nil }
+func (m *Model) layoutMenu() tea.Cmd { m.openLayout("prdn"); return nil }
 
-// openLayout opens it with the highlight on line at, or on the line that took its place.
-func (m *Model) openLayout(at string, line int) {
+// openLayout opens it with the highlight on line at, or on the line that took its place (the one the last menu
+// was left on).
+func (m *Model) openLayout(at string) {
 	l := m.layout
 	cap := "auto-fit"
-	if l.SessMax > 0 {
+	if l.SessMax != 0 {
 		cap = fmt.Sprintf("%d rows", l.SessMax)
 	}
 	fold := "collapse"
@@ -138,7 +139,7 @@ func (m *Model) openLayout(at string, line int) {
 	}
 	c = append(c, plain("reset", "↺ reset layout & spacing to defaults"), styled("done", "✓ done", render.Dim))
 	m.menu(fmt.Sprintf("sidebar layout · PR gap:%dL max:%d · sessions:%s", l.PRGap, l.PRMax, cap), c, (*Model).layoutAct)
-	m.ov.move(line)
+	m.ov.move(m.ovLine)
 	m.ov.highlight(at)
 }
 
@@ -150,12 +151,9 @@ func (m *Model) layoutAct(act string) tea.Cmd {
 		return nil
 	}
 	what, prof, _ := strings.Cut(act, ":")
-	changed := true
-	if step, ok := layoutSteps[what]; ok {
-		changed = step(m, prof)
-	}
-	cmd := m.arrange(changed)
-	m.openLayout(act, m.ovLine)
+	step, ok := layoutSteps[what]
+	cmd := m.arrange(ok && step(m, prof))
+	m.openLayout(act)
 	return cmd
 }
 

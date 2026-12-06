@@ -92,7 +92,10 @@ func (s Store) Number(profile, session string) int {
 	}
 	taken := s.taken()
 	n := int(cksum([]byte(profile+"/"+session))%Count) + 1
-	for i := 0; i < Count && taken[n]; i++ {
+	for range Count { // every one taken: the hash's own
+		if !taken[n] {
+			break
+		}
 		n = n%Count + 1
 	}
 	s.Set(profile, session, n)
@@ -162,8 +165,8 @@ func (a Art) file(n int, name string) string {
 
 // Cut reports whether Pokémon n's art is there.
 func (a Art) Cut(n int) bool {
-	st, err := os.Stat(a.file(n, "term.png"))
-	return err == nil && st.Size() > 0
+	id, _ := a.Picture(n, false)
+	return id != 0
 }
 
 // Lines is a sprite's height on a card, and Cells its width.
@@ -190,12 +193,12 @@ const SleepIDs = 200
 // with no sleeping picture sleeps with its eyes open.
 func (a Art) Picture(n int, sleeping bool) (id int, png []byte) {
 	if sleeping {
-		if b, err := os.ReadFile(a.file(n, "term-sleep.png")); err == nil && len(b) > 0 {
+		if b, _ := os.ReadFile(a.file(n, "term-sleep.png")); len(b) > 0 {
 			return n + SleepIDs, b
 		}
 	}
-	b, err := os.ReadFile(a.file(n, "term.png"))
-	if err != nil || len(b) == 0 {
+	b, _ := os.ReadFile(a.file(n, "term.png"))
+	if len(b) == 0 {
 		return 0, nil
 	}
 	return n, b

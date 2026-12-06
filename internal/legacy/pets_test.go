@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
@@ -94,9 +95,10 @@ func TestSpritesComeWithTheirBlocksAndPictures(t *testing.T) {
 	f.env(map[string]string{"TERM_PROGRAM": "ghostty"}, "curl", "magick")
 	f.put(t, "pokemon/fx/api", "25")
 	f.put(t, "pokemon/fx/web", "143")
-	f.art(t, "0025", "term.ans", "term-sleep.ans", "term.png", "term-sleep.png")
+	f.art(t, "0025", "term.ans", "term.png", "term-sleep.png")
+	f.put(t, "pokemon-art/0025/term-sleep.ans", "z\nz\nz\n")
 	p := f.Pets(petRows(), nil, true)
-	if got := p.Blocks[25]; strings.Join(got.Awake, "") != "123" || strings.Join(got.Asleep, "") != "123" {
+	if got := p.Blocks[25]; strings.Join(got.Awake, "") != "123" || strings.Join(got.Asleep, "") != "zzz" {
 		t.Fatalf("%+v", got)
 	}
 	if string(p.Pictures[25]) != "1\n2\n3\n" || string(p.Pictures[225]) != "1\n2\n3\n" || len(p.Pictures) != 2 {
@@ -173,6 +175,20 @@ func TestSetPokemonKeepsTheChoiceAndCutsItsArt(t *testing.T) {
 	if got := waitCalls(t, f, 1); len(got) != 1 || got[0] != "||_art 25" {
 		t.Fatalf("%q", got)
 	}
+	// One that is cut already is not cut again, and without the tools nothing is.
+	f.art(t, "0007", "term.png")
+	f.SetPokemon("fx", "api", 7)
+	f.env(nil)
+	f.SetPokemon("fx", "api", 9)
+	f.env(nil, "curl", "magick")
+	f.SetPokemon("fx", "api", 25)
+	if got := waitCalls(t, f, 2); len(got) != 2 || got[1] != "||_art 25" {
+		t.Fatalf("%q", got)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if got := f.called(t); len(got) != 2 {
+		t.Fatalf("%q", got)
+	}
 	f.SetPokemon("fx", "api", 152)
 	if f.get(t, "pokemon/fx/api") != "25" {
 		t.Fatal("152 is no Pokémon here")
@@ -211,5 +227,15 @@ func TestMusicIsTheTrackWithItsCover(t *testing.T) {
 	f.Play(context.Background(), "seek", 9)
 	if ran[len(ran)-1] != `osascript tell application "Spotify" to set player position to 9` {
 		t.Fatalf("%v", ran)
+	}
+}
+
+func TestWithoutTheToolsThatCutNothingIsCut(t *testing.T) {
+	f := newFixture(t)
+	f.env(map[string]string{"IROOST_POKEMON": "sprite", "IROOST_POKEMON_IMAGES": "halfblocks"})
+	f.Pets(petRows(), nil, true)
+	time.Sleep(200 * time.Millisecond)
+	if got := f.called(t); len(got) != 0 {
+		t.Fatalf("%q", got)
 	}
 }

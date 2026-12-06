@@ -77,7 +77,7 @@ func (m *Model) busy(text string, job func() func(*Model) tea.Cmd) tea.Cmd {
 }
 
 func (m *Model) finished(msg doneMsg) tea.Cmd {
-	if m.ov == nil || m.ov.kind != waitKind || msg.seq != m.ovSeq {
+	if m.ov == nil || msg.seq != m.ovSeq { // every overlay opened has its own number
 		return nil // the person left: what came back is not shown
 	}
 	m.ov = nil
@@ -177,9 +177,14 @@ var noteSteps = map[string]int{"up": -1, "down": 1, "pgup": -10, "pgdown": 10}
 func (m *Model) scrollNote(k string) bool {
 	step, ok := noteSteps[k]
 	if ok {
-		m.ov.Scroll = min(max(m.ov.Scroll+step, 0), m.ov.MaxScroll(m.width, m.height))
+		m.scrollText(step)
 	}
 	return ok
+}
+
+// scrollText moves a message's text, between its first line and the position that shows its last.
+func (m *Model) scrollText(step int) {
+	m.ov.Scroll = min(max(m.ov.Scroll+step, 0), m.ov.MaxScroll(m.width, m.height))
 }
 
 var menuSteps = map[string]int{"up": -1, "down": 1, "pgup": -10, "pgdown": 10, "home": -1 << 20, "end": 1 << 20}
@@ -212,7 +217,7 @@ func (ov *overlay) edit(k, text string) {
 	case k == "tab" && ov.Selected < len(ov.Choices):
 		ov.Query = ov.Choices[ov.Selected].Line.Text()
 		return
-	case text != "" && !strings.ContainsAny(text, "\n\r\t"):
+	case !strings.ContainsAny(text, "\n\r\t"): // a key with no text adds none
 		q = append(q, []rune(text)...)
 	default:
 		return
@@ -243,7 +248,7 @@ func (m *Model) overlayClick(y int, button tea.MouseButton) tea.Cmd {
 func (m *Model) overlayWheel(button tea.MouseButton) {
 	step := map[tea.MouseButton]int{tea.MouseWheelUp: -1, tea.MouseWheelDown: 1}[button]
 	if m.ov.kind == noteKind {
-		m.ov.Scroll = min(max(m.ov.Scroll+step, 0), m.ov.MaxScroll(m.width, m.height))
+		m.scrollText(step)
 		return
 	}
 	m.ov.move(m.ov.Selected + step)

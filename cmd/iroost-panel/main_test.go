@@ -121,3 +121,14 @@ func TestOnlyATerminalThatDrawsPicturesIsGivenEveryColor(t *testing.T) {
 		t.Errorf("pictures: %d options, want the color profile", len(got))
 	}
 }
+
+func TestTheMusicBlockIsForAMacThatDidNotTurnItOff(t *testing.T) {
+	for _, c := range []struct {
+		goos, setting string
+		want          bool
+	}{{"darwin", "", true}, {"darwin", "off", false}, {"linux", "", false}, {"linux", "off", false}} {
+		if got := music(c.goos, c.setting); got != c.want {
+			t.Errorf("music(%q, %q) = %v", c.goos, c.setting, got)
+		}
+	}
+}
