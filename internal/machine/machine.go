@@ -5,8 +5,10 @@ package machine
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -46,21 +48,81 @@ func quote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + 
 // everything it started are killed. A local script never sees the tmux this process may be running in: it asks the
 // machine's own default server.
 func (h Host) Run(ctx context.Context, p profile.Profile, script string, args ...string) (string, error) {
+	out, _, err := h.Both(ctx, p, script, args...)
+	return out, err
+}
+
+// Both is Run that also returns what the script, or ssh itself, said on stderr: why a machine cannot be reached.
+func (h Host) Both(ctx context.Context, p profile.Profile, script string, args ...string) (out, errs string, err error) {
+	var o, e bytes.Buffer
+	err = h.Exec(ctx, p, &o, &e, script, args...)
+	return o.String(), e.String(), err
+}
+
+// Exec is Run that writes what the script says as it says it: a script that takes seconds is read while it works.
+func (h Host) Exec(ctx context.Context, p profile.Profile, stdout, stderr io.Writer, script string, args ...string) error {
 	argv := Argv(p, h.Home, script, args...)
-	if p.Type == profile.SSH {
-		_ = os.MkdirAll(filepath.Join(h.Home, ".ssh", "cm"), 0o700)
-	}
+	h.shared(p)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Env = withoutTmux(os.Environ())
-	var out bytes.Buffer
-	cmd.Stdout = &out
+	cmd.Stdout, cmd.Stderr = stdout, stderr
 	// Its own process group: a timeout ends the pipelines the script started too, not only its shell.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = time.Second
-	err := cmd.Run()
-	return out.String(), err
+	return cmd.Run()
 }
+
+// shared makes the folder the shared SSH connections live in.
+func (h Host) shared(p profile.Profile) {
+	if p.Type == profile.SSH {
+		_ = os.MkdirAll(filepath.Join(h.Home, ".ssh", "cm"), 0o700)
+	}
+}
+
+// TTYArgv is Argv for a script that takes the terminal (tmux attach): ssh is asked for one.
+func TTYArgv(p profile.Profile, home, script string, args ...string) []string {
+	argv := Argv(p, home, script, args...)
+	if p.Type == profile.Local {
+		return argv
+	}
+	n := len(argv) - 2 // the host, then the command
+	return append(append(argv[:n:n], "-t"), argv[n:]...)
+}
+
+// ttyEnv: no tmux of the caller's, and over SSH a TERM the machine knows (it may not know xterm-ghostty, say; tmux
+// needs one it does).
+func ttyEnv(p profile.Profile, env []string) []string {
+	env = withoutTmux(env)
+	if p.Type == profile.Local {
+		return env
+	}
+	var out []string
+	for _, kv := range env {
+		if !strings.HasPrefix(kv, "TERM=") {
+			out = append(out, kv)
+		}
+	}
+	return append(out, "TERM=xterm-256color")
+}
+
+// RunTTY runs script on the profile's machine with this process's terminal, and returns when it ends. Ctrl-C belongs
+// to what runs in the terminal: it never ends iroost under it.
+func (h Host) RunTTY(p profile.Profile, script string, args ...string) error {
+	argv := TTYArgv(p, h.Home, script, args...)
+	h.shared(p)
+	cmd := exec.Command(argv[0], argv[1:]...)
+	cmd.Env = ttyEnv(p, os.Environ())
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	held := make(chan os.Signal, 1)
+	signal.Notify(held, syscall.SIGINT)
+	defer signal.Stop(held)
+	return cmd.Run()
+}
+
+// UnknownHost reports whether what ssh said means this computer has never met that machine: its host key is not
+// known, and BatchMode cannot ask. That is not a machine that is down: one `ssh` by hand, answered yes, fixes it.
+func UnknownHost(stderr string) bool { return strings.Contains(stderr, "Host key verification failed") }
 
 func withoutTmux(env []string) []string {
 	var out []string
