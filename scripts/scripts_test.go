@@ -1,15 +1,15 @@
 package scripts
 
 import (
-	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 )
 
-func TestListIsTheScriptZshSends(t *testing.T) {
+func TestListIsTheSessionScan(t *testing.T) {
 	if !strings.HasPrefix(List, "\n  now=$(date +%s)") || !strings.HasSuffix(List, "done") {
-		t.Fatalf("List is not the session scan as bin/iroost reads it: %q ... %q", List[:30], List[len(List)-30:])
+		t.Fatalf("List is not the session scan : %q ... %q", List[:30], List[len(List)-30:])
 	}
 }
 
@@ -29,19 +29,16 @@ func TestScanParsesAsPOSIXSh(t *testing.T) {
 	}
 }
 
-// One copy of each: bin/iroost reads the scripts and the key legend it still needs from this folder.
-func TestZshReadsTheSharedCopies(t *testing.T) {
-	b, err := os.ReadFile("../bin/iroost")
-	if err != nil {
-		t.Fatal(err)
+// A machine runs these with sh, whatever its login shell is.
+func TestEveryScriptFileParsesAsPOSIXSh(t *testing.T) {
+	files, _ := filepath.Glob("*.sh")
+	if len(files) < 10 {
+		t.Fatalf("found %d scripts here, want them all", len(files))
 	}
-	for _, name := range []string{"exp.sh", "detach.sh", "keys.txt"} {
-		if !strings.Contains(string(b), "${SELF:h:h}/scripts/"+name) {
-			t.Errorf("bin/iroost does not read scripts/%s", name)
+	for _, f := range files {
+		if out, err := exec.Command("sh", "-n", f).CombinedOutput(); err != nil {
+			t.Errorf("%s: sh -n: %v: %s", f, err, out)
 		}
-	}
-	if strings.Contains(string(b), "tmux detach-client -t \"$c\"") {
-		t.Error("bin/iroost holds its own copy of detach.sh again")
 	}
 }
 
