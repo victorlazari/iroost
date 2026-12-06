@@ -573,13 +573,28 @@ ghostty() { print -r -- "tell application \"Ghostty\""$'\n'"$1"$'\n'"end tell" |
 # would be missing and the pull requests would fall back to your SSH key's public ones.
 genv() {
   local v; local -a kv
-  for v in GITHUB_TOKEN GH_TOKEN GH_HOST IROOST_CONFIG IROOST_PRS IROOST_MENU_BUTTON IROOST_PANEL_WIDTH IROOST_NOTIFY IROOST_SOUND; do
+  for v in GITHUB_TOKEN GH_TOKEN GH_HOST IROOST_CONFIG IROOST_PRS IROOST_MENU_BUTTON IROOST_PANEL_WIDTH IROOST_NOTIFY IROOST_SOUND IROOST_PANEL IROOST_MOTION; do
     [[ -n ${(P)v} ]] && kv+=( "\"$v=${${(P)v}//(#m)[\\\"]/\\$MATCH}\"" )
   done
   (( $#kv )) && print -r -- "set environment variables of cfg to {${(j:, :)kv}}"
 }
 
 mode() { print -rn -- "$(<$STATE/$1.mode)" } 2>/dev/null
+
+# panel_bin [ID]: the Go panel's binary in REPLY; false when the fzf panel runs instead: IROOST_PANEL=fzf, no binary
+# (install.sh builds bin/iroost-panel when Go is there), or one older than its source that Go cannot rebuild here.
+# A browser's layout (ID.remote) keeps the fzf panel unless IROOST_PANEL=go: the Go panel has no Pokémon strip yet.
+panel_bin() {
+  local f root=${SELF:h:h} stale=
+  REPLY=${IROOST_PANEL_BIN:-${SELF:h}/iroost-panel}
+  [[ $IROOST_PANEL == fzf ]] && return 1
+  [[ -n $1 && -e $STATE/$1.remote && $IROOST_PANEL != go ]] && return 1
+  [[ -n $IROOST_PANEL_BIN ]] && { [[ -x $REPLY ]]; return }
+  [[ -x $REPLY ]] || return 1
+  for f in $root/go.(mod|sum)(N) $root/(cmd|internal|scripts)/**/*(.N); do [[ $f -nt $REPLY ]] && { stale=1; break }; done
+  [[ -z $stale ]] && return 0
+  (( $+commands[go] )) && ( cd $root && go build -trimpath -o $REPLY ./cmd/iroost-panel ) >/dev/null 2>&1
+}
 
 browse() { if [[ $OSTYPE == darwin* ]]; then open $1; else xdg-open $1 >/dev/null 2>&1; fi }
 
@@ -1807,6 +1822,9 @@ doctor)  # checks this computer, GitHub and every profile, with the fix for anyt
   v=$(fzf --version 2>/dev/null); v=${v%% *}
   if [[ -n $v ]] && is-at-least 0.74 $v; then _ok "fzf $v"
   else _no "fzf ${v:-is missing} (0.74 or newer is needed)"; _hint "./install.sh installs it"; fi
+  if [[ $IROOST_PANEL == fzf ]]; then print "  · the fzf panel (IROOST_PANEL=fzf)"
+  elif [[ -x ${IROOST_PANEL_BIN:-${SELF:h}/iroost-panel} ]]; then _ok "the Go panel (${IROOST_PANEL_BIN:-bin/iroost-panel}; IROOST_PANEL=fzf for the fzf one)"
+  else print "  · the fzf panel: the Go one is not built"; _hint "with Go installed: ./install.sh, or go build -o bin/iroost-panel ./cmd/iroost-panel"; fi
   # Optional, like run --agy / --opencode finds them: without them only those sessions are unavailable.
   v=${commands[agy]:-$HOME/.local/bin/agy}
   if [[ -x $v ]]; then v=${"$($v --version 2>/dev/null)"##* }; _ok "agy${v:+ ${v#v}}"
@@ -2283,6 +2301,7 @@ _anim)  # _anim ID PORT: with IROOST_MOTION=on, while a session works, redraw th
 
 _pos)  # _pos ID PORT KEY: move the panel's highlight to KEY once the panel lists it (tries for ~6s)
   local id=$2 port=$3 key=$4 i line api=(curl -s -m 2 -H "x-api-key: $FZF_API_KEY" "localhost:$3")
+  [[ $port == - ]] && exit 0  # the Go panel ran this verb: its highlight follows the viewer's target by itself
   local -a its
   repeat 20; do
     $SELF _refresh $id $port again  # one refresh at a time; the panel shows KEY once one lists it
@@ -2694,7 +2713,7 @@ _refresh)  # _refresh ID PORT [DELAY|again|tick]: refresh the panel with a live 
   local id=$2 port=$3 delay=$4 cols=${FZF_COLUMNS:-${COLUMNS:-$PANEL_W}} again= tick=
   [[ $delay == again ]] && again=1 delay=
   [[ $delay == tick ]] && tick=1 delay=
-  [[ -n $id && -n $port ]] || exit 0
+  [[ -n $id && -n $port && $port != - ]] || exit 0  # -: the Go panel ran this verb, and refreshes itself
   rmdir $STATE/$id.rflock(Nms+15) 2>/dev/null
   # `again`: a refresh already running may have read the machines before this change; it runs once more when done.
   mkdir $STATE/$id.rflock 2>/dev/null || { [[ -n $again ]] && : >$STATE/$id.rfagain; exit 0 }
@@ -3112,6 +3131,12 @@ _panel)  # _panel ID
     fi
   fi
   local S=$SELF
+  # The Go panel (cmd/iroost-panel), when it is built; the fzf panel below otherwise, and with IROOST_PANEL=fzf.
+  if panel_bin $id; then
+    IROOST_SELF=$SELF $REPLY --id $id
+    $SELF _quit $id
+    exit 0
+  fi
   # A row's menu opens on the right button (IROOST_MENU_BUTTON=left: on the left one, which then also picks the row).
   local menu="execute($S _menu $id {1})+$(after $id)" button=right-click
   [[ $MENU_BUTTON == left ]] && button=left-click
@@ -3240,7 +3265,8 @@ keys)
 
   glyphs: ▸▹▹ working  ❯ waiting on you  ✓ answered  ✕ exited  · idle  ● a terminal is attached
           ✱ finished or asking since you last looked
-  IROOST_MOTION=on makes the glyphs move (the panel then misses some keys and clicks while a session works)
+  the glyphs move in the Go panel (IROOST_MOTION=off stills them); in the fzf panel only with IROOST_MOTION=on,
+  and it then misses some keys and clicks while a session works
   Pokémon: ! waiting on you  ✓ finished, not looked at yet  zZz idle 3 minutes or more
   PRs:    ✓ checks passed  ✗ failed or changes requested  ⧗ running or review pending  ◌ draft
 

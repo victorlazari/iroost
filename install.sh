@@ -89,6 +89,7 @@ GCONF_FILE="$HOME/Library/Application Support/com.mitchellh.ghostty/config.ghost
 if [[ $UNINSTALL == 1 ]]; then
   step "Uninstalling iroost"
   rm -f "$BIN/iroost" && ok "removed $BIN/iroost"
+  rm -f "$REPO/bin/iroost-panel"
   rm -f "$SKILLS/iroost-profiles" && ok "removed the Claude skill link"
   for rc in "$HOME/.zshrc" "$HOME/.bashrc"; do remove_hook "$rc"; done
   ok "removed the shell hook"
@@ -245,6 +246,15 @@ ln -sfn "$REPO/bin/iroost" "$BIN/iroost"
 ok "$BIN/iroost → $REPO/bin/iroost"
 case ":$PATH:" in *":$BIN:"*) ;; *) warn "$BIN is not on your PATH yet: the shell hook below adds it" ;; esac
 
+# The panel in Go (cmd/iroost-panel): one process that owns its terminal. Without Go, or when the build fails, iroost
+# keeps the fzf panel; IROOST_PANEL=fzf chooses that one anyway.
+if have go; then
+  if ( cd "$REPO" && go build -trimpath -o bin/iroost-panel ./cmd/iroost-panel ) >/dev/null 2>&1; then ok "the Go panel built (bin/iroost-panel)"
+  else rm -f "$REPO/bin/iroost-panel"; info "the Go panel did not build with this Go ($(go version 2>/dev/null | awk '{print $3}')): iroost uses the fzf panel"; fi
+else
+  info "no Go: iroost uses the fzf panel (install Go and run ./install.sh again for the Go one)"
+fi
+
 # iroost remote's login gateway (gateway/, Go standard library only); remote on builds it too when missing.
 if [[ -z $remote ]]; then :  # declined above
 elif have go; then
@@ -292,7 +302,7 @@ if [[ $SHELL_HOOK == 1 ]]; then
       echo 'type cl-opencode >/dev/null 2>&1 || function cl-opencode { iroost run --opencode "$@"; }'
       if [[ $autoopen == 1 && $rc == "$HOME/.zshrc" ]]; then
         echo "# Opens the panel in the first Ghostty shell; IROOST_PANEL=0 (in ~/.zshenv) turns it off."
-        echo 'if [[ -o interactive && $TERM_PROGRAM == ghostty && ${IROOST_PANEL:-1} == 1 && -z $TMUX ]] &&'
+        echo 'if [[ -o interactive && $TERM_PROGRAM == ghostty && ${IROOST_PANEL:-1} != 0 && -z $TMUX ]] &&'
         echo '   ! pgrep -f "iroost _panel" >/dev/null; then'
         echo '  iroost open'
         echo 'fi'
