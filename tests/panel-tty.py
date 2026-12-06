@@ -8,7 +8,7 @@ It checks that:
 - nothing but fzf writes to the panel's terminal while it idles (no mouse-mode escapes from a poller);
 - during the 3 seconds after a click on a session, with more clicks and wheel reports sent meanwhile, the terminal
   never echoes (termios ECHO stays off) and no mouse report shows as text;
-- the wheel leaves the highlight (and so the viewer) where it is;
+- the wheel scrolls a list longer than the panel and leaves the highlight (and so the viewer) where it is;
 - fzf runs the panel's commands with /bin/sh, never $SHELL (a login shell's startup files on every key and click);
 - the ? key's help and a refresh's footer still work that way, and the panel still answers a key afterwards.
 
@@ -21,6 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 KEY = 'iroost-test-key-0123456789abcdef'
 MOUSE_ON = b'\x1b[?1000h'
+N = 14  # sessions, three lines each: more than the 40-line terminal shows
 fails, notes = [], {}
 
 for c in ('tmux', 'curl', 'zsh', 'fzf'):
@@ -72,10 +73,10 @@ IROOST = [str(REPO / 'bin/iroost')]
 prof = HOME / '.config/iroost/profiles'
 prof.mkdir(parents=True)
 (prof / 'local.conf').write_text(f'type=local\nrepos={W}\n')
-for i in (1, 2, 3):
-    subprocess.run([RT, '-S', str(SOCK), '-f', '/dev/null', 'new-session', '-d', '-s', f'loc{i}', '-c', str(W), '/bin/sh'],
+for i in range(1, N + 1):
+    subprocess.run([RT, '-S', str(SOCK), '-f', '/dev/null', 'new-session', '-d', '-s', f'loc{i:02}', '-c', str(W), '/bin/sh'],
                    check=True, env=env)
-    subprocess.run([RT, '-S', str(SOCK), 'set-option', '-t', f'=loc{i}:', '@iroost_agent', 'term'], check=True, env=env)
+    subprocess.run([RT, '-S', str(SOCK), 'set-option', '-t', f'=loc{i:02}:', '@iroost_agent', 'term'], check=True, env=env)
 # A viewer that is there (a sleep stands in for it; quitting the panel ends it), in a Ghostty split: focusing it is
 # an osascript call.
 viewer = subprocess.Popen(['sleep', '300'])
@@ -143,9 +144,9 @@ def send(seq):
 
 
 def run():
-    st = wait(lambda: (s := state()) and sum(k.startswith('local/loc') for k in s[0]) == 3 and s, 15)
+    st = wait(lambda: (s := state()) and sum(k.startswith('local/loc') for k in s[0]) == N and s, 15)
     if not st:
-        fails.append('the panel never listed its three sessions (fixture)')
+        fails.append('the panel never listed its sessions (fixture)')
         return
     wait(lambda: not (STATE / '1.rflock').exists(), 10)
     time.sleep(1.5)
@@ -160,12 +161,16 @@ def run():
         fails.append(f'idle: mouse reporting was switched on {notes["mouse_mode_writes_while_idle"]} time(s) in 2.5s '
                      f'by something other than fzf')
 
-    # The wheel scrolls the view: the highlight, and so the viewer's session, stays.
-    before = state()
-    send(b'\x1b[<65;10;8M' * 6)
+    # The wheel scrolls the view: the highlight, and so the viewer's session, stays (it would only move to stay in view).
+    send(b'\x1b[B' * 5)
+    before = wait(lambda: (s := state()) and s[1] == 'local/loc05' and s, 3)
+    if not before:
+        fails.append(f'wheel: five down keys did not reach local/loc05 (fixture): {state() and state()[1]}')
+        return
+    send(b'\x1b[<65;10;20M' * 2)
     time.sleep(0.8)
     after = state()
-    notes['wheel_moved_highlight'] = bool(before and after and before[1] != after[1])
+    notes['wheel_moved_highlight'] = bool(after and before[1] != after[1])
     if not after:
         fails.append('wheel: the panel stopped answering')
     elif before[1] != after[1]:

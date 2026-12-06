@@ -1760,20 +1760,6 @@ _suggest() {
 
 case $1 in
 
-_wheel)  # _wheel up|down [MS]: fzf's transform for a wheel event; prints the one-row move, or nothing when the last
-         # one was less than MS (IROOST_WHEEL_MS, 70) ago. A trackpad flick sends dozens at once: left alone, fzf
-         # took every one and the highlight flew past the session you wanted.
-  zmodload zsh/datetime
-  local ms=${3:-${IROOST_WHEEL_MS:-70}} wf=$STATE/wheel last=0
-  [[ $ms == <-> ]] || ms=70
-  [[ $2 == (up|down) ]] || exit 0
-  [[ -r $wf ]] && last=$(<$wf)
-  [[ $last == <->(.<->|) ]] || last=0
-  (( (EPOCHREALTIME - last) * 1000 >= ms )) || exit 0
-  print -rn -- $EPOCHREALTIME >$wf
-  print -r -- $2
-  ;;
-
 _reap)  # _reap: end the panels (and their quits and viewers) a dead layout left running: they poll Spotify for ever
   # An orphan's parent is PID 1, or on Linux the user's service manager when it adopts orphans (systemd --user): find
   # it by leaving a process of our own behind (its parent, this subshell, ends at once) and reading who took it.
@@ -3222,6 +3208,8 @@ _panel)  # _panel ID
   # Every execute-silent that can take time ends in " &": fzf runs a bound command in its foreground, and after one
   # second of it fzf leaves raw mode with its screen still up. The terminal then echoes every key and mouse report
   # as text over the panel, and fzf comes back with mouse reporting off. Nothing but fzf writes to this terminal.
+  # The wheel scrolls the view (fzf's own action, no process per wheel event) and the highlight stays where it is, so
+  # the viewer does not change session under the pointer.
   local -a tap=()
   [[ $button != left-click ]] && tap=( --bind "left-click:execute-silent($S _tap $id {1} \$FZF_PORT &)" )
   # The ticker and _pos send reloads through fzf's port, which plain --listen refuses; a per-panel key keeps
@@ -3237,7 +3225,7 @@ _panel)  # _panel ID
     --color='header:dim,footer:yellow,pointer:yellow,current-fg:bold' \
     --bind "start:reload(IROOST_CACHED=1 $S _list $id)+execute-silent($S _refresh $id \$FZF_PORT)+execute-silent($S _ticker $id \$FZF_PORT)+execute-silent($S _anim $id \$FZF_PORT)+execute-silent($S _spotpoll $id \$FZF_PORT $$)$lockstart" \
     --bind "resize:transform:[ \$FZF_COLUMNS -gt 2 ] && echo 'reload(IROOST_CACHED=1 $S _list $id)'" $tap \
-    --bind "scroll-up:transform:$S _wheel up" --bind "scroll-down:transform:$S _wheel down" \
+    --bind 'scroll-up:offset-up,scroll-down:offset-down' \
     --bind "focus:execute-silent($S _select $id {1} &)" \
     --bind "enter:transform:$S _enter $id {1}" \
     --bind "double-click:transform:$S _enter $id {1}" \
