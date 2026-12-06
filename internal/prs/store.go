@@ -9,6 +9,9 @@ import (
 // Every is how often GitHub is asked at most (the search takes about a second).
 const Every = time.Minute
 
+// longAgo is the modification time of a list that must be fetched again.
+var longAgo = time.Unix(0, 0)
+
 // Store is the cached list, a file in the state folder. Its modification time is when GitHub was last asked.
 type Store struct{ Path string }
 
@@ -31,7 +34,7 @@ func (s Store) Due(now time.Time) bool {
 // failed fetch (a rate limit, no network, a stale token) wipe the section from the panel.
 func (s Store) Expire() {
 	if _, err := os.Stat(s.Path); err == nil {
-		_ = os.Chtimes(s.Path, time.Unix(0, 0), time.Unix(0, 0))
+		_ = os.Chtimes(s.Path, longAgo, longAgo)
 	}
 }
 

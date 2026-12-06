@@ -191,9 +191,9 @@ func (m Model) find(key string) (int, bool) {
 func (m *Model) highlight() {
 	i, listed := m.find(m.selKey)
 	if !listed {
-		i = min(m.selIdx, len(m.list.Items)-1)
+		i = m.selIdx
 	}
-	m.selIdx = max(i, 0)
+	m.selIdx = m.row(i)
 	m.selKey = ""
 	if len(m.list.Items) > 0 {
 		m.selKey = m.list.Items[m.selIdx].Key

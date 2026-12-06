@@ -388,3 +388,13 @@ func TestPullRequestsThatArriveAreListedForTheVerbs(t *testing.T) {
 		t.Fatalf("listed = %v", w.listed[n:])
 	}
 }
+
+func TestTheOnlyRowIsHighlightedWithoutAnyKey(t *testing.T) {
+	w := newWorld(t)
+	w.raw["fx"] = ""
+	h := start(t, w, nil)
+	h.key("m")
+	if len(w.execs) != 1 || w.execs[0] != "_menu 7 fx/" {
+		t.Fatalf("the menu is the only row's: %v", w.execs)
+	}
+}

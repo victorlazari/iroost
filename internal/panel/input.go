@@ -76,7 +76,7 @@ func (m *Model) moveTo(i int) tea.Cmd {
 	if len(m.list.Items) == 0 {
 		return nil
 	}
-	m.selIdx = min(max(i, 0), len(m.list.Items)-1)
+	m.selIdx = m.row(i)
 	m.selKey = m.list.Items[m.selIdx].Key
 	m.input.wanted = ""
 	m.reveal()
@@ -93,24 +93,24 @@ func (m *Model) picked(msg pickMsg) tea.Cmd {
 
 // page moves the highlight by about a screen.
 func (m *Model) page(down bool) tea.Cmd {
-	if len(m.list.Items) == 0 {
-		return nil
-	}
-	i, edge, step := m.selIdx, 0, -1
+	i, step := m.selIdx, -1
 	if down {
-		edge, step = len(m.list.Items)-1, 1
+		step = 1
 	}
 	top, _ := m.list.Span(i)
 	screen := render.ListHeight(m.height)
 	// Step until a row starts a screen away, or the list ends.
-	for i != edge {
-		i += step
+	for next := m.row(i + step); next != i; next = m.row(i + step) {
+		i = next
 		if t, _ := m.list.Span(i); (down && t >= top+screen) || (!down && t <= top-screen) {
 			break
 		}
 	}
 	return m.moveTo(i)
 }
+
+// row is the listed row nearest to i.
+func (m *Model) row(i int) int { return max(min(i, len(m.list.Items)-1), 0) }
 
 func (m *Model) key(k string) tea.Cmd {
 	switch k {
