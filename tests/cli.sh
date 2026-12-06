@@ -57,17 +57,26 @@ zsh "$P" profile remove t2 >/dev/null 2>&1
 # The panel never freezes on a reload: no fzf action waits for every machine (reload-sync does).
 grep -v '^ *#' "$P" | grep -q 'reload-sync(' && say "an fzf action uses reload-sync: the sidebar freezes while machines answer"
 
-# The mouse wheel moves the sidebar one row per step, never faster than IROOST_WHEEL_MS (_wheel DIRECTION [MS]): a trackpad flick sends dozens
-# of events at once, and without the limit they skipped rows (the one you wanted never held the highlight).
-w1=$(zsh "$P" _wheel down 0 2>&1)
-[ "$w1" = down ] || say "_wheel: the first wheel event should move down, got '$w1'"
-w2=$(zsh "$P" _wheel down 0 2>&1; zsh "$P" _wheel down 5000 2>&1)
-[ "$w2" = down ] || say "_wheel: a second event inside the interval should be dropped, got '$w2'"
-w3=$(zsh "$P" _wheel up 5000 2>&1)
-[ -z "$w3" ] || say "_wheel: an event of the other direction inside the interval should be dropped too, got '$w3'"
-w4=$(zsh "$P" _wheel up 0 2>&1; sleep 0.1; zsh "$P" _wheel up 50 2>&1)
-[ "$w4" = "up
-up" ] || say "_wheel: events further apart than the interval should both move, got '$w4'"
+# Opening a panel sweeps what earlier panels left more than a day ago (_sweep), and only that: the Pokémon picked by
+# hand per session, the downloaded art, the remote's files, the alert state and the keyboard lock are kept however old.
+C=$HOME/.cache/iroost
+mkdir -p "$C/pokemon/local" "$C/pokemon-art/0025" "$C/remote" "$C/seen/local"
+: >"$C/keylock"; : >"$C/seen/local/work"; touch -t 202001010000 "$C/keylock" "$C/seen/local/work" "$C/seen/local" "$C/seen"
+echo 25 >"$C/pokemon/local/work"; : >"$C/pokemon-art/0025/term.png"; : >"$C/remote/session"; : >"$C/41.cache"; : >"$C/42.cache"
+touch -t 202001010000 "$C/pokemon/local/work" "$C/pokemon/local" "$C/pokemon" "$C/pokemon-art/0025/term.png" \
+  "$C/pokemon-art/0025" "$C/pokemon-art" "$C/remote/session" "$C/remote" "$C/41.cache"
+# Panel 43 has been open for years (a stand-in with a panel's command line): its files are in use, whatever their age.
+: >"$C/43.mode"; touch -t 202001010000 "$C/43.mode"
+zsh -c 'sleep 20; :' "$P" _panel 43 & live=$!
+zsh "$P" _sweep >/dev/null 2>&1
+kill $live 2>/dev/null; wait $live 2>/dev/null
+[ -e "$C/43.mode" ] || say "_sweep deleted the files of a panel that is still open"
+[ "$(cat "$C/pokemon/local/work" 2>/dev/null)" = 25 ] || say "_sweep deleted the Pokémon picked for a session"
+[ -e "$C/pokemon-art/0025/term.png" ] || say "_sweep deleted the downloaded Pokémon art"
+[ -e "$C/remote/session" ] || say "_sweep deleted the remote's files"
+[ -e "$C/seen/local/work" ] && [ -e "$C/keylock" ] || say "_sweep deleted the alert state or the keyboard lock"
+[ ! -e "$C/41.cache" ] || say "_sweep kept a panel's file from years ago"
+[ -e "$C/42.cache" ] || say "_sweep deleted a panel's file from today"
 
 # iroost nonsense: nothing on stdout, a pointer on stderr, rc 1.
 out=$(zsh "$P" nonsense 2>/dev/null); rc=$?

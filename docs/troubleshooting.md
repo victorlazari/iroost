@@ -440,6 +440,38 @@ While fzf swaps in a new list (just after a menu, after the window is resized or
 redraws), it ignores clicks and keys for that moment. The list is redrawn from what the panel already has, so the moment
 is short even when a machine answers slowly; a click right then does nothing. Click again.
 
+### The panel shows text like `^[[<0;24;10m`, and rows appear twice or on top of each other
+
+It happened after a click or a key (often a click on a session, then the wheel or more clicks). fzf, which draws the
+panel, runs what a click or key starts, and when that takes more than a second it hands the terminal back to its
+normal mode with the panel still on screen. The terminal then prints everything it receives as text, and a click or a
+turn of the wheel arrives as `^[[<0;24;10m`. That text moves the cursor without fzf knowing, so every row it draws
+afterwards lands in the wrong place: a second heading, a session twice, one row's end under another.
+
+Three things in iroost fed this, all fixed in the same release:
+
+- a click on a session (and `enter`, `t`, `o`, `f`, the layout keys and the Spotify buttons) waited for the viewer to
+  switch and for the keyboard to move, which is more than a second on a slow machine or over SSH. They now run in the
+  background, so fzf never hands the terminal back;
+- every second the panel wrote "mouse reporting on" to the terminal itself, which is what made the printed text mouse
+  reports. Only fzf writes to the panel's terminal now;
+- each step of the wheel started a new `iroost` process, one after the other, so a flick of a trackpad froze the panel
+  for seconds. The wheel is now fzf's own scroll.
+
+**Fix:** press **Ctrl-L** in the panel: it redraws the whole screen at once. Then update (`git pull && ./install.sh`
+in your clone) and open the panel again. If it still happens after the update, note what you clicked or pressed just
+before: that action still runs in fzf's foreground (`execute-silent(...)` without ` &` in `_panel`, `bin/iroost`).
+
+### The wheel is slow, or the panel misses keys and clicks while a session works
+
+Before the fix above, each step of the wheel started a process. Update first.
+
+If you set `IROOST_MOTION=on` (the glyphs move: the chevron runs, `❯` blinks), the panel redraws its whole list four
+times a second while any session works, and fzf ignores keys, clicks and the wheel during each redraw: close to half
+of them are lost. Motion is off unless you ask for it.
+
+**Fix:** remove `IROOST_MOTION=on` from your shell's startup file and open the panel again.
+
 ### Clicks do nothing at all
 
 **Fix:** make sure your terminal sends mouse events to programs (in most terminals this is on by default; in
