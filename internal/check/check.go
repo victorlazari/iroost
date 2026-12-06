@@ -32,7 +32,10 @@ type Result struct {
 type Fix struct {
 	What  string   // "install tmux"
 	Shows []string // exactly what will run or which file changes, a line each
-	Do    func(ctx context.Context, out io.Writer) error
+	// Changes: it edits a file of the person's own (a startup file, another program's settings). Such a fix is
+	// never the suggested answer: the person has to say yes in so many words.
+	Changes bool
+	Do      func(ctx context.Context, out io.Writer) error
 }
 
 // Section is a titled group of lines.
