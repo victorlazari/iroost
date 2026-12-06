@@ -1,0 +1,18 @@
+Step 7 of 9
+
+[1mAdd this computer?[0m
+
+    Name              server-example
+    Address           ubuntu@server.example
+    Key file          none
+    Projects folder   ~/work
+
+Setup will try to connect before it saves anything.
+
+  1) Yes, try to connect            (suggested)
+  2) No, let me change something
+
+Your answer [1]:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

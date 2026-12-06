@@ -1,0 +1,13 @@
+Step 8 of 9
+
+[1mUse iroost from your phone[0m
+
+This computer has Tailscale, a private network between your own devices.
+With it, iroost can open in your phone's browser.
+
+When you want that, type
+    iroost remote on
+It prints a private address and a password. Nothing is switched on now.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

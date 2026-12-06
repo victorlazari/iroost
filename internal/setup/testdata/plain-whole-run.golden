@@ -1,0 +1,212 @@
+Step 1 of 9
+
+iroost setup
+
+iroost shows all your AI coding sessions in one list, so you can see
+which one is working and which one is waiting for you.
+
+Setup takes about 3 minutes. It asks a few questions, one at a time.
+Nothing is installed or changed until you say yes.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 
+
+Checking this computer...
+
+Step 2 of 9
+
+Looking at this computer
+
+  ✓ OK        macOS 27, Apple chip
+  ✓ OK        tmux 3.8            keeps your sessions running
+  ✓ OK        git 2.50.1          names the branch each session is on
+  ✗ MISSING   Claude Code         the assistant iroost lists (optional)
+  ✓ OK        gh 2.80.0           shows your pull requests
+  ✓ OK        Tailscale 1.90.1    lets you use iroost from your phone
+
+Everything iroost needs is here. One optional thing is missing; setup
+comes back to it later.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 
+
+Step 3 of 9
+
+iroost lists Claude Code sessions, and Claude Code is not on this
+computer.
+
+Install Claude Code now?
+This does not change any of your files. Setup will run:
+
+    curl -fsSL https://claude.ai/install.sh | bash
+
+  1) Install Claude Code now
+     (suggested; uses the official installer)
+  2) Skip. I use another assistant, or I will install it later.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [1]: 
+
+Installing Claude Code ...
+
+
+Step 3 of 9
+
+  ✓ OK        Claude Code is installed.
+
+One thing only you can do: sign in. When setup finishes, type
+    claude
+and follow what it says. iroost will work once you have.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 
+
+Step 4 of 9
+
+Where do you keep your projects?
+
+iroost lists the sessions you start inside this folder.
+
+  1) /Users/ana/Github                12 folders inside    (suggested)
+  2) /Users/ana/code                  3 folders inside
+  3) Another folder: type its path
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [1]: 
+
+Step 5 of 9
+
+What should iroost call this computer?
+
+The name shows as a heading above its sessions.
+Use small letters, numbers and dashes.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Name [anas-macbook]: 
+
+Step 5 of 9
+
+Save this computer?
+
+    Name              macbook
+    Projects folder   /Users/ana/code
+
+  1) Yes, save it                   (suggested)
+  2) No, let me change something
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [1]: 
+
+Checking and saving ...
+
+Step 5 of 9
+
+  ✓ OK        Saved. This computer is "macbook".
+  ✓ OK        iroost can see 2 sessions running here right now.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 
+
+Step 6 of 9
+
+  ✓ OK        Connected as ana-silva. 4 open pull requests.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 
+
+Step 7 of 9
+
+Do you also run sessions on another computer, such as a server?
+
+  1) No, only this one            (suggested)
+  2) Yes, add another computer
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [1]: 
+
+Step 8 of 9
+
+Three small things. Each is optional and can be changed later.
+
+  1) [x] A sound when a session needs you
+  2) [x] Start iroost when I open my terminal
+  3) [x] Small pictures next to each session
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+A number ticks or unticks it. Enter = continue: 
+
+Step 8 of 9
+
+Three small things. Each is optional and can be changed later.
+
+  1) [x] A sound when a session needs you
+  2) [x] Start iroost when I open my terminal
+  3) [ ] Small pictures next to each session
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+A number ticks or unticks it. Enter = continue: 
+
+Step 8 of 9
+
+To do that, setup adds 24 lines to this file:
+    /Users/ana/.zshrc
+The lines are marked "iroost", and "iroost setup --undo" removes them.
+
+  1) Yes, add them
+  2) No, leave my file alone    (suggested)
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [2]: 
+
+Step 8 of 9
+
+Use iroost from your phone
+
+This computer has Tailscale, a private network between your own devices.
+With it, iroost can open in your phone's browser.
+
+When you want that, type
+    iroost remote on
+It prints a private address and a password. Nothing is switched on now.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 
+
+Step 9 of 9
+
+iroost is ready.
+
+  ✓ This computer: macbook, projects in /Users/ana/code
+  ✓ GitHub: ana-silva
+  ✓ A sound when a session needs you
+  ✓ iroost starts when you open your terminal
+  – Small pictures next to each session
+  – Other computers: none (add one later: iroost setup)
+
+Remember to sign in to Claude Code: type claude and follow what it says.
+
+To open it, type:
+
+    iroost open
+
+  1) Open it now    (suggested)
+  2) Finish
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [1]: 
+

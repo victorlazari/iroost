@@ -1,0 +1,12 @@
+Step 8 of 9
+
+To do that, setup adds 24 lines to this file:
+    /Users/ana/.zshrc
+The lines are marked "iroost", and "iroost setup --undo" removes them.
+
+  1) Yes, add them
+  2) No, leave my file alone    (suggested)
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [2]: 

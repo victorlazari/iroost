@@ -1,0 +1,15 @@
+Step 2 of 9
+
+[1mLooking at this computer[0m
+
+  [32m✓ OK[0m        macOS 27, Apple chip
+  [32m✓ OK[0m        tmux 3.8            keeps your sessions running
+  [32m✓ OK[0m        git 2.50.1          names the branch each session is on
+  [32m✓ OK[0m        Claude Code 2.1.0   
+  [32m✓ OK[0m        gh 2.80.0           shows your pull requests
+  [32m✓ OK[0m        Tailscale 1.90.1    lets you use iroost from your phone
+
+Everything iroost needs is here.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
