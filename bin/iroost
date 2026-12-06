@@ -2355,9 +2355,6 @@ _ticker)  # _ticker ID PORT: show the first session in the viewer (a reconnectin
     local n=0 key
     while sleep 1; do
       [[ -e $STATE/$id.quit ]] && exit 0
-      # Mouse reporting back on, in case a menu's own fzf switched it off as it closed: with it off the terminal shows
-      # the text-selection cursor and a click on a row never reaches the panel. Switching it on again changes nothing.
-      print -rn -- $'\e[?1000h\e[?1002h\e[?1006h' >/dev/tty 2>/dev/null
       if [[ -s $STATE/$id.follow ]]; then
         key=$(<$STATE/$id.follow); rm -f $STATE/$id.follow
         $SELF _pos $id $port $key &
@@ -2619,7 +2616,7 @@ _go)  # _go ID KEY: enter and double-click; a session goes to the viewer with th
 _enter)  # _enter ID KEY: enter and double-click transform; a profile/sash header opens its menu, a scroll row scrolls
   case $3 in
     +(pr|sess):(up|dn)/)
-      print -r -- "execute-silent($SELF _tap $2 {1} \$FZF_PORT)" ;;
+      print -r -- "execute-silent($SELF _tap $2 {1} \$FZF_PORT &)" ;;
     */)
       if [[ $(mode $2) == tmux && -s $STATE/$2.me ]]; then
         print -r -- "execute($SELF _menu $2 {1})+execute-silent($SELF _unclick $2 $(<$STATE/$2.me))"
@@ -2627,7 +2624,7 @@ _enter)  # _enter ID KEY: enter and double-click transform; a profile/sash heade
         print -r -- "execute($SELF _menu $2 {1})+$(after $2)"
       fi ;;
     *)
-      print -r -- "execute-silent($SELF _go $2 {1})" ;;
+      print -r -- "execute-silent($SELF _go $2 {1} &)" ;;
   esac
   ;;
 
@@ -2769,19 +2766,19 @@ _footer)  # _footer ID: fzf's action for a click on the footer (" [≡ menu]  [�
     if (( FZF_CLICK_FOOTER_LINE <= sm[1] )); then
       if (( FZF_CLICK_FOOTER_LINE == sm[2] )); then
         (( FZF_CLICK_FOOTER_COLUMN >= sm[3] && FZF_CLICK_FOOTER_COLUMN < sm[3] + sm[4] )) &&
-          print -r -- "execute-silent($SELF _spotctl seek $(( (FZF_CLICK_FOOTER_COLUMN - sm[3]) * (sm[5] / 1000) / sm[4] )))"
+          print -r -- "execute-silent($SELF _spotctl seek $(( (FZF_CLICK_FOOTER_COLUMN - sm[3]) * (sm[5] / 1000) / sm[4] )) &)"
       else
         case $FZF_CLICK_FOOTER_WORD in
-          ⏮)    print -r -- "execute-silent($SELF _spotctl prev)" ;;
-          ⏸|▶)  print -r -- "execute-silent($SELF _spotctl playpause)" ;;
-          ⏭)    print -r -- "execute-silent($SELF _spotctl next)" ;;
+          ⏮)    print -r -- "execute-silent($SELF _spotctl prev &)" ;;
+          ⏸|▶)  print -r -- "execute-silent($SELF _spotctl playpause &)" ;;
+          ⏭)    print -r -- "execute-silent($SELF _spotctl next &)" ;;
         esac
       fi
       exit 0
     fi
   fi
   if [[ $FZF_CLICK_FOOTER_WORD == (*↻*|*refresh*|*✓*) ]] || (( ${FZF_CLICK_FOOTER_COLUMN:-0} >= 11 )); then
-    print -r -- "execute-silent($SELF _refresh $2 \$FZF_PORT)"
+    print -r -- "execute-silent($SELF _refresh $2 \$FZF_PORT &)"
   elif [[ $(mode $2) == tmux && -s $STATE/$2.me ]]; then
     print -r -- "execute($SELF _fmenu $2 {1})+transform($SELF _keysync)+execute-silent($SELF _unclick $2 $(<$STATE/$2.me))"
   else
@@ -3222,8 +3219,11 @@ _panel)  # _panel ID
   # session's name can hold "$(...)".
   local lmenu="execute($S _lmenu $id {1})+$(after $id)"
   [[ $(mode $id) == tmux ]] && lmenu="execute($S _lmenu $id {1})+execute-silent($S _unclick $id $me)"
+  # Every execute-silent that can take time ends in " &": fzf runs a bound command in its foreground, and after one
+  # second of it fzf leaves raw mode with its screen still up. The terminal then echoes every key and mouse report
+  # as text over the panel, and fzf comes back with mouse reporting off. Nothing but fzf writes to this terminal.
   local -a tap=()
-  [[ $button != left-click ]] && tap=( --bind "left-click:execute-silent($S _tap $id {1} \$FZF_PORT)" )
+  [[ $button != left-click ]] && tap=( --bind "left-click:execute-silent($S _tap $id {1} \$FZF_PORT &)" )
   # The ticker and _pos send reloads through fzf's port, which plain --listen refuses; a per-panel key keeps
   # any other local process from sending commands to it.
   export FZF_API_KEY=$(openssl rand -hex 16)
@@ -3243,17 +3243,17 @@ _panel)  # _panel ID
     --bind "double-click:transform:$S _enter $id {1}" \
     --bind "$button:$menu" --bind "m:$menu" \
     --bind "l:$lmenu" \
-    --bind "alt-up:execute-silent($S _layout $id \$FZF_PORT move-up {1})" \
-    --bind "shift-up:execute-silent($S _layout $id \$FZF_PORT move-up {1})" \
-    --bind "alt-down:execute-silent($S _layout $id \$FZF_PORT move-down {1})" \
-    --bind "shift-down:execute-silent($S _layout $id \$FZF_PORT move-down {1})" \
-    --bind "+:execute-silent($S _layout $id \$FZF_PORT gap-inc {1})" \
-    --bind "=:execute-silent($S _layout $id \$FZF_PORT gap-inc {1})" \
-    --bind "-:execute-silent($S _layout $id \$FZF_PORT gap-dec {1})" \
-    --bind "[:execute-silent($S _layout $id \$FZF_PORT scroll-up {1})" \
-    --bind "]:execute-silent($S _layout $id \$FZF_PORT scroll-down {1})" \
-    --bind "t:execute-silent($S _tab $id {1})" \
-    --bind "o:execute-silent($S _open_url {1})" \
+    --bind "alt-up:execute-silent($S _layout $id \$FZF_PORT move-up {1} &)" \
+    --bind "shift-up:execute-silent($S _layout $id \$FZF_PORT move-up {1} &)" \
+    --bind "alt-down:execute-silent($S _layout $id \$FZF_PORT move-down {1} &)" \
+    --bind "shift-down:execute-silent($S _layout $id \$FZF_PORT move-down {1} &)" \
+    --bind "+:execute-silent($S _layout $id \$FZF_PORT gap-inc {1} &)" \
+    --bind "=:execute-silent($S _layout $id \$FZF_PORT gap-inc {1} &)" \
+    --bind "-:execute-silent($S _layout $id \$FZF_PORT gap-dec {1} &)" \
+    --bind "[:execute-silent($S _layout $id \$FZF_PORT scroll-up {1} &)" \
+    --bind "]:execute-silent($S _layout $id \$FZF_PORT scroll-down {1} &)" \
+    --bind "t:execute-silent($S _tab $id {1} &)" \
+    --bind "o:execute-silent($S _open_url {1} &)" \
     --bind "p:execute($S _pokemon $id {1})+$(after $id)" \
     --bind "n:execute($S _new opus $id {1})+$(after $id)" \
     --bind "s:execute($S _new sonnet $id {1})+$(after $id)" \
@@ -3261,9 +3261,9 @@ _panel)  # _panel ID
     --bind "c:execute($S _new opencode $id {1})+$(after $id)" \
     --bind "x:execute($S _kill {1} $id)+$(after $id)" \
     --bind "w:execute($S _web $id)+$(after $id)" \
-    --bind "f:execute-silent($S _full $id)" \
+    --bind "f:execute-silent($S _full $id &)" \
     --bind "alt-s:first" --bind "alt-p:transform($S _prpos $id)" \
-    --bind "r:execute-silent($S _refresh $id \$FZF_PORT)" \
+    --bind "r:execute-silent($S _refresh $id \$FZF_PORT &)" \
     --bind "?:execute($S keys; read -k1 -s)" \
     --bind "q:abort,esc:abort" \
     --bind "click-footer:transform:$S _footer $id"
