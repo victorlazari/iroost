@@ -52,3 +52,23 @@ func TestTheViewerScriptsParseAsPOSIXSh(t *testing.T) {
 		}
 	}
 }
+
+func TestTheSessionAndProfileScriptsParseAsPOSIXSh(t *testing.T) {
+	for name, s := range map[string]string{"start.sh": Exp + Start, "profile-test.sh": Exp + ProfileTest, "find-agents.sh": FindAgents,
+		"clip.sh + attach": Clip + Attach} {
+		if out, err := exec.Command("sh", "-n", "-c", s).CombinedOutput(); err != nil {
+			t.Errorf("%s: sh -n: %v: %s", name, err, out)
+		}
+	}
+}
+
+// A stray ' inside the script once broke every new session: the file is sent whole, inside one quoted word.
+func TestStartIsTheScriptThatNamesAFolderAndWaitsForTheAgent(t *testing.T) {
+	for _, want := range []string{`name=$1 cmd=$2 root=$(exp "$3") repos=$(exp "$4")`, `echo "already running"`,
+		`tmux set-option -t "=$name:" set-titles-string "#{session_name}"`, `@iroost_model "$5"`,
+		`echo "started (Remote Control link not shown yet)"`} {
+		if !strings.Contains(Start, want) {
+			t.Errorf("start.sh lost: %s", want)
+		}
+	}
+}
