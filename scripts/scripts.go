@@ -30,9 +30,38 @@ var switchFile string
 var detachFile string
 
 // Switch moves the viewer's tmux client (panel $1) to session $2 on the same machine, and prints "switched" when it
-// did. Detach lets go of the viewer's client (panel $1). bin/iroost keeps its own copy of both, in _select and
-// viewer_detach, until phase 2 deletes them; a test compares the two.
+// did. Detach lets go of the viewer's client (panel $1); bin/iroost reads the same file for its viewer.
 var (
 	Switch = strings.TrimRight(switchFile, "\n")
 	Detach = strings.TrimRight(detachFile, "\n")
 )
+
+// What the panel's menus run on a session's machine.
+var (
+	// Repos lists the folders in $1, the profile's repositories folder (after Exp).
+	//go:embed repos.sh
+	Repos string
+	// FreeName prints $1 when no session has that name, else $1-2, $1-3...
+	//go:embed free-name.sh
+	FreeName string
+	// Started waits up to 10 s for session $1 to exist.
+	//go:embed started.sh
+	Started string
+	// End closes session $1.
+	//go:embed end.sh
+	End string
+	// Rename gives session $1 the name $2.
+	//go:embed rename.sh
+	Rename string
+	// Interrupt sends Esc to session $1; twice to opencode (model $2), which stops only on the second.
+	//go:embed interrupt.sh
+	Interrupt string
+	// Origin prints the Git remote of folder $1.
+	//go:embed origin.sh
+	Origin string
+)
+
+// Keys is the panel's key legend: `iroost keys` prints the same file.
+//
+//go:embed keys.txt
+var Keys string

@@ -12,12 +12,18 @@ import (
 
 // The tests here pin the edges mutation testing found unguarded: boundaries, exact delays, and what must not happen.
 
-func TestAfterAVerbTheSecondRefreshComesAMomentLater(t *testing.T) {
+func TestAfterAMenuChangedSomethingTheSecondRefreshComesAMomentLater(t *testing.T) {
 	w := newWorld(t)
 	three(w)
 	h := start(t, w, nil)
 	h.settle()
+	scans := len(w.scans)
+	h.key("home")
 	h.key("m")
+	h.choose("reload")
+	if len(w.scans) != scans+1 {
+		t.Fatalf("it refreshes at once: %d scans", len(w.scans)-scans)
+	}
 	if got := h.delays(refreshMsg{}); len(got) != 1 || got[0] != 1200*time.Millisecond {
 		t.Fatalf("refresh timers = %v, want one at 1.2s", got)
 	}
@@ -158,18 +164,18 @@ func TestADoubleClickIsTwoClicksOnOneRowWithin400ms(t *testing.T) {
 	h := start(t, w, nil)
 	h.click("fx local", tea.MouseLeft)
 	h.click("gx local", tea.MouseLeft)
-	if len(w.execs) != 0 {
-		t.Fatalf("two rows, one click each: %v", w.execs)
+	if h.title() != "" {
+		t.Fatalf("two rows, one click each: %q", h.title())
 	}
 	w.now = w.now.Add(400 * time.Millisecond)
 	h.click("gx local", tea.MouseLeft)
-	if len(w.execs) != 0 {
-		t.Fatalf("400 ms apart is two clicks: %v", w.execs)
+	if h.title() != "" {
+		t.Fatalf("400 ms apart is two clicks: %q", h.title())
 	}
 	w.now = w.now.Add(399 * time.Millisecond)
 	h.click("gx local", tea.MouseLeft)
-	if len(w.execs) != 1 || w.execs[0] != "_menu 7 gx/" {
-		t.Fatalf("399 ms apart is a double-click: %v", w.execs)
+	if !strings.HasPrefix(h.title(), "gx · space above") {
+		t.Fatalf("399 ms apart is a double-click: %q", h.title())
 	}
 }
 
@@ -363,8 +369,8 @@ func TestAListOfOneRowTakesPageKeysAndItsMenu(t *testing.T) {
 		t.Fatalf("pick timers = %d: each key is a move, even with nowhere to go", h.waiting(pickMsg{}))
 	}
 	h.key("m")
-	if len(w.execs) != 1 || w.execs[0] != "_menu 7 fx/" {
-		t.Fatalf("the only row is the highlighted one: %v", w.execs)
+	if !strings.HasPrefix(h.title(), "fx · space above") {
+		t.Fatalf("the only row is the highlighted one: %q", h.title())
 	}
 }
 
@@ -394,7 +400,7 @@ func TestTheOnlyRowIsHighlightedWithoutAnyKey(t *testing.T) {
 	w.raw["fx"] = ""
 	h := start(t, w, nil)
 	h.key("m")
-	if len(w.execs) != 1 || w.execs[0] != "_menu 7 fx/" {
-		t.Fatalf("the menu is the only row's: %v", w.execs)
+	if !strings.HasPrefix(h.title(), "fx · space above") {
+		t.Fatalf("the menu is the only row's: %q", h.title())
 	}
 }

@@ -1,0 +1,30 @@
+   iroost menu|
+────────────────────────────────────────────────────────|
+▌ + new Opus session          (n)                       |
+  + new Sonnet session        (s)|
+  + new Agy session           (a)|
+  + new opencode session      (c)|
+  + new terminal (no agent)|
+  ⇅ layout: sections & gaps   (l)|
+  ↻ refresh list now          (r)|
+  ⇄ remote panel in browser   (w)|
+  🔒 lock keyboard shortcuts & typing|
+  ⤢ full viewer (hide panel)  (f)|
+  ◐ Pokémon theme (off)|
+  ? keyboard shortcuts        (?)|
+  ✕ quit panel                (q)|
+  cancel|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|

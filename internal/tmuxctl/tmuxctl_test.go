@@ -49,3 +49,14 @@ func TestSystemTalksToTheLayoutServerOnly(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestBrowsersCountsTheLayoutsMarkedWithTheRemote(t *testing.T) {
+	r := &rec{out: map[string]string{"list-sessions": "iroost-1 \niroost-2 abc-1\niroost-3 abc-1\niroost-4 other\n"}}
+	l := Layout{Run: r.run}
+	if got := l.Browsers("abc-1"); got != 2 {
+		t.Fatalf("got %d", got)
+	}
+	if got := l.Browsers(""); got != 0 {
+		t.Fatalf("no remote has no browsers: a layout without the mark is a terminal's, got %d", got)
+	}
+}

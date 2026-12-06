@@ -1,0 +1,41 @@
+
+  iroost keys
+
+  click            show that session in the viewer and move the keyboard there
+  ↑ ↓              show that session in the viewer (the keyboard stays in the panel)
+  enter / dbl-click  show it and move the keyboard to the viewer (a PR: open it)
+  right-click / m  the row's menu: links, copy, Claude on a PR, rename, end...
+                   incl. a plain terminal (no agent) or another agent in the same folder
+  in a menu        ↑ ↓ and enter, or click; esc, q or right-click closes it
+  now playing      with Spotify's desktop app open and signed in: a block above the footer; click ⏮ ⏸/▶ ⏭, or the bar to seek
+                   (IROOST_SPOTIFY=off hides it)
+  [≡ menu]         the footer menu: lock the keyboard (mouse only), new sessions (agents or a plain terminal), layout, refresh, web, theme, quit
+  l                sidebar layout: move pull requests section, reorder profiles & gaps
+  Alt-↑ / Alt-↓    move highlighted profile or pull requests section up / down
+  + / -            add / reduce space above profile, or grow / shrink pull requests height
+  [ / ]            scroll overflowing sessions or pull requests scrollbar (█/░) up / down
+  r  or [↻]        refresh now with live progress (it also refreshes every 15s)
+  n                new Opus session on the highlighted row's profile
+  s                new Sonnet session (a repository name opens in its folder)
+  a                new Agy session (--dangerously-skip-permissions)
+  c                new opencode session (auto-approve on)
+  t                open the session in a new Ghostty tab
+  o                open its Remote Control link (a PR: the PR) in the browser
+  p                choose its Pokémon (docs/pokemon.md)
+  x                end the session (asks first); the next one shows
+  f                the viewer alone (select text without the panel; tap the yellow bar to return)
+  w                in a browser too: on, copy, who, off
+  q                close the panel and the viewer (the window closes)
+  Ctrl-L           draw the panel again
+
+  In the viewer: Ctrl-b d leaves a session; Ctrl-C goes to Claude.
+  Narrow window: tap a row; the bottom bar: the panel.
+  Copy: drag over the text, then Ctrl-C (Cmd-C does not reach Claude). Cmd-V pastes.
+  Terminal's own selection: Cmd-R (macOS Terminal) or Shift-drag (Ghostty), then Cmd-C.
+  If the agent exits, its session stays: Enter resumes it.
+
+  glyphs: ▸▹▹ working  ❯ waiting on you  ✓ answered  ✕ exited  · idle  ● a terminal is attached
+          ✱ finished or asking since you last looked
+  the glyphs move while a session works or waits (IROOST_MOTION=off stills them)
+  Pokémon: ! waiting on you  ✓ finished, not looked at yet  zZz idle 3 minutes or more
+  PRs:    ✓ checks passed  ✗ failed or changes requested  ⧗ running or review pending  ◌ draft

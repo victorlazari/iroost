@@ -1,0 +1,30 @@
+   api|
+────────────────────────────────────────────────────────|
+▌ view it here                                          |
+  view it and type in it|
+  open it in a new Ghostty tab|
+  open its Remote Control link|
+  copy its Remote Control link|
+  open its pull request #9|
+  open its repository on GitHub|
+  choose its Pokémon|
+  copy the attach command|
+  open its folder|
+  + new terminal in this folder (no agent)|
+  + another Opus session in this folder|
+  + another Sonnet session in this folder|
+  + another Agy session in this folder|
+  + another opencode session in this folder|
+  new terminal on this machine|
+  new session on this machine|
+  new Agy session on this machine|
+  new opencode session on this machine|
+  interrupt Claude (Esc)|
+  rename it|
+  end it: stop Claude and close its tmux session…|
+  cancel|
+|
+|
+|
+|
+|

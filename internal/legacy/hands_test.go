@@ -1,0 +1,361 @@
+package legacy
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/victorlazari/iroost/internal/panel"
+	"github.com/victorlazari/iroost/internal/profile"
+	"github.com/victorlazari/iroost/scripts"
+)
+
+// machineStub answers the scripts a menu runs on a machine, and records them.
+type machineStub struct {
+	ran  []string
+	out  map[string]string
+	fail map[string]bool
+}
+
+var names = map[string]string{scripts.FreeName: "free-name", scripts.Started: "started", scripts.End: "end", scripts.Detach: "detach",
+	scripts.Switch: "switch"}
+
+func (m *machineStub) Run(_ context.Context, p profile.Profile, script string, args ...string) (string, error) {
+	n := names[script]
+	m.ran = append(m.ran, strings.Join(append([]string{p.Name, n}, args...), " "))
+	if m.fail[n] {
+		return "", errors.New("failed")
+	}
+	return m.out[n], nil
+}
+
+func stubbed(t *testing.T) (fixture, *machineStub) {
+	f := newFixture(t)
+	m := &machineStub{out: map[string]string{}, fail: map[string]bool{}}
+	f.Runner = m
+	return f, m
+}
+
+var mac = profile.Profile{Name: "mac", Type: profile.Local}
+
+func waitCalls(t *testing.T, f fixture, n int) []string {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for len(f.called(t)) < n && time.Now().Before(deadline) {
+		time.Sleep(10 * time.Millisecond)
+	}
+	return f.called(t)
+}
+
+func TestStartTakesAFreeNameStartsItAndHoldsTheViewerForIt(t *testing.T) {
+	f, m := stubbed(t)
+	m.out["free-name"] = "api-2"
+	key, _, err := f.Start(context.Background(), panel.Start{Profile: mac, Model: "opus", Name: "api", Prompt: "do it", Dir: "/r/api"})
+	if err != nil || key != "mac/api-2" {
+		t.Fatalf("%q %v", key, err)
+	}
+	if got := waitCalls(t, f, 1); len(got) != 1 || got[0] != "do it|/r/api|start mac opus api-2" {
+		t.Fatalf("calls = %q", got)
+	}
+	if strings.Join(m.ran, ",") != "mac free-name api,mac started api-2" {
+		t.Fatalf("%v", m.ran)
+	}
+	if f.get(t, "7.hold") != "mac/api-2" {
+		t.Fatal("the viewer waits for the session the panel just made")
+	}
+}
+
+func TestStartKeepsTheNameWhenTheMachineDoesNotSayAnother(t *testing.T) {
+	f, m := stubbed(t)
+	m.fail["free-name"] = true
+	key, _, err := f.Start(context.Background(), panel.Start{Profile: mac, Model: "term", Name: "api"})
+	if err != nil || key != "mac/api" {
+		t.Fatalf("%q %v", key, err)
+	}
+	if got := waitCalls(t, f, 1); len(got) != 1 || got[0] != "||start mac term api" {
+		t.Fatalf("calls = %q", got)
+	}
+}
+
+func TestAStartThatTmuxNeverShowsReturnsWhatStartSaid(t *testing.T) {
+	f, m := stubbed(t)
+	m.fail["started"] = true
+	key, log, err := f.Start(context.Background(), panel.Start{Profile: mac, Model: "opus", Name: "api"})
+	if err == nil || key != "" {
+		t.Fatal("no session, no key")
+	}
+	if log != "said start mac opus api\n" || f.has("7.hold") {
+		t.Fatalf("log %q", log)
+	}
+}
+
+func TestAStartThatCannotRunSaysSo(t *testing.T) {
+	f, _ := stubbed(t)
+	f.Self = filepath.Join(f.state, "missing")
+	if _, log, err := f.Start(context.Background(), panel.Start{Profile: mac, Model: "opus", Name: "api"}); err == nil || log == "" {
+		t.Fatalf("%q %v", log, err)
+	}
+}
+
+func TestEndTakesTheRowFromTheLastRowsThenTellsTheMachine(t *testing.T) {
+	f, m := stubbed(t)
+	f.put(t, "raw-mac", "api\x1fwork\nap\x1fidle\napi-2\x1fidle\n")
+	f.End(context.Background(), mac, "api")
+	if f.get(t, "raw-mac") != "ap\x1fidle\napi-2\x1fidle\n" || strings.Join(m.ran, ",") != "mac end api" {
+		t.Fatalf("%q %v", f.get(t, "raw-mac"), m.ran)
+	}
+	f.End(context.Background(), profile.Profile{Name: "never"}, "x")
+	if f.has("raw-never") {
+		t.Fatal("a profile with no rows gets no rows file")
+	}
+}
+
+func TestRenamedMovesTheViewersFiles(t *testing.T) {
+	f, _ := stubbed(t)
+	var views []string
+	f.SetView = func(id, key, st string) { views = append(views, id+" "+key+" "+st) }
+	f.put(t, "7.target", "mac/api")
+	f.put(t, "7.target.on", "mac/api")
+	f.put(t, "7.remote", "abc-1")
+	f.put(t, "remote/abc-1.last", "mac/api")
+	f.Renamed("mac/api", "mac/api2")
+	if f.get(t, "7.target") != "mac/api2" || f.get(t, "7.target.on") != "mac/api2" || f.get(t, "remote/abc-1.last") != "mac/api2" {
+		t.Fatalf("%q %q", f.get(t, "7.target"), f.get(t, "7.target.on"))
+	}
+	if strings.Join(views, ",") != "7 mac/api2 " {
+		t.Fatalf("a browser's title follows: %v", views)
+	}
+	f.Renamed("mac/other", "mac/else")
+	if f.get(t, "7.target") != "mac/api2" || f.get(t, "7.target.on") != "mac/api2" || len(views) != 1 {
+		t.Fatal("a session the viewer is not on changes nothing")
+	}
+}
+
+func TestClearLeavesTheViewerOnNothing(t *testing.T) {
+	f, m := stubbed(t)
+	f.put(t, "7.target", "mac/api")
+	if err := os.WriteFile(filepath.Join(f.profiles, "mac.conf"), []byte("type=local\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.Clear("mac/api")
+	if f.get(t, "7.target") != "" || strings.Join(m.ran, ",") != "mac detach 7" {
+		t.Fatalf("%q %v", f.get(t, "7.target"), m.ran)
+	}
+	f.Clear("gone/api")
+	if len(m.ran) != 1 {
+		t.Fatal("a profile that does not load has no machine to ask")
+	}
+}
+
+func TestRemoveProfileTakesItsFileAndWhatThePanelKeptOfIt(t *testing.T) {
+	f, _ := stubbed(t)
+	for _, n := range []string{"mac", "other"} {
+		if err := os.WriteFile(filepath.Join(f.profiles, n+".conf"), []byte("type=local\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		f.put(t, "raw-"+n, "x")
+		f.put(t, "down-"+n, "")
+		f.put(t, "seen/"+n+"/api", "x")
+		f.put(t, "unread/"+n+"/api", "done")
+	}
+	f.RemoveProfile("mac")
+	for _, gone := range []string{"raw-mac", "down-mac", "seen/mac", "unread/mac"} {
+		if f.has(gone) {
+			t.Errorf("%s is still there", gone)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(f.profiles, "mac.conf")); err == nil {
+		t.Error("the profile's file is still there")
+	}
+	for _, kept := range []string{"raw-other", "down-other", "seen/other/api", "unread/other/api"} {
+		if !f.has(kept) {
+			t.Errorf("%s went too", kept)
+		}
+	}
+	if f.has("seen.lock") {
+		t.Error("the lock was left behind")
+	}
+	// A name is one file name, never a path out of the folders.
+	f.put(t, "raw-other", "x")
+	for _, bad := range []string{"", "../state/raw-other", "a/b", ".", ".."} {
+		f.RemoveProfile(bad)
+	}
+	if !f.has("raw-other") || !f.has("seen/other/api") {
+		t.Fatal("a name that is a path removed something")
+	}
+}
+
+func TestOutputIsEverythingACommandPrinted(t *testing.T) {
+	f, _ := stubbed(t)
+	if got := f.Output(context.Background(), "sh", "-c", "echo out; echo err >&2; exit 3"); got != "out\nerr\n" {
+		t.Fatalf("%q", got)
+	}
+	if got := f.Output(context.Background(), filepath.Join(f.state, "missing")); !strings.Contains(got, "no such file") {
+		t.Fatalf("a command that cannot run says so: %q", got)
+	}
+	if got := f.Iroost(context.Background(), "profile", "test", "mac"); got != "said profile test mac\n" {
+		t.Fatalf("%q", got)
+	}
+	// A command that asks a question finds nobody there, and goes on.
+	if got := f.Output(context.Background(), "sh", "-c", "read a || echo nobody"); got != "nobody\n" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestEditIsProfileEditOnTheTerminalThenAKey(t *testing.T) {
+	f, _ := stubbed(t)
+	c := f.Edit("mac")
+	if got := strings.Join(c.Args[len(c.Args)-2:], " "); got != f.Self+" mac" || !strings.Contains(strings.Join(c.Args, " "), `profile edit "$1"`) {
+		t.Fatalf("%q", c.Args)
+	}
+}
+
+func TestTheLockIsAFileEveryPanelReads(t *testing.T) {
+	f, _ := stubbed(t)
+	f.SetLocked(true)
+	if !f.Locked() || !f.has("keylock") {
+		t.Fatal("locked")
+	}
+	f.SetLocked(false)
+	f.SetLocked(false)
+	if f.Locked() {
+		t.Fatal("unlocked")
+	}
+}
+
+func TestTheThemeIsTheShellsThenTheMenusThenSprites(t *testing.T) {
+	f, _ := stubbed(t)
+	env := map[string]string{}
+	f.Getenv = func(k string) string { return env[k] }
+	if got := f.Theme(); got != (panel.Theme{Mode: "sprite"}) {
+		t.Fatalf("%+v", got)
+	}
+	f.SetTheme("text")
+	if got := f.Theme(); got != (panel.Theme{Mode: "text"}) {
+		t.Fatalf("the menu's choice is kept: %+v", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.Paths.Config, "pokemon")); string(b) != "text\n" {
+		t.Fatalf("where zsh reads it too: %q", b)
+	}
+	env["IROOST_POKEMON"] = "off"
+	if got := f.Theme(); got != (panel.Theme{Mode: "off", Forced: "off"}) {
+		t.Fatalf("the shell's wins: %+v", got)
+	}
+	env["IROOST_POKEMON"] = "nonsense"
+	if got := f.Theme(); got != (panel.Theme{Mode: "sprite", Forced: "nonsense"}) {
+		t.Fatalf("%+v", got)
+	}
+	f.SetTheme("nonsense")
+	env["IROOST_POKEMON"] = ""
+	if got := f.Theme(); got.Mode != "text" {
+		t.Fatalf("only a theme is saved: %+v", got)
+	}
+}
+
+func TestRemoteReadsTheSessionFileAndCountsTheBrowsers(t *testing.T) {
+	f, _ := stubbed(t)
+	if err := os.WriteFile(filepath.Join(f.Paths.Config, "remote.conf"), []byte("allow=me@example.com\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.Browsers = func(uuid string) int { return len(uuid) }
+	if got := f.Remote(); got != (panel.Remote{Allow: "me@example.com"}) {
+		t.Fatalf("off: %+v", got)
+	}
+	f.put(t, "remote/session", "uuid=abc-1\ngwpid=4242\nurl=https://m.ts.net/abc-1/\npassword=pw\nexpires=1767375000\n")
+	f.Args = func(int) string { return "/x/iroost-remote-gw --ttl 8h --base /abc-1/ --listen x" }
+	got := f.Remote()
+	if !got.On || got.URL != "https://m.ts.net/abc-1/" || got.Password != "pw" || got.Browsers != 5 || got.Expires.Unix() != 1767375000 || got.Allow != "me@example.com" {
+		t.Fatalf("on: %+v", got)
+	}
+}
+
+func TestBrowserIsAPanelOfTheRemote(t *testing.T) {
+	f, _ := stubbed(t)
+	f.put(t, "7.mode", "tmux")
+	if f.Browser() || f.Mode() != "tmux" {
+		t.Fatal("a panel on this computer")
+	}
+	f.put(t, "7.remote", "abc-1")
+	if !f.Browser() {
+		t.Fatal("a browser's")
+	}
+}
+
+func TestCopyUsesThisComputersClipboardProgramOrSaysItHasNone(t *testing.T) {
+	f, _ := stubbed(t)
+	dir := t.TempDir()
+	got := filepath.Join(dir, "copied")
+	if err := os.WriteFile(filepath.Join(dir, "pbcopy"), []byte("#!/bin/sh\n/bin/cat >"+got+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	if !f.Copy("the text") {
+		t.Fatal("pbcopy is there")
+	}
+	if b, _ := os.ReadFile(got); string(b) != "the text" {
+		t.Fatalf("%q", b)
+	}
+	t.Setenv("PATH", t.TempDir())
+	t.Setenv("WAYLAND_DISPLAY", "")
+	t.Setenv("DISPLAY", "")
+	if f.Copy("x") {
+		t.Fatal("no clipboard program: the terminal copies (OSC 52)")
+	}
+}
+
+func TestClipboardProgramsByDesktop(t *testing.T) {
+	has := func(names ...string) func(string) bool {
+		return func(n string) bool { return strings.Contains(" "+strings.Join(names, " ")+" ", " "+n+" ") }
+	}
+	env := func(kv ...string) func(string) string {
+		return func(k string) string {
+			for i := 0; i < len(kv); i += 2 {
+				if kv[i] == k {
+					return kv[i+1]
+				}
+			}
+			return ""
+		}
+	}
+	for _, c := range []struct {
+		has  func(string) bool
+		env  func(string) string
+		want string
+	}{
+		{has("pbcopy", "wl-copy", "xclip"), env("WAYLAND_DISPLAY", "w", "DISPLAY", ":0"), "pbcopy"},
+		{has("wl-copy", "xclip"), env("WAYLAND_DISPLAY", "w", "DISPLAY", ":0"), "wl-copy"},
+		{has("wl-copy", "xclip"), env("DISPLAY", ":0"), "xclip -selection clipboard"},
+		{has("wl-copy"), env("DISPLAY", ":0"), ""},
+		{has("xclip"), env("WAYLAND_DISPLAY", "w"), ""},
+		{has(), env(), ""},
+	} {
+		if got := strings.Join(clipboard(c.has, c.env), " "); got != c.want {
+			t.Errorf("got %q want %q", got, c.want)
+		}
+	}
+}
+
+func TestBrowseOpensWithTheDesktopsOpener(t *testing.T) {
+	f, _ := stubbed(t)
+	dir := t.TempDir()
+	got := filepath.Join(dir, "opened")
+	for _, n := range []string{"open", "xdg-open"} {
+		if err := os.WriteFile(filepath.Join(dir, n), []byte("#!/bin/sh\necho \"$1\" >"+got+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", dir+":/bin:/usr/bin")
+	f.Browse("https://github.com/pulls")
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if b, _ := os.ReadFile(got); string(b) == "https://github.com/pulls\n" {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("nothing was opened")
+}

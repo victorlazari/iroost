@@ -1,0 +1,30 @@
+   sidebar layout · PR gap:3L max:10 · sessions:auto-fit|
+────────────────────────────────────────────────────────|
+▌ ↓ move pull requests down   (gap 3L, max 10 PRs · Alt-|
+  ↑ move pull requests up     (gap 3L, max 10 PRs · Alt-|
+  - fewer visible PR rows     (now 10 · adds scrollbar ·|
+  + more visible PR rows      (now 10 · +)|
+  ⊟ collapse pull requests|
+  ↕ max visible sessions: auto-fit (cycle auto / 3 / 5 /|
+  ↓ move profile fx down     (#1 in sidebar)|
+  + more space above fx      (now 0L)|
+  - less space above fx      (now 0L)|
+  ↑ move profile gx up       (#2 in sidebar)|
+  + more space above gx      (now 1L)|
+  - less space above gx      (now 1L)|
+  ↺ reset layout & spacing to defaults|
+  ✓ done|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|

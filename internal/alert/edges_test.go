@@ -139,3 +139,24 @@ func TestWhenALockCountsAsAbandoned(t *testing.T) {
 		t.Fatal("a pid file that is no number says nothing: wait for its age")
 	}
 }
+
+func TestForgetRemovesWhatWasKeptAboutAProfileOnly(t *testing.T) {
+	dir := t.TempDir()
+	for _, p := range []string{"seen/fx/api", "unread/fx/api", "seen/other/api"} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, p), []byte("1"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	Store{Dir: dir}.Forget("fx")
+	for p, want := range map[string]bool{"seen/fx": false, "unread/fx": false, "seen/other/api": true} {
+		if _, err := os.Stat(filepath.Join(dir, p)); (err == nil) != want {
+			t.Fatalf("%s: there %v, want %v", p, err == nil, want)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "seen.lock")); err == nil {
+		t.Fatal("the lock was left behind")
+	}
+}

@@ -17,6 +17,7 @@ import (
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
 	"github.com/victorlazari/iroost/internal/viewer"
+	"github.com/victorlazari/iroost/scripts"
 )
 
 func rec(f ...string) string { return strings.Join(f, "\x1f") + "\n" }
@@ -55,13 +56,91 @@ type fakeWorld struct {
 	kept       []string
 	keptFailed []bool
 	notifies   int
-	scrollOut  [2]int
-	scrollBack *[2]int
+
+	// What the menus did outside the panel.
+	mode      string
+	browser   bool
+	runs      []string          // PROFILE SCRIPT ARGS...
+	runOut    map[string]string // what a script prints, by its name
+	runFail   map[string]bool
+	starts    []Start
+	startLog  string
+	startErr  error
+	ended     []string
+	renamed   [][2]string
+	cleared   []string
+	removed   []string
+	outputs   []string
+	outputOut string
+	iroosts   []string
+	iroostOut string
+	browsed   []string
+	copied    []string
+	noCopy    bool
+	locks     []bool
+	theme     Theme
+	themes    []string
+	remote    Remote
 }
+
+var scriptNames = map[string]string{scripts.Exp + scripts.Repos: "repos", scripts.Rename: "rename", scripts.Interrupt: "interrupt",
+	scripts.Origin: "origin"}
+
+func (w *fakeWorld) Mode() string  { return w.mode }
+func (w *fakeWorld) Browser() bool { return w.browser }
+
+func (w *fakeWorld) Run(_ context.Context, p profile.Profile, script string, args ...string) (string, error) {
+	name := scriptNames[script]
+	w.runs = append(w.runs, strings.Join(append([]string{p.Name, name}, args...), " "))
+	if w.runFail[name] {
+		return "", errors.New("failed")
+	}
+	return w.runOut[name], nil
+}
+
+func (w *fakeWorld) Start(_ context.Context, s Start) (string, string, error) {
+	w.starts = append(w.starts, s)
+	if w.startErr != nil {
+		return "", w.startLog, w.startErr
+	}
+	w.raw[s.Profile.Name] += session(s.Name, "work")
+	return s.Profile.Name + "/" + s.Name, "", nil
+}
+
+func (w *fakeWorld) End(_ context.Context, p profile.Profile, session string) {
+	w.ended = append(w.ended, p.Name+"/"+session)
+}
+func (w *fakeWorld) Renamed(old, new string)   { w.renamed = append(w.renamed, [2]string{old, new}) }
+func (w *fakeWorld) Clear(key string)          { w.cleared = append(w.cleared, key); w.target = "" }
+func (w *fakeWorld) RemoveProfile(name string) { w.removed = append(w.removed, name) }
+func (w *fakeWorld) Output(_ context.Context, name string, args ...string) string {
+	w.outputs = append(w.outputs, strings.Join(append([]string{name}, args...), " "))
+	return w.outputOut
+}
+func (w *fakeWorld) Iroost(_ context.Context, args ...string) string {
+	w.iroosts = append(w.iroosts, strings.Join(args, " "))
+	return w.iroostOut
+}
+func (w *fakeWorld) Edit(name string) *exec.Cmd {
+	return exec.Command("iroost", "profile", "edit", name)
+}
+func (w *fakeWorld) Browse(url string) { w.browsed = append(w.browsed, url) }
+func (w *fakeWorld) Copy(text string) bool {
+	if w.noCopy {
+		return false
+	}
+	w.copied = append(w.copied, text)
+	return true
+}
+func (w *fakeWorld) SetLocked(l bool)  { w.locks = append(w.locks, l); w.locked = l }
+func (w *fakeWorld) Theme() Theme      { return w.theme }
+func (w *fakeWorld) SetTheme(m string) { w.themes = append(w.themes, m); w.theme.Mode = m }
+func (w *fakeWorld) Remote() Remote    { return w.remote }
 
 func newWorld(t *testing.T) *fakeWorld {
 	w := &fakeWorld{t: t, now: time.Unix(4_000_000, 0), names: []string{"fx"}, layout: profile.Layout{PRGap: 3, PRMax: 10},
-		seeds: map[string]string{}, down: map[string]bool{}, raw: map[string]string{}, fail: map[string]bool{}}
+		seeds: map[string]string{}, down: map[string]bool{}, raw: map[string]string{}, fail: map[string]bool{},
+		mode: "tmux", theme: Theme{Mode: "off"}, runOut: map[string]string{}, runFail: map[string]bool{}}
 	w.tracker = alert.Tracker{Store: alert.Store{Dir: t.TempDir()}, Now: func() time.Time { return w.now }}
 	return w
 }
@@ -110,8 +189,6 @@ func (w *fakeWorld) LastShown() string                             { return w.la
 func (w *fakeWorld) Locked() bool                                  { return w.locked }
 func (w *fakeWorld) SaveLayout(l profile.Layout)                   { w.saved = append(w.saved, l); w.layout = l }
 func (w *fakeWorld) Quiet(args ...string)                          { w.quiet = append(w.quiet, strings.Join(args, " ")) }
-func (w *fakeWorld) Verb(args ...string) *exec.Cmd                 { return exec.Command("verb", args...) }
-func (w *fakeWorld) ScrollOut(sess, pr int)                        { w.scrollOut = [2]int{sess, pr} }
 func (w *fakeWorld) Unread(r []collect.Rows) map[string]alert.Kind { return w.tracker.Store.Unread(r) }
 
 func (w *fakeWorld) PullRequests(_ context.Context, expire bool) *prs.List {
@@ -136,13 +213,6 @@ func (w *fakeWorld) Follow() string {
 	return f
 }
 
-func (w *fakeWorld) ScrollIn() (int, int, bool) {
-	if w.scrollBack == nil {
-		return 0, 0, false
-	}
-	return w.scrollBack[0], w.scrollBack[1], true
-}
-
 type timer struct {
 	d   time.Duration
 	msg tea.Msg
@@ -156,7 +226,8 @@ type harness struct {
 	m      tea.Model
 	timers []timer
 	quit   bool
-	clears int // tea.ClearScreen commands: a full redraw
+	clears int      // tea.ClearScreen commands: a full redraw
+	osc52  []string // tea.SetClipboard commands: copies through the terminal
 }
 
 func start(t *testing.T, w *fakeWorld, opt func(*Options)) *harness {
@@ -200,11 +271,75 @@ func (h *harness) run(cmd tea.Cmd) {
 	case tea.QuitMsg:
 		h.quit = true
 	default:
-		if msg == tea.ClearScreen() { // Bubble Tea's own message, of a type it does not export
-			h.clears++
+		h.other(msg)
+	}
+}
+
+// other is a message of a type Bubble Tea does not export, or one of the model's own.
+func (h *harness) other(msg tea.Msg) {
+	h.t.Helper()
+	v := reflect.ValueOf(msg)
+	switch {
+	case msg == tea.ClearScreen():
+		h.clears++
+	case v.Type().String() == "tea.setClipboardMsg":
+		h.osc52 = append(h.osc52, v.String())
+	case v.Kind() == reflect.Slice && v.Type().Elem() == reflect.TypeOf(tea.Cmd(nil)): // tea.Sequence: in order
+		for i := 0; i < v.Len(); i++ {
+			h.run(v.Index(i).Interface().(tea.Cmd))
+		}
+	default:
+		h.send(msg)
+	}
+}
+
+// title is the open overlay's first line (a menu's title, a prompt's text, a question), or "".
+func (h *harness) title() string {
+	ov := h.m.(Model).ov
+	switch {
+	case ov == nil:
+		return ""
+	case ov.Input:
+		return ov.Prompt
+	case len(ov.Title) > 0 && ov.kind == menuKind:
+		return strings.TrimSpace(ov.Title[0])
+	}
+	return strings.Join(ov.Body, "\n")
+}
+
+// choices are the open overlay's choices, as IDs.
+func (h *harness) choices() []string {
+	var ids []string
+	if ov := h.m.(Model).ov; ov != nil {
+		for _, c := range ov.Choices {
+			ids = append(ids, c.ID)
+		}
+	}
+	return ids
+}
+
+// choose takes a choice of the open menu by its ID, as a click on its line does.
+func (h *harness) choose(id string) {
+	h.t.Helper()
+	m := h.m.(Model)
+	if m.ov == nil {
+		h.t.Fatalf("no menu is open to choose %q from", id)
+	}
+	f := m.ov.Frame(m.width, m.height)
+	for y := 0; y < m.height; y++ {
+		if i, ok := f.ChoiceAt(y); ok && m.ov.Choices[i].ID == id {
+			h.send(tea.MouseClickMsg{X: 4, Y: y, Button: tea.MouseLeft})
 			return
 		}
-		h.send(msg)
+	}
+	h.t.Fatalf("%q is not on the menu's screen: %v", id, h.choices())
+}
+
+// typed types text into the open prompt.
+func (h *harness) typed(text string) {
+	h.t.Helper()
+	for _, r := range text {
+		h.send(tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
 }
 
@@ -290,6 +425,7 @@ var keys = map[string]tea.KeyPressMsg{
 	"shift+up": {Code: tea.KeyUp, Mod: tea.ModShift}, "shift+down": {Code: tea.KeyDown, Mod: tea.ModShift},
 	"alt+s": {Code: 's', Mod: tea.ModAlt}, "alt+p": {Code: 'p', Mod: tea.ModAlt}, "ctrl+c": {Code: 'c', Mod: tea.ModCtrl}, "ctrl+l": {Code: 'l', Mod: tea.ModCtrl},
 	"pgdown": {Code: tea.KeyPgDown}, "pgup": {Code: tea.KeyPgUp}, "home": {Code: tea.KeyHome}, "end": {Code: tea.KeyEnd},
+	"backspace": {Code: tea.KeyBackspace}, "tab": {Code: tea.KeyTab}, "ctrl+u": {Code: 'u', Mod: tea.ModCtrl}, "space": {Code: tea.KeySpace, Text: " "},
 }
 
 func (h *harness) click(text string, button tea.MouseButton) {

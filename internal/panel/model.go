@@ -46,6 +46,10 @@ type Model struct {
 
 	refresh refreshState
 	input   inputState
+
+	ov     *overlay // the menu, prompt or message over the list; nil: none
+	ovSeq  int      // counts overlays, so a wait's result finds its own
+	ovLine int      // the line the last answer was on: a menu that opens again starts there
 }
 
 // New makes a panel.
@@ -98,10 +102,17 @@ func (m *Model) person(msg tea.Msg) tea.Cmd {
 		m.reveal()
 		return cmd
 	case tea.KeyPressMsg:
-		return m.key(msg.String())
+		return m.key(msg)
 	case tea.MouseClickMsg:
+		if m.ov != nil {
+			return m.overlayClick(msg.Y, msg.Button)
+		}
 		return m.click(msg.X, msg.Y, msg.Button)
 	case tea.MouseWheelMsg:
+		if m.ov != nil {
+			m.overlayWheel(msg.Button)
+			return nil
+		}
 		return m.wheel(msg.Button)
 	case wheelMsg:
 		m.flushWheel()
@@ -126,18 +137,21 @@ func (m *Model) clock(msg tea.Msg) tea.Cmd {
 	case prsMsg:
 		m.prs = msg.list
 		return m.rebuild()
-	case verbDoneMsg:
-		return afterVerbCmd(m.world)
-	case afterVerbMsg:
-		return m.afterVerb(msg)
+	case doneMsg:
+		return m.finished(msg)
+	case editedMsg:
+		return m.changed()
 	}
 	return nil
 }
 
-// View draws the frame. Bubble Tea is the terminal's only writer: it also turns the mouse on and restores the
-// terminal when a verb borrows it.
+// View draws the frame: the list, or the overlay that is open over it. Bubble Tea is the terminal's only writer.
 func (m Model) View() tea.View {
-	v := tea.NewView(strings.Join(m.frame().Lines, "\n"))
+	lines := m.frame().Lines
+	if m.ov != nil {
+		lines = m.ov.Frame(m.width, m.height).Lines
+	}
+	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	v.WindowTitle = "iroost"
@@ -233,7 +247,7 @@ func (m *Model) firstPick(rows []collect.Rows) tea.Cmd {
 	}
 	m.input.started = true
 	m.selKey = first
-	return m.show(first, false)
+	return m.show(first, false, false)
 }
 
 // listed keeps the listed rows where the zsh verbs read them, when they changed.
@@ -280,8 +294,9 @@ func (m *Model) animate() tea.Cmd {
 	return m.rebuild()
 }
 
-// show points the viewer at a session; force also moves the keyboard there (enter, a click).
-func (m Model) show(key string, force bool) tea.Cmd {
+// show points the viewer at a session. force is a choice the person made (enter, a click, a menu), not the
+// highlight passing by; focus also moves the keyboard there.
+func (m Model) show(key string, force, focus bool) tea.Cmd {
 	prof, name, ok := viewer.SplitKey(key)
 	if !ok {
 		return nil
@@ -290,7 +305,7 @@ func (m Model) show(key string, force bool) tea.Cmd {
 	w, id, rows := m.world, m.opts.ID, m.rows()
 	return func() tea.Msg {
 		w.Select(viewer.Pick{Key: key, State: s.State, Force: force})
-		if force {
+		if focus {
 			w.Quiet("_focus", id)
 		}
 		return shownMsg{target: w.Target(), unread: w.Unread(rows)}

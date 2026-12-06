@@ -1,0 +1,30 @@
+  allowed in › me@example.com |
+  Tailscale logins allowed in (comma-separated)|
+  enter turns the remote on · esc cancels|
+  nothing typed: this machine's own Tailscale login|
+────────────────────────────────────────────────────────|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|

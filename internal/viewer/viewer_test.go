@@ -245,3 +245,36 @@ func TestAHoldEndsAtThreeSecondsExactly(t *testing.T) {
 		t.Fatal("three seconds after the new session: the highlight is followed again")
 	}
 }
+
+func TestARenamedSessionKeepsTheViewerOnIt(t *testing.T) {
+	w := newWorld(t)
+	w.put("target", "fx/api")
+	w.put("target.on", "fx/api")
+	if !w.v.Renamed("fx/api", "fx/web") {
+		t.Fatal("the viewer was showing the renamed session")
+	}
+	if w.get("target") != "fx/web" || w.get("target.on") != "fx/web" {
+		t.Fatalf("target %q on %q", w.get("target"), w.get("target.on"))
+	}
+}
+
+func TestRenamingAnotherSessionLeavesTheViewerAlone(t *testing.T) {
+	w := newWorld(t)
+	w.put("target", "fx/api")
+	w.put("target.on", "fx/api")
+	if w.v.Renamed("fx/old", "fx/new") {
+		t.Fatal("the viewer shows another session")
+	}
+	if w.get("target") != "fx/api" || w.get("target.on") != "fx/api" {
+		t.Fatalf("target %q on %q", w.get("target"), w.get("target.on"))
+	}
+}
+
+func TestClearLeavesNoSessionToShow(t *testing.T) {
+	w := newWorld(t)
+	w.put("target", "fx/api")
+	w.v.Clear()
+	if w.get("target") != "" {
+		t.Fatalf("target %q", w.get("target"))
+	}
+}

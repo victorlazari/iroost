@@ -1,6 +1,8 @@
-// Package legacy is phase 1's bridge between the Go panel and the zsh tool: the panel's World, made of the files in
-// the state folder that both read and write, and of the bin/iroost verbs the panel still runs (menus, prompts, the
-// viewer pane, alerts). Each later phase moves a piece of it into Go; when the zsh tool is gone, so is this package.
+// Package legacy is the bridge between the Go panel and the zsh tool: the panel's World, made of the files in the
+// state folder that both read and write, and of the bin/iroost commands the panel still runs. None of them draws:
+// the viewer pane and the keyboard (_respawn, _focus, _tab, _full), alerts (_notify), a Pokémon's art (_art) and the
+// commands a person can type too (start, profile, remote). Phase 3 ports those; when the zsh tool is gone, so is
+// this package.
 package legacy
 
 import (
@@ -31,15 +33,16 @@ type Bridge struct {
 	ID    string // the panel's ID
 	Self  string // bin/iroost
 
-	Runner  collect.Runner
-	Fetch   func(ctx context.Context) (prs.List, error) // ask GitHub
-	Args    func(pid int) string                        // a process's command line; empty when there is none
-	SetView func(id, key, state string)                 // a browser layout's title
+	Runner   collect.Runner
+	Fetch    func(ctx context.Context) (prs.List, error) // ask GitHub
+	Args     func(pid int) string                        // a process's command line; empty when there is none
+	SetView  func(id, key, state string)                 // a browser layout's title
+	Browsers func(uuid string) int                       // how many browsers have the remote open
+	Getenv   func(string) string
 
 	files viewer.Files
 	seen  alert.Store
 	prs   prs.Store
-	out   bool // the scroll positions were handed to a verb
 }
 
 var _ panel.World = (*Bridge)(nil)
@@ -48,6 +51,7 @@ var _ panel.World = (*Bridge)(nil)
 func New(paths profile.Paths, home, id, self string) *Bridge {
 	return &Bridge{Paths: paths, Home: home, ID: id, Self: self,
 		Runner: machine.Host{Home: home}, Fetch: prs.System().Fetch, Args: processArgs, SetView: tmuxctl.System().SetView,
+		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv,
 		files: viewer.Files{State: paths.State, ID: id}, seen: alert.Store{Dir: paths.State},
 		prs: prs.Store{Path: filepath.Join(paths.State, "prs")}}
 }
@@ -106,13 +110,20 @@ func (b *Bridge) profile(name string) (profile.Profile, error) {
 
 // web reports whether the panel is published to a browser: the remote's session file names a gateway, and that
 // process is still this session's gateway (zsh: _remote_read && _ours gwpid gw uuid).
-func (b *Bridge) web() bool {
+func (b *Bridge) web() bool { return b.published(settings(read(b.state("remote/session")))) }
+
+// settings reads KEY=value lines.
+func settings(text string) map[string]string {
 	rs := map[string]string{}
-	for _, line := range strings.Split(read(b.state("remote/session")), "\n") {
+	for _, line := range strings.Split(text, "\n") {
 		if k, v, ok := strings.Cut(line, "="); ok {
 			rs[k] = v
 		}
 	}
+	return rs
+}
+
+func (b *Bridge) published(rs map[string]string) bool {
 	pid, err := strconv.Atoi(rs["gwpid"])
 	if err != nil || pid < 1 || rs["uuid"] == "" {
 		return false
@@ -191,7 +202,7 @@ func (b *Bridge) Notify(alerts []alert.Alert) {
 	for _, a := range alerts {
 		args = append(args, a.Record())
 	}
-	c := b.Verb(args...)
+	c := b.verb(args...)
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // its own session: it outlives a panel that closes
 	go func() { _ = c.Run() }()
 }
@@ -242,30 +253,8 @@ func (b *Bridge) Locked() bool { return exists(b.state("keylock")) }
 // SaveLayout writes the sidebar's layout.
 func (b *Bridge) SaveLayout(l profile.Layout) { _ = l.Save(b.Paths.Layout()) }
 
-// Verb is a bin/iroost verb. FZF_PORT=- tells it no fzf panel listens: the verbs that would reload one skip it, and
-// the Go panel refreshes itself when the verb ends.
-func (b *Bridge) Verb(args ...string) *exec.Cmd {
-	c := exec.Command(b.Self, args...)
-	c.Env = append(os.Environ(), "FZF_PORT=-")
-	return c
-}
+// verb is a bin/iroost command.
+func (b *Bridge) verb(args ...string) *exec.Cmd { return exec.Command(b.Self, args...) }
 
-// Quiet runs a verb that needs no terminal, and waits for it.
-func (b *Bridge) Quiet(args ...string) { _ = b.Verb(args...).Run() }
-
-// ScrollOut gives the sections' scroll positions to a verb's menu (the layout menu scrolls and resets them).
-func (b *Bridge) ScrollOut(sess, pr int) {
-	b.out = true
-	_ = os.WriteFile(b.mine("sscroll"), []byte(strconv.Itoa(sess)), 0o644)
-	_ = os.WriteFile(b.mine("pscroll"), []byte(strconv.Itoa(pr)), 0o644)
-}
-
-// ScrollIn takes them back; ok is false before any ScrollOut.
-func (b *Bridge) ScrollIn() (sess, pr int, ok bool) {
-	if !b.out {
-		return 0, 0, false
-	}
-	sess, _ = strconv.Atoi(strings.TrimSpace(read(b.mine("sscroll"))))
-	pr, _ = strconv.Atoi(strings.TrimSpace(read(b.mine("pscroll"))))
-	return max(sess, 0), max(pr, 0), true
-}
+// Quiet runs a verb that draws nothing, and waits for it.
+func (b *Bridge) Quiet(args ...string) { _ = b.verb(args...).Run() }

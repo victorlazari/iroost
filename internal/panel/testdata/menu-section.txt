@@ -1,0 +1,30 @@
+   pull requests · gap 3L · max 10|
+────────────────────────────────────────────────────────|
+▌ ↓ move pull requests section down   (Alt-↓)           |
+  ↑ move pull requests section up     (Alt-↑)|
+  - fewer visible PR rows (scrollbar) (-)|
+  + more visible PR rows              (+)|
+  ▼ scroll pull requests down         (])|
+  ▲ scroll pull requests up           ([)|
+  ⊟ collapse / expand pull requests|
+  ⇅ full sidebar layout & spacing     (l)|
+  open all your pull requests on GitHub|
+  refresh the list now|
+  cancel|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|

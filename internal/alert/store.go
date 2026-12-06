@@ -92,6 +92,17 @@ func (s Store) sweep(profile string, live map[string]bool) {
 	}
 }
 
+// Forget removes everything kept about a profile's sessions (the profile was removed), under the lock a refresh
+// holds while it writes there.
+func (s Store) Forget(profile string) {
+	if s.lock(2 * time.Second) {
+		defer s.unlock()
+	}
+	for _, tree := range []string{"seen", "unread"} {
+		_ = os.RemoveAll(filepath.Join(s.Dir, tree, profile))
+	}
+}
+
 // lock takes seen.lock (a folder holding this process's pid), shared with zsh's refreshes. A lock whose refresh is
 // gone (its process is dead, or it is older than 10 s) is broken.
 func (s Store) lock(wait time.Duration) bool {
