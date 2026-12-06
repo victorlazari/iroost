@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -83,8 +84,15 @@ func system(e *cli.Env) *box {
 		_ = c.Run()
 		return c.ProcessState.ExitCode()
 	}
-	b.columns = func() int { return size(e.Getenv, "COLUMNS", 0) }
-	b.lines = func() int { return size(e.Getenv, "LINES", 1) }
+	// The terminal's own answer, else the variable a shell set.
+	b.columns = func() int {
+		w, _ := terminalSize(term.GetSize, os.Stdout, os.Stdin, os.Stderr)
+		return or(w, number(e.Getenv("COLUMNS")))
+	}
+	b.lines = func() int {
+		_, h := terminalSize(term.GetSize, os.Stdout, os.Stdin, os.Stderr)
+		return or(h, number(e.Getenv("LINES")))
+	}
 	b.runPanel = func(id string) int {
 		getenv := func(k string) string {
 			if k == "IROOST_SELF" {
@@ -97,14 +105,15 @@ func system(e *cli.Env) *box {
 	return b
 }
 
-// size is this terminal's width (which 0) or height (1): the terminal's own answer, else the variable a shell set.
-func size(getenv func(string) string, name string, which int) int {
-	for _, f := range []*os.File{os.Stdout, os.Stdin, os.Stderr} {
-		if w, h, err := term.GetSize(f.Fd()); err == nil && w > 0 && h > 0 {
-			return []int{w, h}[which]
+// terminalSize is the size of the terminal this process is on, asked of each of its streams in turn; 0, 0 when none
+// of them is a terminal.
+func terminalSize(sizeOf func(fd uintptr) (int, int, error), streams ...*os.File) (width, height int) {
+	for _, f := range streams {
+		if w, h, err := sizeOf(f.Fd()); err == nil && w > 0 && h > 0 {
+			return w, h
 		}
 	}
-	return number(getenv(name))
+	return 0, 0
 }
 
 func output(stdin *strings.Reader, argv ...string) (string, error) {
@@ -178,15 +187,10 @@ func (b *box) me() string { return sh(b.e.Self) }
 // ghostty has Ghostty run an AppleScript.
 func (b *box) ghostty(body string) (string, error) { return b.osascript(tell(body)) }
 
+// number is s as a count; 0 when it is not one.
 func number(s string) int {
-	n := 0
-	for _, c := range s {
-		if c < '0' || c > '9' {
-			return 0
-		}
-		n = n*10 + int(c-'0')
-	}
-	return n
+	n, _ := strconv.Atoi(s)
+	return max(n, 0)
 }
 
 // running reports whether a process with that pid runs.

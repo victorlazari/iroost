@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"os"
 	"strings"
 	"testing"
 )
@@ -180,5 +181,39 @@ func TestSweepTakesOnlyAPanelsOwnOldFiles(t *testing.T) {
 		if got := panelFile(name); got != want {
 			t.Errorf("%s: %q, want %q", name, got, want)
 		}
+	}
+}
+
+func TestTheTerminalsSizeIsTheFirstStreamThatIsOne(t *testing.T) {
+	asked := 0
+	sizeOf := func(fd uintptr) (int, int, error) {
+		asked++
+		switch fd {
+		case os.Stdin.Fd():
+			return 120, 40, nil
+		case os.Stderr.Fd():
+			return 0, 0, nil // a terminal that does not say
+		}
+		return 0, 0, os.ErrInvalid
+	}
+	if w, h := terminalSize(sizeOf, os.Stdout, os.Stdin, os.Stderr); w != 120 || h != 40 || asked != 2 {
+		t.Fatalf("%dx%d after %d asks", w, h, asked)
+	}
+	if w, h := terminalSize(sizeOf, os.Stdout, os.Stderr); w != 0 || h != 0 {
+		t.Fatalf("no terminal: %dx%d", w, h)
+	}
+}
+
+func TestACountIsDigitsElseZero(t *testing.T) {
+	for in, want := range map[string]int{"56": 56, "": 0, "x": 0, "-4": 0, "12a": 0} {
+		if got := number(in); got != want {
+			t.Errorf("%q: %d", in, got)
+		}
+	}
+}
+
+func TestAProcessRunsOrDoesNot(t *testing.T) {
+	if !running(os.Getpid()) || running(0) || running(-1) {
+		t.Fatal("this test runs; process 0 and -1 are nobody's")
 	}
 }

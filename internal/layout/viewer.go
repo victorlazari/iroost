@@ -103,28 +103,34 @@ func (b *box) viewerTurn(id string, ended []string) []string {
 		}
 		gone = !b.there(p, session)
 	}
+	return b.left(id, target, gone, ended)
+}
+
+// left is what follows a session the viewer is no longer on.
+func (b *box) left(id, target string, gone bool, ended []string) []string {
 	if b.read(id, "target") != target {
 		return nil // the panel already moved on
 	}
-	if gone {
-		// The session ended (from the menu, x, "end" typed in it, or anywhere else): show the first one left, and
-		// have the panel move the highlight there.
-		ended = append(ended, target)
-		next := firstKey(readRaw(b.file(id, "cache")), ended)
-		if next == "" {
-			ended = nil
-		} else {
-			b.write(id, "follow", next)
-			b.remoteLast(id, next)
-		}
-		b.write(id, "target", next)
-		b.toPanel(id) // back to the list
-		return ended
+	if !gone {
+		// Detached (Ctrl-b d): wait for the next pick. The panel's refreshes re-send its highlighted row; .detached
+		// keeps them from reattaching it.
+		b.write(id, "target.detached", target)
+		b.write(id, "target", "")
+		return nil
 	}
-	// Detached (Ctrl-b d): wait for the next pick.
-	b.write(id, "target.detached", target)
-	b.write(id, "target", "")
-	return nil
+	// The session ended (from the menu, x, "end" typed in it, or anywhere else): show the first one left, and have
+	// the panel move the highlight there.
+	ended = append(ended, target)
+	next := firstKey(readRaw(b.file(id, "cache")), ended)
+	if next == "" {
+		ended = nil
+	} else {
+		b.write(id, "follow", next)
+		b.remoteLast(id, next)
+	}
+	b.write(id, "target", next)
+	b.toPanel(id) // back to the list
+	return ended
 }
 
 func readRaw(path string) string {

@@ -121,15 +121,9 @@ func (b *box) startLayout(t func(...string) (string, error), session, id string)
 	return "cannot start tmux"
 }
 
-// openTmux is a tmux layout on its own server; this terminal becomes its client.
-func (b *box) openTmux(id string) int {
-	if !b.has("tmux") {
-		return b.e.Die("needs tmux")
-	}
-	t := func(args ...string) (string, error) { return b.tmux(append([]string{"-f", "/dev/null"}, args...)...) }
-	session, remote := "iroost-"+id, b.e.Getenv("IROOST_REMOTE")
-	// Any unattached layout left behind by an older version is cleaned up first, so its viewer stops holding
-	// sessions open.
+// clearOld ends what an older layout left behind: its orphaned panels, and the layouts nobody is attached to, so
+// their viewers stop holding sessions open.
+func (b *box) clearOld(t func(...string) (string, error)) {
 	b.reap(nil)
 	idle, _ := t("list-sessions", "-F", "#{?session_attached,,#{session_name}}")
 	for _, s := range strings.Fields(idle) {
@@ -137,6 +131,33 @@ func (b *box) openTmux(id string) int {
 			_, _ = t("kill-session", "-t", "="+s)
 		}
 	}
+}
+
+// hooks: narrow (a phone in a browser, a small terminal) shows one pane at a time, the panel first: fit runs on
+// every attach and resize, so a phone turned sideways follows. A tap on the status line it shows over a session
+// brings the panel back (back), also after `full` in a wide layout.
+func (b *box) hooks(t func(...string) (string, error), session, id string) {
+	if b.sizes.narrow > 0 {
+		fit := "run-shell -b " + sh(b.hookEnv()+"_fit "+id)
+		_, _ = t(chain([]string{"set-hook", "-t", session, "client-attached", fit},
+			[]string{"set-hook", "-t", session, "client-resized", fit})...)
+	}
+	back := "run-shell " + sh(b.hookEnv()+"_back #{session_name}")
+	var binds [][]string
+	for _, where := range []string{"MouseDown1Status", "MouseDown1StatusLeft", "MouseDown1StatusRight", "MouseDown1StatusDefault"} {
+		binds = append(binds, []string{"bind", "-n", where, back})
+	}
+	_, _ = t(chain(binds...)...)
+}
+
+// openTmux is a tmux layout on its own server; this terminal becomes its client.
+func (b *box) openTmux(id string) int {
+	if !b.has("tmux") {
+		return b.e.Die("needs tmux")
+	}
+	t := func(args ...string) (string, error) { return b.tmux(append([]string{"-f", "/dev/null"}, args...)...) }
+	session, remote := "iroost-"+id, b.e.Getenv("IROOST_REMOTE")
+	b.clearOld(t)
 	if why := b.startLayout(t, session, id); why != "" {
 		return b.e.Die("%s", why)
 	}
@@ -156,20 +177,7 @@ func (b *box) openTmux(id string) int {
 	b.write(id, "vterm", viewer)
 	me, _ := t("split-window", "-hb", "-l", itoa(b.sizes.panelW), "-t", session, "-P", "-F", "#{pane_id}", b.me()+" _panel "+id)
 	b.write(id, "me", me)
-	// Narrow (a phone in a browser, a small terminal): one pane at a time, the panel first (fit, on every attach and
-	// resize, so a phone turned sideways follows). A tap on the status line it shows over a session brings the panel
-	// back (back), also after `full` in a wide layout.
-	if b.sizes.narrow > 0 {
-		fit := "run-shell -b " + sh(b.hookEnv()+"_fit "+id)
-		_, _ = t(chain([]string{"set-hook", "-t", session, "client-attached", fit},
-			[]string{"set-hook", "-t", session, "client-resized", fit})...)
-	}
-	back := "run-shell " + sh(b.hookEnv()+"_back #{session_name}")
-	var binds [][]string
-	for _, where := range []string{"MouseDown1Status", "MouseDown1StatusLeft", "MouseDown1StatusRight", "MouseDown1StatusDefault"} {
-		binds = append(binds, []string{"bind", "-n", where, back})
-	}
-	_, _ = t(chain(binds...)...)
+	b.hooks(t, session, id)
 	// Closing the terminal window or the browser's tab ends this layout and detaches its viewer from any session.
 	attach := [][]string{{"-f", "/dev/null", "attach", "-t", session}, {"set", "-t", session, "destroy-unattached", "on"}}
 	if remote != "" {

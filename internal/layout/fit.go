@@ -121,22 +121,29 @@ func (b *box) fit(args []string) int {
 	if m == nil {
 		return 0
 	}
-	width, zoomed := number(m[1]), m[2] == "1"
-	if b.sizes.narrow > 0 && width < b.sizes.narrow {
-		b.write(id, "narrow", "")
-		if !zoomed { // already zoomed (the panel, or the viewer showing a session): keep it
-			b.zoomPane(me)
-		}
-		b.statusSync(session)
-		// A browser's layout (a phone): the title says whether the list or a session shows, for its header.
-		if b.exists(id, "remote") {
-			b.titles(session, me, narrowTitle(id))
-		}
-		return 0
+	if width, zoomed := number(m[1]), m[2] == "1"; b.sizes.narrow > 0 && width < b.sizes.narrow {
+		b.fitNarrow(id, session, me, zoomed)
+	} else if b.exists(id, "narrow") || !zoomed { // never unzoom what this did not zoom
+		b.fitWide(id, session, me, zoomed)
 	}
-	if !b.exists(id, "narrow") && zoomed {
-		return 0 // never unzoom what this did not zoom
+	return 0
+}
+
+// fitNarrow: one pane at a time, the panel first.
+func (b *box) fitNarrow(id, session, me string, zoomed bool) {
+	b.write(id, "narrow", "")
+	if !zoomed { // already zoomed (the panel, or the viewer showing a session): keep it
+		b.zoomPane(me)
 	}
+	b.statusSync(session)
+	// A browser's layout (a phone): the title says whether the list or a session shows, for its header.
+	if b.exists(id, "remote") {
+		b.titles(session, me, narrowTitle(id))
+	}
+}
+
+// fitWide: the panel, at its width, beside the viewer.
+func (b *box) fitWide(id, session, me string, zoomed bool) {
 	b.remove(id, "narrow")
 	if b.exists(id, "remote") {
 		b.titles(session, me, wideTitle(id))
@@ -147,7 +154,6 @@ func (b *box) fit(args []string) int {
 		_, _ = b.tmux("resize-pane", "-Z", "-t", me)
 	}
 	_, _ = b.tmux("set", "-t", session, "status", "off", ";", "resize-pane", "-t", me, "-x", itoa(b.sizes.panelW))
-	return 0
 }
 
 func (b *box) titles(session, me, title string) {

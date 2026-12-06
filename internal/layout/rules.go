@@ -220,26 +220,25 @@ func stateOf(raw, name string) string {
 	return ""
 }
 
-var panelFileForm = regexp.MustCompile(`^([0-9]+)\..`)
+var (
+	panelFileForm = regexp.MustCompile(`^([0-9]+)\..`)
+	layoutName    = regexp.MustCompile(`^iroost-([0-9]+)$`)
+)
+
+// idIn is the panel's ID that form finds in name; empty when name has another shape.
+func idIn(form *regexp.Regexp, name string) string {
+	if m := form.FindStringSubmatch(name); m != nil {
+		return m[1]
+	}
+	return ""
+}
 
 // panelFile is the ID of the panel a state file belongs to (ID.cache, ID.target, ...); empty for everything that
 // must outlive a panel (pokemon/, pokemon-art/, remote/, seen/, unread/, keylock).
-func panelFile(name string) string {
-	if m := panelFileForm.FindStringSubmatch(name); m != nil {
-		return m[1]
-	}
-	return ""
-}
-
-var layoutName = regexp.MustCompile(`^iroost-([0-9]+)$`)
+func panelFile(name string) string { return idIn(panelFileForm, name) }
 
 // layoutID is the panel's ID in a layout's tmux session name, iroost-N; empty for any other name.
-func layoutID(session string) string {
-	if m := layoutName.FindStringSubmatch(session); m != nil {
-		return m[1]
-	}
-	return ""
-}
+func layoutID(session string) string { return idIn(layoutName, session) }
 
 // splitKey splits a row's key, PROFILE/SESSION.
 func splitKey(key string) (prof, session string) {
