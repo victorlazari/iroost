@@ -767,3 +767,50 @@ func TestDoctorOnLinuxSaysWhoMayServe(t *testing.T) {
 		t.Fatalf("%s", strings.Join(got, "\n"))
 	}
 }
+
+func TestEveryCommandWaitsForTheLockAndSaysWhenItCannotHaveIt(t *testing.T) {
+	w := newWorld(t)
+	w.running()
+	if err := w.acquire(); err != nil {
+		t.Fatal(err)
+	}
+	other := newWorld(t)
+	other.rdir = w.rdir
+	for _, verb := range []string{"status", "url", "who", "rotate"} {
+		other.errs.Reset()
+		if code := run(other.system, []string{verb}); code != 1 || !strings.Contains(other.errs.String(), "another iroost remote command is still running after 30 s") {
+			t.Errorf("%s: code %d, %q", verb, code, other.errs.String())
+		}
+	}
+	if len(w.procs) != 4 || !w.exists("session") {
+		t.Fatal("a command that could not take the lock changes nothing")
+	}
+}
+
+func TestOnStopsWhenTheAuditTrailCannotBeWritten(t *testing.T) {
+	w := newWorld(t)
+	os.Mkdir(w.file("audit.log"), 0o700) // not a file
+	if code := run(w.system, []string{"on", "--allow", "ana@x.com"}); code != 1 || w.started != nil || w.exists("session") ||
+		w.errs.String() != "iroost: remote on: cannot write "+w.file("audit.log")+"\n" {
+		t.Fatalf("code %d, %q", code, w.errs.String())
+	}
+}
+
+func TestOnGivesServeFiveSecondsToPublish(t *testing.T) {
+	w := newWorld(t)
+	w.answering("ready", true)
+	inner := w.start
+	w.start = func(p process) (int, error) {
+		pid, err := inner(p)
+		w.routes = "{}" // serve runs, and never publishes
+		return pid, err
+	}
+	t0 := w.clock
+	code := run(w.system, []string{"on", "--allow", "ana@x.com"})
+	if code != 1 || w.errs.String() != "iroost: tailscale serve failed: no route after 5 s\n" || w.exists("session") {
+		t.Fatalf("code %d, %q", code, w.errs.String())
+	}
+	if waited := w.clock.Sub(t0); waited < 5*time.Second || waited > 12*time.Second {
+		t.Fatalf("waited %v", waited)
+	}
+}
