@@ -1,7 +1,7 @@
-// iroost-remote-gw: the login gateway in front of ttyd for `iroost remote`.
+// Package gateway is the login gateway in front of ttyd for `iroost remote` (it runs as `iroost remote serve`).
 // It listens on a loopback TCP address or a private Unix socket (published by `tailscale serve`), checks the
 // caller, and proxies HTTP and WebSocket traffic to ttyd's Unix socket. No third-party code.
-package main
+package gateway
 
 import (
 	"bufio"
@@ -311,6 +311,8 @@ func killed(s *server) bool {
 	}
 }
 
-func main() {
-	os.Exit(run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
+// Main runs the gateway until it ends (a signal, --ttl, the kill switch) and returns its exit code. The password is
+// one line on stdin; once ttyd answers, stdout gets "ready" (a Unix socket) or "ready 127.0.0.1:PORT".
+func Main(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	return run(context.Background(), args, stdin, stdout, stderr)
 }
