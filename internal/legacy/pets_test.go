@@ -69,9 +69,8 @@ func TestSpritesNeedTheToolsThatCutThemAndATerminalThatDrawsThem(t *testing.T) {
 		mode     string
 		pictures bool
 	}{
-		{"no ImageMagick", map[string]string{"TERM_PROGRAM": "ghostty"}, []string{"curl"}, "text", false},
-		{"no curl", map[string]string{"TERM_PROGRAM": "ghostty"}, []string{"magick"}, "text", false},
 		{"Ghostty", map[string]string{"TERM_PROGRAM": "ghostty"}, []string{"curl", "magick"}, "sprite", true},
+		{"no curl, no ImageMagick: iroost cuts the art itself", map[string]string{"TERM_PROGRAM": "ghostty"}, nil, "sprite", true},
 		{"Ghostty by its folder", map[string]string{"GHOSTTY_RESOURCES_DIR": "/x"}, []string{"curl", "convert"}, "sprite", true},
 		{"kitty", map[string]string{"KITTY_WINDOW_ID": "1"}, []string{"curl", "magick"}, "sprite", true},
 		{"through tmux", map[string]string{"TERM_PROGRAM": "ghostty", "TMUX": "/tmp/x"}, []string{"curl", "magick"}, "text", false},

@@ -14,11 +14,6 @@ import (
 
 func (b *Bridge) art() pokemon.Art { return pokemon.Art{Dir: b.state("pokemon-art")} }
 
-// cutter reports whether sprites can be cut here: `iroost _art` needs curl and ImageMagick.
-func (b *Bridge) cutter() bool {
-	return b.Has("curl") && (b.Has("magick") || b.Has("convert"))
-}
-
 // Pictures reports whether the terminal draws pictures (the Kitty graphics protocol): Ghostty and kitty, not
 // through tmux. IROOST_POKEMON_IMAGES=0 never, 1 always.
 func (b *Bridge) Pictures() bool {
@@ -32,12 +27,12 @@ func (b *Bridge) Pictures() bool {
 		(b.Getenv("TERM_PROGRAM") == "ghostty" || b.Getenv("GHOSTTY_RESOURCES_DIR") != "" || b.Getenv("KITTY_WINDOW_ID") != "")
 }
 
-// petMode is the theme as it can show here: sprites need the tools that cut them and either pictures or a person
-// who asked for half blocks (they are coarse); otherwise the cards carry text tags.
+// petMode is the theme as it can show here: sprites need either pictures or a person who asked for half blocks
+// (they are coarse); otherwise the cards carry text tags. Cutting them needs nothing: `iroost _art` does it itself.
 func (b *Bridge) petMode() string {
 	mode := b.Theme().Mode
 	images := b.Getenv("IROOST_POKEMON_IMAGES")
-	if mode == "sprite" && (!b.cutter() || (!b.Pictures() && images != "0" && images != "halfblocks")) {
+	if mode == "sprite" && !b.Pictures() && images != "0" && images != "halfblocks" {
 		return "text"
 	}
 	return mode
@@ -94,7 +89,7 @@ func (b *Bridge) publish(mode string, seen []pokemon.Seen, missing []int) {
 	if web {
 		_ = pokemon.WriteSnapshot(b.state("web-sessions.json"), b.Now(), seen)
 	}
-	if (mode == "sprite" || web) && b.cutter() {
+	if mode == "sprite" || web {
 		for _, n := range missing[:min(len(missing), maxCuts)] {
 			b.cut(n)
 		}
@@ -116,7 +111,7 @@ func (b *Bridge) sprite(p *panel.Pets, art pokemon.Art, n int) {
 	}
 }
 
-// cut has the zsh tool cut Pokémon n's art, in its own session: it outlives a panel that closes, and takes its
+// cut has `iroost _art` cut Pokémon n's art, in its own session: it outlives a panel that closes, and takes its
 // own lock, so asking twice cuts once.
 func (b *Bridge) cut(n int) {
 	c := b.verb("_art", strconv.Itoa(n))
@@ -130,7 +125,7 @@ func (b *Bridge) SetPokemon(profile, session string, n int) {
 		return
 	}
 	pokemon.Store{Dir: b.Paths.State}.Set(profile, session, n)
-	if !b.art().Cut(n) && b.cutter() {
+	if !b.art().Cut(n) {
 		b.cut(n)
 	}
 }
