@@ -128,7 +128,7 @@ func (b *Bridge) profile(name string) (profile.Profile, error) {
 }
 
 // web reports whether the panel is published to a browser: the remote's session file names a gateway, and that
-// process is still this session's gateway (zsh: _remote_read && _ours gwpid gw uuid).
+// process is still this session's gateway (`iroost remote serve`, internal/remote).
 func (b *Bridge) web() bool { return b.published(settings(read(b.state("remote/session")))) }
 
 // settings reads KEY=value lines.
@@ -148,7 +148,7 @@ func (b *Bridge) published(rs map[string]string) bool {
 		return false
 	}
 	args := b.Args(pid)
-	return strings.Contains(args, "iroost-remote-gw ") && strings.Contains(args, " --base /"+rs["uuid"]+"/ ")
+	return strings.Contains(args, " remote serve ") && strings.Contains(args, " --base /"+rs["uuid"]+"/ ")
 }
 
 // Seed returns a profile's rows from the last run (raw-PROFILE), stale when its machine was down (down-PROFILE).

@@ -136,7 +136,7 @@ func TestARefreshWritesTheBrowserStripsFile(t *testing.T) {
 	f.put(t, "pokemon/fx/api", "25")
 	f.put(t, "pokemon/fx/web", "143")
 	f.put(t, "remote/session", "uuid=abc\ngwpid=77\n")
-	f.Args = func(int) string { return "/x/iroost-remote-gw --listen 1 --base /abc/ --more" }
+	f.Args = func(int) string { return "/x/iroost remote serve --listen 1 --base /abc/ --more" }
 	f.Pets(petRows(), map[string]alert.Kind{"fx/web": alert.Done, "fx/api": alert.Done}, true)
 	var got struct {
 		At       int64
