@@ -2,6 +2,7 @@ package session
 
 import (
 	"errors"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -330,6 +331,8 @@ func TestTheRealComputerBehindRun(t *testing.T) {
 		t.Errorf("a program that is not there cannot be run, and the error names it: %v", err)
 	}
 	e, out, _ := world(t, "type=local\nrepos=HOME/repos\n")
+	// No agent can be found from here on: were the options misread, run would become a real agent in place of this test.
+	t.Setenv("PATH", filepath.Join(e.Home, "bin")+":/usr/bin:/bin")
 	if code := run(e, []string{"--agy", "--opencode"}); code != 1 || out.String() != "iroost: run: choose either --agy or --opencode\n" {
 		t.Errorf("the command is wired: code %d, %q", code, out)
 	}
