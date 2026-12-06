@@ -65,3 +65,12 @@ var (
 //
 //go:embed keys.txt
 var Keys string
+
+// Clip runs on a machine before a viewer attaches. With tmux's mouse on, a drag selects in tmux, out of the
+// terminal's reach: releasing the mouse copies the selection and keeps it shown, Ctrl+C copies it and leaves copy
+// mode, and the copy reaches the clipboard of the computer in front of you: through pbcopy on a Mac, and through
+// the terminal (OSC 52) from any machine, SSH included. window-size smallest keeps a session's height inside the
+// viewer pane even when another client is taller. It ends its line, so a script can follow.
+//
+//go:embed clip.sh
+var Clip string

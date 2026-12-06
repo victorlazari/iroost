@@ -1,8 +1,8 @@
-// iroost-panel is the sidebar: the sessions of every profile, the pull requests, the footer, and every menu and
-// prompt, drawn by one process that owns its terminal. `iroost _panel` builds and runs it. It is not meant to be
-// started by hand: it needs the panel's ID, which `iroost open` makes, and the path of the zsh tool, whose verbs it
-// runs for what has no screen (the viewer, tmux, ssh, Ghostty, notifications).
-package main
+// Package panelcmd runs the sidebar: the sessions of every profile, the pull requests, the footer, and every menu
+// and prompt, drawn by one process that owns its terminal. `iroost _panel ID` runs it; `iroost list` and `iroost prs`
+// print the same list. It needs the panel's ID, which `iroost open` makes, and the path of iroost itself
+// (IROOST_SELF), whose verbs it runs for what has no screen (the viewer, tmux, ssh, Ghostty, notifications).
+package panelcmd
 
 import (
 	"context"
@@ -27,7 +27,7 @@ type config struct {
 	options panel.Options
 	paths   profile.Paths
 	home    string
-	self    string             // bin/iroost
+	self    string             // iroost itself
 	list    *panel.ListOptions // print the list (iroost list, iroost prs) in place of running the panel
 	prsOnly bool
 }
@@ -35,9 +35,9 @@ type config struct {
 // A panel's ID names files in the state folder: digits from `iroost open`, never a path.
 var idForm = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
-// settings reads the arguments and the variables the zsh tool reads too.
+// settings reads the arguments and the IROOST_* variables.
 func settings(args []string, getenv func(string) string) (config, error) {
-	fs := flag.NewFlagSet("iroost-panel", flag.ContinueOnError)
+	fs := flag.NewFlagSet("iroost", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	id := fs.String("id", "", "the panel's ID")
 	list := fs.Bool("list", false, "print the sessions and the pull requests, and exit")
@@ -59,7 +59,7 @@ func settings(args []string, getenv func(string) string) (config, error) {
 	case !idForm.MatchString(*id):
 		return config{}, errors.New("--id ID is required (iroost open starts the panel)")
 	case c.self == "":
-		return config{}, errors.New("IROOST_SELF must name bin/iroost (iroost open starts the panel)")
+		return config{}, errors.New("IROOST_SELF must name iroost (iroost open starts the panel)")
 	}
 	lines, _ := strconv.Atoi(getenv("IROOST_WHEEL_LINES")) // not a number: 0
 	c.options = panel.Options{ID: *id, Motion: getenv("IROOST_MOTION") != "off", PRs: prs,
@@ -72,11 +72,11 @@ func settings(args []string, getenv func(string) string) (config, error) {
 func run(args []string, getenv func(string) string, stderr io.Writer, start func(config) error) int {
 	c, err := settings(args, getenv)
 	if err != nil {
-		fmt.Fprintln(stderr, "iroost-panel:", err)
+		fmt.Fprintln(stderr, "iroost:", err)
 		return 2
 	}
 	if err := start(c); err != nil {
-		fmt.Fprintln(stderr, "iroost-panel:", err)
+		fmt.Fprintln(stderr, "iroost:", err)
 		return 1
 	}
 	return 0
@@ -109,4 +109,7 @@ func programOptions(pictures bool) []tea.ProgramOption {
 	return []tea.ProgramOption{tea.WithColorProfile(colorprofile.TrueColor)}
 }
 
-func main() { os.Exit(run(os.Args[1:], os.Getenv, os.Stderr, start)) }
+// Main runs the panel (--id ID) or prints the list (--list, --prs; --width N) and returns the exit code.
+func Main(args []string, getenv func(string) string, stderr io.Writer) int {
+	return run(args, getenv, stderr, start)
+}

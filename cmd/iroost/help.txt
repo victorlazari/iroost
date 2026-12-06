@@ -1,0 +1,42 @@
+iroost: your AI coding sessions (Claude Code, agy, opencode, plain terminals) running in tmux on your machines,
+listed by profile in a clickable panel on the left, with a viewer on the right that shows the session you pick.
+
+  iroost setup [--plain] [--undo]                  the guided setup: one question at a time, nothing installed or
+                                                   changed until you say yes; run it again to carry on or change
+                                                   an answer (--plain: line by line, for screen readers and pipes;
+                                                   --undo: remove the lines it added to your shell's startup file)
+
+  iroost open                                      panel + viewer (Ghostty split on macOS, else a tmux layout)
+  iroost start PROFILE opus|sonnet|agy|opencode|term NAME [args]
+                                                   start a detached Claude, Agy (--dangerously-skip-permissions) or
+                                                   opencode (--auto) session on PROFILE; a NAME that is a folder under
+                                                   the profile's repos opens in it, else in its root; term is a
+                                                   plain shell with no agent. IROOST_DIR=/folder starts it there
+  iroost run [--model M] [--effort E] [args]       Claude in a new tmux session in this folder, attached (print
+                                                   mode, -p, runs plain claude); the panel lists it when this
+                                                   folder is inside a profile's repositories folder
+  iroost run --agy [args]                          the same with agy --dangerously-skip-permissions
+  iroost run --opencode [args]                     the same with opencode --auto (its subcommands run plain)
+  iroost attach PROFILE NAME                       this terminal into a session
+  iroost close                                     close every open iroost (panels, viewers, layouts); the sessions
+                                                   themselves keep running in tmux on their machines
+  iroost list                                      print every profile's sessions, then your open PRs
+  iroost prs                                       your open pull requests (the GitHub account on this machine)
+  iroost doctor [--fix]                            check everything the panel needs, with the fix for what is
+                                                   missing; --fix offers to apply each fix, one yes at a time
+  iroost notify                                    a sample alert: the tone and a notification, to check them
+  iroost profile list|show|add|edit|test|remove    manage profiles (iroost profile help)
+  iroost keys                                      the panel's keys
+                                                   (IROOST_POKEMON=off|text|sprite: a Pokémon per session; docs/pokemon.md)
+  iroost version                                   the release this iroost was built from
+  iroost splash                                    the opening animation (IROOST_SPLASH=0 skips it everywhere)
+  iroost remote on [--allow EMAIL] [--ttl 8h]      the panel in a browser on your tailnet: prints a private URL and
+                                                   password, copies the URL (docs/remote.md); IROOST_REMOTE_TTL (8h),
+                                                   IROOST_REMOTE_IDLE (30m without input logs a browser out),
+                                                   IROOST_REMOTE_NOTIFY=0 (no login or wrong-password alerts)
+  iroost remote off|status|url|password            end it, show it (with its logins and failures), copy the URL or
+                                                   the password again
+  iroost remote rotate|who                         a new password (every browser logged out; same URL and expiry),
+                                                   or who is signed in now
+
+Profiles live in ~/.config/iroost/profiles/<name>.conf, outside the repository: hosts, keys and paths are yours.

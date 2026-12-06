@@ -1,4 +1,4 @@
-package main
+package panelcmd
 
 import (
 	"bytes"
@@ -82,12 +82,12 @@ func TestRunSaysWhatIsWrongAndExitsNonZero(t *testing.T) {
 	var errs bytes.Buffer
 	started := false
 	code := run(nil, env("HOME", "/h", "IROOST_SELF", "/x/iroost"), &errs, func(config) error { started = true; return nil })
-	if code != 2 || started || !strings.Contains(errs.String(), "iroost-panel: --id") {
+	if code != 2 || started || !strings.Contains(errs.String(), "iroost: --id") {
 		t.Fatalf("bad arguments: code %d, started %v, stderr %q", code, started, errs.String())
 	}
 	errs.Reset()
 	code = run([]string{"--id", "7"}, env("HOME", "/h", "IROOST_SELF", "/x/iroost"), &errs, func(config) error { return errors.New("no terminal") })
-	if code != 1 || !strings.Contains(errs.String(), "iroost-panel: no terminal") {
+	if code != 1 || !strings.Contains(errs.String(), "iroost: no terminal") {
 		t.Fatalf("a panel that fails: code %d, stderr %q", code, errs.String())
 	}
 }
