@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/victorlazari/iroost/internal/clip"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/scripts"
@@ -334,7 +335,7 @@ func TestClipboardProgramsByDesktop(t *testing.T) {
 		{has("xclip"), env("WAYLAND_DISPLAY", "w"), ""},
 		{has(), env(), ""},
 	} {
-		if got := strings.Join(clipboard(c.has, c.env), " "); got != c.want {
+		if got := strings.Join(clip.Program(c.has, c.env), " "); got != c.want {
 			t.Errorf("got %q want %q", got, c.want)
 		}
 	}

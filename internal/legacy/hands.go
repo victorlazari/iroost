@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/victorlazari/iroost/internal/clip"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/scripts"
@@ -145,29 +146,8 @@ func opener(goos string) string {
 // does not reach it.
 func detach(c *exec.Cmd) { c.SysProcAttr = &syscall.SysProcAttr{Setsid: true} }
 
-// clipboard is the program that copies its input on this computer, or none.
-func clipboard(has func(string) bool, getenv func(string) string) []string {
-	switch {
-	case has("pbcopy"):
-		return []string{"pbcopy"}
-	case getenv("WAYLAND_DISPLAY") != "" && has("wl-copy"):
-		return []string{"wl-copy"}
-	case getenv("DISPLAY") != "" && has("xclip"):
-		return []string{"xclip", "-selection", "clipboard"}
-	}
-	return nil
-}
-
 // Copy puts text on this computer's clipboard; false where only the terminal can (OSC 52).
-func (b *Bridge) Copy(text string) bool {
-	argv := clipboard(b.Has, b.Getenv)
-	if argv == nil {
-		return false
-	}
-	c := exec.Command(argv[0], argv[1:]...)
-	c.Stdin = strings.NewReader(text)
-	return c.Run() == nil
-}
+func (b *Bridge) Copy(text string) bool { return clip.Run(clip.Program(b.Has, b.Getenv), text) }
 
 // SetLocked locks or unlocks the keyboard shortcuts, for every panel and the next one to open.
 func (b *Bridge) SetLocked(locked bool) {
