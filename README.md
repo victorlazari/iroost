@@ -17,11 +17,10 @@
 ![Linux](https://img.shields.io/badge/Linux-supported-555?logo=linux&logoColor=white)
 ![zsh](https://img.shields.io/badge/zsh-script-4EAA25?logo=gnubash&logoColor=white)
 ![tmux](https://img.shields.io/badge/tmux-sessions-1BB91F?logo=tmux&logoColor=white)
-![fzf](https://img.shields.io/badge/fzf-0.74%2B-yellow)
 ![Claude Code](https://img.shields.io/badge/Claude_Code-Remote_Control-D97757?logo=anthropic&logoColor=white)
 ![opencode](https://img.shields.io/badge/opencode-sessions-555)
 ![Tailscale](https://img.shields.io/badge/Tailscale-in_a_browser-242424?logo=tailscale&logoColor=white)
-![Go](https://img.shields.io/badge/Go-login_gateway-00ADD8?logo=go&logoColor=white)
+![Go](https://img.shields.io/badge/Go-panel_and_gateway-00ADD8?logo=go&logoColor=white)
 
 [Quick start](#-quick-start) ·
 [Sound familiar?](#-sound-familiar) ·
@@ -123,7 +122,7 @@
 
 ```mermaid
 flowchart LR
-    you(["You"]) --> panel["iroost<br/>(fzf, on the left)"]
+    you(["You"]) --> panel["iroost<br/>(the panel, on the left)"]
     panel -- "pick a session" --> viewer["Viewer<br/>(on the right)"]
     panel -- "list, every 15s" --> machines
     viewer -- "tmux attach" --> machines
@@ -392,15 +391,15 @@ opencode sessions. `iroost profile test NAME` tells you if something is missing.
 
 `./install.sh` works on macOS and Linux, and is safe to run again: it only changes what is missing.
 
-1. **Tools**: zsh, tmux, fzf 0.74+, curl, openssl, git, gh and jq.
+1. **Tools**: zsh, tmux, Go (it builds the panel), curl, openssl, git, gh and jq.
 2. **Claude Code**, and **Ghostty** on macOS (it asks first).
 3. **Copying**: Ctrl-C copies a Shift-selection in Ghostty (it asks first).
 3b. **The Pokémon theme's tools**: ImageMagick (sprites), through brew on macOS, and on macOS terminal-notifier
    (alerts grouped per session). Both are optional and it asks first.
-4. **ttyd and Go**, for iroost in a browser (it asks first). Tailscale is yours to install
+4. **ttyd**, for iroost in a browser (it asks first). Tailscale is yours to install
    ([tailscale.com/download](https://tailscale.com/download)): the installer only says when it is missing.
 5. **The `iroost` command**, in `~/.local/bin`.
-5b. **The Go panel** (`bin/iroost-panel`), built when Go is installed. Without Go, iroost uses the fzf panel and says so.
+5b. **The panel** (`bin/iroost-panel`), built with Go. iroost builds it again by itself when its source is newer.
 6. **The remote's login gateway** (`gateway/`), built with Go when you said yes to step 4, or had both (`remote on` builds it otherwise).
 7. **The Claude Code skill** that creates profiles.
 8. **A shell hook**: the `cl-*` shortcuts (including `cl-opus` / `cl-sonnet` / `cl-opencode`, unless you have your
@@ -436,8 +435,9 @@ Set these in your shell, for example in `~/.zshenv`:
 | `IROOST_NOTIFY` | `1` | `0` turns the system notifications off (the `✱` stays) |
 | `IROOST_SPLASH` | `1` | `0` skips the opening animation |
 | `IROOST_SPLASH_SECONDS` | `5` | how long the animation lasts |
-| `IROOST_PANEL` | `1` | `0` stops iroost opening with Ghostty; `fzf` keeps the fzf panel where the Go one is built; `go` uses the Go panel in a browser's layout too (see [Two panels](#two-panels)) |
-| `IROOST_MOTION` | on in the Go panel, off in the fzf panel | `off` stills the status glyphs in the Go panel; `on` moves them in the fzf panel, which then misses some keys and clicks while a session works |
+| `IROOST_PANEL` | `1` | `0` stops iroost opening with Ghostty |
+| `IROOST_PANEL_BIN` | `bin/iroost-panel` | another panel binary, run as it is (never built) |
+| `IROOST_MOTION` | on | `off` stills the status glyphs |
 | `IROOST_CONFIG` | `~/.config/iroost` | where your profiles live |
 | `IROOST_REMOTE_TTL` | `8h` | how long iroost in a browser stays on (`remote on --ttl` wins over it): `8h`, `90m`, `1h30m` |
 | `IROOST_REMOTE_IDLE` | `30m` | a browser that sends no input for this long is logged out and its session ends |
@@ -456,34 +456,34 @@ iroost doctor
 
 Then see **[docs/troubleshooting.md](docs/troubleshooting.md)**: every common problem, and how to fix it.
 
-### Two panels
+### The panel
 
-The list is drawn by one of two programs. They show the same rows and take the same keys and clicks.
+The list, its menus and its prompts are drawn by one program, `bin/iroost-panel` (Go), which owns its terminal. It asks
+the machines in the background, so a slow machine or a slow click never holds up a key, a click or the wheel. A menu
+or a prompt opens over the list, in the same window: type to narrow a list, `↑` `↓` and `enter` or a click to choose,
+`esc` to close.
 
-- **The Go panel** (`bin/iroost-panel`): one process that owns its terminal. It asks the machines in the background, so
-  a slow machine or a slow click never holds up a key, a click or the wheel, and a flick of the wheel is one redraw.
-  `./install.sh` builds it when Go is installed, and `iroost` rebuilds it after an update.
-- **The fzf panel**: the original. iroost uses it when the Go panel is not built, and when you set `IROOST_PANEL=fzf`.
-
-`iroost doctor` says which one you have. The Go panel is new and does not yet show the Pokémon or the Spotify block;
-its menus are still the fzf ones, which take the panel's terminal while they are open. A panel in a browser
-(`iroost remote`) keeps the fzf panel unless you set `IROOST_PANEL=go`.
+`./install.sh` builds it, and `iroost` builds it again after an update, which is why Go is needed. When it cannot be
+built, the panel's window says so in one sentence with what to run; nothing else is shown in its place. `iroost
+doctor` checks it. `iroost list` and `iroost prs` print through the same program.
 
 ---
 
 ## 🧱 Inside the repository
 
 ```
-bin/iroost                      the command: list, viewer, sessions, PRs, menus, profiles, remote
-cmd/iroost-panel/               the Go panel's command (Bubble Tea); go build -o bin/iroost-panel ./cmd/iroost-panel
-internal/                       its packages: panel (the model), render (rows and frames), collect, profile, machine,
-                                prs, alert, viewer, tmuxctl, and legacy (the bridge to bin/iroost, until it is ported)
+bin/iroost                      the command: the layout, the viewer, sessions, profiles, remote, doctor
+cmd/iroost-panel/               the panel (Bubble Tea), and `iroost list` / `iroost prs`; go build -o bin/iroost-panel ./cmd/iroost-panel
+internal/                       its packages: panel (the model, its menus and prompts), render (rows, frames, overlays),
+                                collect, profile, machine, prs, alert, viewer, tmuxctl, pokemon, spotify, and legacy
+                                (the bridge to bin/iroost's files and verbs, until they are ported)
 scripts/                        the POSIX sh sent to a profile's machine: one copy, read by zsh and embedded by Go
 gateway/                        the remote's login gateway, iroost-remote-gw (Go, standard library only)
 lib/splash.zsh                  the opening animation
+lib/pokemon.zsh                 the cutter of the Pokémon theme's art (iroost _art)
 install.sh                      the installer, for macOS and Linux (and the move from lzr1-panel)
-tests/                          the command line, the migration, the freeze guards, the refresh, the version rules,
-                                both panels under a terminal (panel-tty.py: fzf, panel-go.py: Go)
+tests/                          the command line, the migration, orphaned panels, the session scan, the version rules,
+                                and the panel under a terminal (panel-go.py)
 docs/troubleshooting.md         problems and their fixes
 docs/remote.md                  iroost in a browser, over Tailscale: setup, safety, turning it off
 docs/profiles.md                how to create a profile (for people and AI assistants)
@@ -497,12 +497,12 @@ AGENTS.md                       pointers for AI assistants working here
 Changes are welcome. Before opening a pull request, check the scripts parse:
 
 ```sh
-zsh -n bin/iroost lib/splash.zsh
+zsh -n bin/iroost lib/*.zsh
 bash -n install.sh          # it must also run on macOS's bash 3.2
 sh tests/cli.sh && bash tests/migrate.sh && sh tests/next-version.sh
-sh tests/collector.sh && sh tests/refresh-state.sh && sh tests/pr-cold.sh && sh tests/freeze.sh  # need tmux
-python3 tests/session-refresh.py   # the panel under a terminal, with a hung machine (needs fzf 0.74+)
-python3 tests/panel-tty.py         # the panel's terminal: a slow click, the wheel, no echoed mouse reports (fzf 0.74+)
+sh tests/collector.sh && sh tests/refresh-state.sh && sh tests/freeze.sh  # need tmux
+go vet ./... && go test -race ./...   # the panel
+python3 tests/panel-go.py             # the panel under a terminal: keys, the wheel, menus, new, rename and end
 cd gateway && go vet ./... && go test ./... -race   # the remote's gateway
 ```
 

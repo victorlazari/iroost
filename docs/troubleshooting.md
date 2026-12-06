@@ -38,12 +38,13 @@ The installer uses Homebrew to install tools on a Mac.
 
 **Fix:** install it from [brew.sh](https://brew.sh), then run `./install.sh` again.
 
-### `fzf is still older than 0.74`
+### `Go is still missing: install it …`, or `the panel did not build: …`
 
-The panel needs fzf 0.74 or newer, and some Linux distributions ship an old one.
+The panel is a Go program, built from this clone by `./install.sh`.
 
-**Fix:** run `./install.sh` again; on Linux it puts the latest fzf in `~/.local/bin`. Check with `fzf --version`,
-and make sure `~/.local/bin` comes first on your PATH (`which fzf`).
+**Fix:** install Go (`brew install go`, or your distribution's `golang` package), then run `./install.sh` again. When
+it says the panel did not build, the text after the colon is Go's own error: `go version` must be at least the
+version on the `go` line of `go.mod`, and the first build needs the network to download its modules.
 
 ### `lzr1-panel: command not found`, or my `LZR1_*` settings do nothing
 
@@ -75,35 +76,24 @@ expected and works the same way.
 
 **Fix:** add `export IROOST_PANEL=0` to `~/.zshenv`, or run `./install.sh` again and answer no to that question.
 
-### Which panel am I running, the Go one or the fzf one?
+### The panel's window says `iroost: the panel (bin/iroost-panel) is not built …`, and `press a key to close`
 
-`iroost doctor` says, under "this computer": `✓ the Go panel` or `· the fzf panel`. iroost runs the Go panel
-(`bin/iroost-panel`) when it is built, and the fzf panel otherwise. Both show the same rows and take the same keys.
+iroost builds `bin/iroost-panel` by itself when it is missing, and again after `git pull` when its source is newer.
+It could not, and it shows nothing else in the panel's place. The sentence says which case it is:
 
-**Fix:** to get the Go panel, install Go and run `./install.sh` again (or `go build -o bin/iroost-panel
-./cmd/iroost-panel` in your clone), then open the panel again. To go back to the fzf panel, add
-`export IROOST_PANEL=fzf` to `~/.zshenv` and open the panel again.
+- **`… and Go is not installed`**: install Go (`brew install go`, or your distribution's `golang` package), then run
+  `./install.sh` in your clone.
+- **`the panel did not build …`**: run `go build -o bin/iroost-panel ./cmd/iroost-panel` in your clone and read its
+  error. `go version` must be at least the version on the `go` line of `go.mod`; the first build needs the network.
+- **`IROOST_PANEL_BIN names …, which is not a program`**: that variable names another panel binary, and iroost runs it as it is,
+  never building it. Remove it from your shell's startup file, or point it at a file that exists.
 
-### The Go panel did not build, or iroost went back to the fzf panel after an update
+Press a key to close the window, fix it, then `iroost open`. `iroost doctor` shows the same sentence under "this
+computer". `iroost list` and `iroost prs` print through the same program, and stop with the same sentence.
 
-After `git pull`, iroost rebuilds `bin/iroost-panel` the next time the panel opens, because its source is newer. When
-that build fails (a Go older than `go.mod` asks for, no network for the first download of its modules), iroost
-opens the fzf panel instead and says nothing.
+### The panel's terminal looks wrong after it stopped (no cursor, clicks print text)
 
-**Fix:** run `go build -o bin/iroost-panel ./cmd/iroost-panel` in your clone and read its error. `go version` must be
-at least the version on the `go` line of `go.mod`.
-
-### The Go panel shows no Pokémon and no Spotify block
-
-Not yet: the Go panel lists sessions, pull requests and the footer. The Pokémon and the now-playing block are still
-only in the fzf panel. Menus (`m`, right-click, `[≡ menu]`) and prompts (`n`, `x`) are the fzf ones: they take the
-panel's terminal while they are open, and the panel refreshes when they close.
-
-**Fix:** `export IROOST_PANEL=fzf` in `~/.zshenv` if you want them now.
-
-### The Go panel's terminal looks wrong after it stopped (no cursor, clicks print text)
-
-The Go panel puts the terminal back as it found it when it ends, also on Ctrl-C. Killed with `kill -9`, it cannot.
+The panel puts the terminal back as it found it when it ends, also on Ctrl-C. Killed with `kill -9`, it cannot.
 
 **Fix:** run `reset` in that terminal, or close it. Then `iroost open`.
 
@@ -459,54 +449,29 @@ Some terminals keep the right button for themselves.
 export IROOST_MENU_BUTTON=left   # in ~/.zshenv
 ```
 
-### After a row's menu, the first click on the footer does nothing
+### A menu or a prompt does not close, or my keys go to it and not to the list
 
-The footer (`[≡ menu]`) acts when the mouse button comes up, and only after fzf saw that button go
-down. A click opens the menu as the button goes down, and the menu takes the release, so fzf reads your next press as
-a drag. In the tmux layout (which a browser also gets) the panel sends fzf a release when the menu closes, so this does
-not happen. A Ghostty split cannot be sent one.
+A menu, a prompt (`new session name`, `end NAME? [y/N]`) and the key legend open over the list, in the panel's own
+window, and take the keys while they are open. Letters typed in a menu narrow it.
 
-**Fix:** in a Ghostty split, click `[≡ menu]` again. You can also open the row's menu with **`m`**.
-
-While fzf swaps in a new list (just after a menu, after the window is resized or a phone turned, or as a refresh
-redraws), it ignores clicks and keys for that moment. The list is redrawn from what the panel already has, so the moment
-is short even when a machine answers slowly; a click right then does nothing. Click again.
+**Fix:** press **esc** (or click outside the menu) to close it. In a prompt, `esc` cancels and `enter` accepts.
 
 ### The panel shows text like `^[[<0;24;10m`, and rows appear twice or on top of each other
 
-It happened after a click or a key (often a click on a session, then the wheel or more clicks). fzf, which draws the
-panel, runs what a click or key starts, and when that takes more than a second it hands the terminal back to its
-normal mode with the panel still on screen. The terminal then prints everything it receives as text, and a click or a
-turn of the wheel arrives as `^[[<0;24;10m`. That text moves the cursor without fzf knowing, so every row it draws
-afterwards lands in the wrong place: a second heading, a session twice, one row's end under another.
+Something other than the panel wrote to its terminal, or the panel was killed without putting the terminal back
+(`kill -9`). The panel is the only program that reads and writes its terminal, and what a click or a key starts runs
+beside it, never in front, so a slow machine cannot cause this.
 
-Three things in iroost fed this, all fixed in the same release:
+**Fix:** press **Ctrl-L** in the panel: it redraws the whole screen at once. If the panel is gone and the terminal
+prints clicks as text, run `reset` there, then `iroost open`. If it still happens, update (`git pull && ./install.sh`
+in your clone) and note what you clicked or pressed just before.
 
-- a click on a session (and `enter`, `t`, `o`, `f`, the layout keys and the Spotify buttons) waited for the viewer to
-  switch and for the keyboard to move, which is more than a second on a slow machine or over SSH. They now run in the
-  background, so fzf never hands the terminal back;
-- every second the panel wrote "mouse reporting on" to the terminal itself, which is what made the printed text mouse
-  reports. Only fzf writes to the panel's terminal now;
-- each step of the wheel started a new `iroost` process, one after the other, so a flick of a trackpad froze the panel
-  for seconds. The wheel is now fzf's own scroll.
+### The status glyphs move, and I want them still
 
-The Go panel cannot do this: it is the only program that reads and writes its terminal, and what a click starts
-runs beside it, never in front (see "Which panel am I running").
+The chevron of a working session runs and `❯` blinks. The panel redraws from what it already has, so this costs no
+key, click or turn of the wheel.
 
-**Fix:** press **Ctrl-L** in the panel: it redraws the whole screen at once. Then update (`git pull && ./install.sh`
-in your clone) and open the panel again. If it still happens after the update, note what you clicked or pressed just
-before: that action still runs in fzf's foreground (`execute-silent(...)` without ` &` in `_panel`, `bin/iroost`).
-
-### The wheel is slow, or the panel misses keys and clicks while a session works
-
-Before the fix above, each step of the wheel started a process. Update first.
-
-If you set `IROOST_MOTION=on` (the glyphs move: the chevron runs, `❯` blinks), the panel redraws its whole list four
-times a second while any session works, and fzf ignores keys, clicks and the wheel during each redraw: close to half
-of them are lost. Motion is off unless you ask for it.
-
-**Fix:** remove `IROOST_MOTION=on` from your shell's startup file and open the panel again. The Go panel moves the
-glyphs without losing input (it redraws from what it has, in its own process): `IROOST_MOTION=off` stills them there.
+**Fix:** `export IROOST_MOTION=off` in `~/.zshenv`, and open the panel again.
 
 ### Clicks do nothing at all
 
@@ -768,9 +733,8 @@ ImageMagick (`magick`) are installed.
 In Ghostty (and kitty, outside tmux), the panel sends a crisp 240×144 PNG for each card using the Kitty graphics
 protocol (`term.png`). macOS Terminal (`Terminal.app`) does not support the Kitty graphics protocol (nor inline terminal
 images) and runs the panel inside `tmux`, where 3 text rows only allow a 10×6 half-block approximation (`term.ans`). The
-panel now automatically falls back to clean **text tags** (`#025 pikachu` + `!` / `✓` / `zZz` mood) in terminals that
-cannot display real PNG images, and separates `\e[0m` from foreground colors in `term.ans` so `fzf --highlight-line`
-never leaves black cutouts on the selected row.
+panel falls back to clean **text tags** (`#025 pikachu` + `!` / `✓` / `zZz` mood) in terminals that cannot display
+real PNG images.
 
 **Fix:** open the panel in **Ghostty** (outside tmux) for full-resolution PNG sprites; in **macOS Terminal**, clean text
 tags show automatically (or set `IROOST_POKEMON_IMAGES=halfblocks` in `~/.zshenv` if you specifically want half blocks).
@@ -818,8 +782,8 @@ shell hides it.
 
 - **Never shows.** Start Spotify and play something. The panel never starts Spotify itself. The first time, macOS may
   ask to let your terminal control Spotify (System Settings → Privacy & Security → Automation): allow it.
-- **No cover.** It needs `curl` and ImageMagick (`brew install imagemagick`), and a panel wide enough (about 40
-  columns); otherwise the block is the 3-line version (title, bar, buttons).
+- **No cover.** It needs the network (the panel downloads the cover) and a panel wide enough (about 40 columns);
+  otherwise the block is the 3-line version (title, bar, buttons).
 - **Clicks.** ⏮ ⏸/▶ ⏭ act on Spotify; a click on the bar seeks. It follows Spotify within 2 seconds.
 
 ### The pull request list disappears after ↻ refresh

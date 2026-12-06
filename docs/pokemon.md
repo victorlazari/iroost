@@ -21,7 +21,7 @@ set, wins over it:
 
 - `sprite` (default): a sprite, 10 columns by 3 lines, beside each card (the panel is 66 columns wide, 10 more, unless
   `IROOST_PANEL_WIDTH` says otherwise). In Ghostty and kitty (not through tmux) it is a real picture: a crisp 240x144 PNG
-  sent with the Kitty graphics protocol and placed with Unicode placeholders, so it sits inside the lines fzf draws.
+  sent with the Kitty graphics protocol and placed with Unicode placeholders, so it sits inside the lines the panel draws.
   Elsewhere (the browser's terminal, tmux, Terminal.app) it is half blocks, six pixels tall. `IROOST_POKEMON_IMAGES=0`
   forces half blocks, `1` forces pictures where the terminal has them. A Poké Ball stands in until the art is cut. Needs `curl` and
   ImageMagick (`magick`, or ImageMagick 6's `convert`; `./install.sh` installs it with brew on macOS); without them the
@@ -36,7 +36,7 @@ set, wins over it:
 
 The first time the panel sees a session it picks a number from a hash of the session's key, skipping the numbers in
 use, and saves it in `~/.cache/iroost/pokemon/PROFILE/NAME`. The file goes with the session when it ends. To
-change it, press `p` on the row (or **choose its Pokémon** in the right-click menu): an fzf list of the 151, type a name
+change it, press `p` on the row (or **choose its Pokémon** in the right-click menu): a list of the 151, type a name
 or a number (`pika`, `25`), enter or click picks, and a preview shows the sprite. The browser strip shows the choice at
 the panel's next refresh (at most 15 seconds).
 
