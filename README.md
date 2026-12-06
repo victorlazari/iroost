@@ -164,39 +164,47 @@ Type `iroost` and it suggests what to do; type `iroost open` and the app opens.
 ## 🚀 Quick start
 
 ```sh
-git clone https://github.com/victorlazari/iroost.git ~/Github/iroost
-cd ~/Github/iroost
-./install.sh
+curl -fsSL https://raw.githubusercontent.com/victorlazari/iroost/main/install.sh | bash
 ```
 
-Then open a new terminal and run:
+That downloads one program, `iroost`, into `~/.local/bin`, checks it against the release's checksum, and starts the
+setup:
+
+```sh
+iroost setup
+```
+
+The setup asks a few questions, one at a time, and takes about three minutes. Nothing is installed or changed
+until you say yes. `b` goes back, `?` explains the screen, `q` stops and keeps your answers: `iroost setup` again
+carries on from there. When it is done:
 
 ```sh
 iroost open
 ```
 
-```
-$ iroost
-iroost: your personal stack, and the roost where your sessions nest.
-  iroost open                       open the app: sessions, pull requests and a viewer
-  iroost list                       print every session, then your open pull requests
-  ...
-  iroost help                       every command and setting
-```
+Other ways to get it:
 
-That's it. The installer sets everything up, walks you through your first profile (a name and the folder with your
-repositories, both suggested: usually Enter, Enter) and checks it all at the end.
-If anything is off, `iroost doctor` tells you what is wrong and how to fix it. Typing only `iroost` (no command) lists what to try.
+| | |
+|---|---|
+| Homebrew | `brew install victorlazari/iroost/iroost`, then `iroost setup` |
+| By hand | download `iroost-<system>-<processor>` and `checksums.txt` from the [latest release](https://github.com/victorlazari/iroost/releases/latest), check it (`shasum -a 256 -c checksums.txt --ignore-missing`), `chmod +x` it and move it to a folder on your `PATH` as `iroost` |
+| From source | `git clone https://github.com/victorlazari/iroost.git && cd iroost && ./install.sh --from-source` (needs Go) |
 
-### Moving from lzr1-panel
+iroost needs **tmux**; the setup offers to install it. Everything else is optional and the setup asks first.
+If anything is off, `iroost doctor` tells you what is wrong and how to fix it, and `iroost doctor --fix` offers to
+fix it. Typing only `iroost` (no command) lists what to try.
 
-iroost is the new name of lzr1-panel. In the folder you cloned, run `git remote set-url origin https://github.com/victorlazari/iroost.git`,
-`git pull`, then `./install.sh` again: it moves your profiles, layout and cache to `~/.config/iroost` and `~/.cache/iroost`,
-removes the old command, skill link and shell hook, and installs the new ones. Then:
+### Updating
 
-- the command is `iroost` (`iroost open` opens the app); `lzr1-panel` no longer exists;
-- every `LZR1_*` setting is now `IROOST_*` (`LZR1_SPLASH=0` is `IROOST_SPLASH=0`): change them in your own shell files;
-- tmux layouts opened before the move run on the old `lzr1` server until you close them.
+Run the same line again (or `brew upgrade iroost`): it replaces the program and keeps your profiles and answers.
+`iroost version` says which release you have.
+
+### If you installed by cloning (before version 3)
+
+Your `iroost` is a link into your clone. It keeps working: after `git pull`, `bin/iroost` builds the new program
+by itself the first time you run it (Go is needed for that, as before). To stop needing the clone and Go, run
+`./install.sh` in it once: it replaces the link with the downloaded program. Then `iroost close` and `iroost open`,
+so every open panel runs the new program. Your profiles, layout and cache are untouched.
 
 ---
 
@@ -389,32 +397,26 @@ opencode sessions. `iroost profile test NAME` tells you if something is missing.
 
 ## 📦 What the installer does
 
-`./install.sh` works on macOS and Linux, and is safe to run again: it only changes what is missing.
+`install.sh` is a bootstrap of about 40 lines, for macOS and Linux (bash 3.2 and later). It does three things:
 
-1. **Tools**: zsh, tmux, Go (it builds the panel), curl, openssl, git, gh and jq.
-2. **Claude Code**, and **Ghostty** on macOS (it asks first).
-3. **Copying**: Ctrl-C copies a Shift-selection in Ghostty (it asks first).
-3b. **The Pokémon theme's tools**: ImageMagick (sprites), through brew on macOS, and on macOS terminal-notifier
-   (alerts grouped per session). Both are optional and it asks first.
-4. **ttyd**, for iroost in a browser (it asks first). Tailscale is yours to install
-   ([tailscale.com/download](https://tailscale.com/download)): the installer only says when it is missing.
-5. **The `iroost` command**, in `~/.local/bin`.
-5b. **The panel** (`bin/iroost-panel`), built with Go. iroost builds it again by itself when its source is newer.
-6. **The remote's login gateway** (`gateway/`), built with Go when you said yes to step 4, or had both (`remote on` builds it otherwise).
-7. **The Claude Code skill** that creates profiles.
-8. **A shell hook**: the `cl-*` shortcuts (including `cl-opus` / `cl-sonnet` / `cl-opencode`, unless you have your
-   own) and, if you want, iroost opening with Ghostty.
-9. **GitHub sign-in** (`gh auth login`), so iroost lists your pull requests.
-10. **Your first profile**, guided: this computer's name comes from its hostname, the repositories folder is picked from
-    the usual places (`~/github`, `~/code`, `~/dev`, ...) or typed, and it then offers to add more machines over SSH.
-    Later: `iroost profile add` asks the same questions, with the same suggestions.
-11. **`iroost doctor`**, to check it all.
+1. finds your system and processor and downloads `iroost-<system>-<processor>` from the latest release;
+2. checks the download against the release's `checksums.txt`, and installs nothing when they differ;
+3. moves it to `~/.local/bin/iroost` and starts `iroost setup`.
+
+It installs no packages and edits none of your files. Everything else is the setup's, one screen and one yes at
+a time: the helper programs (tmux; optionally gh, Claude Code), your first profile, GitHub sign-in, other
+computers, a sound for alerts, and the lines in your shell's startup file.
 
 | Option | What it does |
 |---|---|
-| `./install.sh --yes` | answers yes to everything |
-| `./install.sh --no-shell` | leaves your shell files alone |
-| `./install.sh --uninstall` | removes it all (your profiles stay) |
+| `./install.sh --from-source` | builds the checkout it is in with Go, and downloads nothing |
+| `./install.sh --no-setup` | installs only; run `iroost setup` yourself |
+
+To remove iroost: `iroost setup --undo` takes the lines it added out of your shell's startup file; then delete
+`~/.local/bin/iroost`. Your profiles stay in `~/.config/iroost` (delete that folder to remove them).
+
+A release is made for every change merged into `main`: four programs (macOS and Linux, arm64 and amd64), their
+`checksums.txt`, and the Homebrew formula `iroost.rb`.
 
 ---
 
@@ -428,15 +430,14 @@ Set these in your shell, for example in `~/.zshenv`:
 | `IROOST_NARROW` | `86` (the list's width + 30) | a tmux layout narrower than this (a phone) shows the list or the session, one at a time; `0` never does |
 | `IROOST_MENU_BUTTON` | `right` | `left` opens menus with the left button |
 | `IROOST_PRS` | `1` | `0` hides the pull requests |
-| `IROOST_POKEMON` | `sprite` | `sprite`: a sprite beside each card (needs curl and ImageMagick, which `./install.sh` installs with brew; else text tags; the panel is 66 columns wide unless `IROOST_PANEL_WIDTH` says otherwise); `text`: a mood and the Pokémon's name on each card; `off`: no Pokémon. Set, it wins over the footer's `[...]` menu, which keeps its choice in `~/.config/iroost/pokemon` |
+| `IROOST_POKEMON` | `sprite` | `sprite`: a sprite beside each card (downloaded and cut by iroost itself when first needed; the panel is 66 columns wide unless `IROOST_PANEL_WIDTH` says otherwise); `text`: a mood and the Pokémon's name on each card; `off`: no Pokémon. Set, it wins over the footer's `[...]` menu, which keeps its choice in `~/.config/iroost/pokemon` |
 | `IROOST_POKEMON_SLEEP` | `180` | seconds idle before a Pokémon sleeps (`zZz`) |
 | `IROOST_POKEMON_IMAGES` | `auto` | in Ghostty and kitty (outside tmux) the sprites are real pictures (Kitty graphics); `0` always half blocks, `1` pictures wherever the terminal has them |
-| `IROOST_SOUND` | `1` | `0` turns the alert tone off; a sound file's path plays that instead |
+| `IROOST_SOUND` | `1` | `0` turns the alert tone off; a sound file's path plays that instead. Unset, the setup's answer (`sound=` in `~/.config/iroost/settings.conf`) decides |
 | `IROOST_NOTIFY` | `1` | `0` turns the system notifications off (the `✱` stays) |
 | `IROOST_SPLASH` | `1` | `0` skips the opening animation |
 | `IROOST_SPLASH_SECONDS` | `5` | how long the animation lasts |
 | `IROOST_PANEL` | `1` | `0` stops iroost opening with Ghostty |
-| `IROOST_PANEL_BIN` | `bin/iroost-panel` | another panel binary, run as it is (never built) |
 | `IROOST_MOTION` | on | `off` stills the status glyphs |
 | `IROOST_CONFIG` | `~/.config/iroost` | where your profiles live |
 | `IROOST_REMOTE_TTL` | `8h` | how long iroost in a browser stays on (`remote on --ttl` wins over it): `8h`, `90m`, `1h30m` |
@@ -458,32 +459,34 @@ Then see **[docs/troubleshooting.md](docs/troubleshooting.md)**: every common pr
 
 ### The panel
 
-The list, its menus and its prompts are drawn by one program, `bin/iroost-panel` (Go), which owns its terminal. It asks
-the machines in the background, so a slow machine or a slow click never holds up a key, a click or the wheel. A menu
+The list, its menus and its prompts are drawn by iroost itself, in one process that owns its terminal. It asks the
+machines in the background, so a slow machine or a slow click never holds up a key, a click or the wheel. A menu
 or a prompt opens over the list, in the same window: type to narrow a list, `↑` `↓` and `enter` or a click to choose,
-`esc` to close.
-
-`./install.sh` builds it, and `iroost` builds it again after an update, which is why Go is needed. When it cannot be
-built, the panel's window says so in one sentence with what to run; nothing else is shown in its place. `iroost
-doctor` checks it. `iroost list` and `iroost prs` print through the same program.
+`esc` to close. `iroost list` and `iroost prs` print the same rows.
 
 ---
 
 ## 🧱 Inside the repository
 
 ```
-bin/iroost                      the command: the layout, the viewer, sessions, profiles, remote, doctor
-cmd/iroost-panel/               the panel (Bubble Tea), and `iroost list` / `iroost prs`; go build -o bin/iroost-panel ./cmd/iroost-panel
-internal/                       its packages: panel (the model, its menus and prompts), render (rows, frames, overlays),
-                                collect, profile, machine, prs, alert, viewer, tmuxctl, pokemon, spotify, and legacy
-                                (the bridge to bin/iroost's files and verbs, until they are ported)
-scripts/                        the POSIX sh sent to a profile's machine: one copy, read by zsh and embedded by Go
-gateway/                        the remote's login gateway, iroost-remote-gw (Go, standard library only)
-lib/splash.zsh                  the opening animation
-lib/pokemon.zsh                 the cutter of the Pokémon theme's art (iroost _art)
-install.sh                      the installer, for macOS and Linux (and the move from lzr1-panel)
-tests/                          the command line, the migration, orphaned panels, the session scan, the version rules,
-                                and the panel under a terminal (panel-go.py)
+cmd/iroost/                     the program: it finds the command; help.txt is `iroost help`
+internal/                       one package per part:
+  layout                        open, the viewer, the tmux layout and the Ghostty split, close
+  panel, render, panelcmd       the list (Bubble Tea): the model, its menus and prompts; rows, frames, overlays
+  session, profilecmd, profile  start, run, attach; `iroost profile`; the profile files and layout.conf
+  setup, doctor, check          the guided setup, the doctor, and the shape of one check with its fix
+  remote, gateway               `iroost remote`, and its login gateway (`iroost remote serve`, standard library only)
+  notify, splash, art, pokemon  alerts, the opening animation, the Pokémon theme and its art cutter
+  collect, machine, prs, alert, viewer, tmuxctl, spotify, legacy
+                                the session scan, running sh on a machine, pull requests, alert-once, the viewer's
+                                pick rules, the browser title, Spotify, and the panel's bridge to the state files
+scripts/                        the POSIX sh sent to a profile's machine, embedded in the program
+bin/iroost                      a shim for installs that link into a clone: builds and runs the program
+install.sh                      the bootstrap: download, check, install, `iroost setup`
+.github/scripts/                the version rule, the release's files (build-release.sh) and the Homebrew formula
+tests/                          the bootstrap and a stand-in release server, the shim, the release's files, the
+                                command line, orphaned panels, the session scan, the version rules, and the panel
+                                under a terminal (panel-go.py)
 docs/troubleshooting.md         problems and their fixes
 docs/remote.md                  iroost in a browser, over Tailscale: setup, safety, turning it off
 docs/profiles.md                how to create a profile (for people and AI assistants)
@@ -494,18 +497,18 @@ AGENTS.md                       pointers for AI assistants working here
 
 ## 🤝 Contributing
 
-Changes are welcome. Before opening a pull request, check the scripts parse:
+Changes are welcome. Before opening a pull request:
 
 ```sh
-zsh -n bin/iroost lib/*.zsh
-bash -n install.sh          # it must also run on macOS's bash 3.2
-sh tests/cli.sh && bash tests/migrate.sh && sh tests/next-version.sh
-sh tests/collector.sh && sh tests/refresh-state.sh && sh tests/freeze.sh  # need tmux
-go vet ./... && go test -race ./...   # the panel
-python3 tests/panel-go.py             # the panel under a terminal: keys, the wheel, menus, new, rename and end
-cd gateway && go vet ./... && go test ./... -race   # the remote's gateway
+go vet ./... && go test -race ./...    # every package; tests that need tmux start their own server
+/bin/bash -n install.sh                # it must run on macOS's bash 3.2
+for f in bin/iroost scripts/*.sh; do sh -n "$f"; done
+sh tests/next-version.sh && sh tests/shim.sh && bash tests/bootstrap.sh && sh tests/release-build.sh
+sh tests/cli.sh && sh tests/collector.sh && sh tests/refresh-state.sh && sh tests/freeze.sh   # need tmux
+python3 tests/panel-go.py              # the panel under a terminal: keys, the wheel, menus, new, rename and end
 ```
 
+Every test uses a temporary home folder and its own tmux server: none reads your profiles or touches your sessions.
 Scripts sent to a profile's machine run as POSIX `sh`. [AGENTS.md](AGENTS.md) has the rest.
 
 <div align="center">

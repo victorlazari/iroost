@@ -5,17 +5,29 @@
   `iroost profile add`.
 - Profiles (`~/.config/iroost/profiles/*.conf`) hold hosts and key paths: never copy them into this repository,
   commit them, or print key contents.
-- The code is Go (the panel: `cmd/iroost-panel` and `internal/`), zsh (`bin/iroost`, `lib/*.zsh`: the layout, the
-  viewer, sessions, profiles, remote) and bash (`install.sh`, which must run on macOS's bash 3.2). Check with
-  `zsh -n bin/iroost lib/*.zsh` and `bash -n install.sh`.
-- Scripts sent to a profile's machine go through `on` as POSIX `sh`: no bashisms or zsh syntax inside them. They live
-  in `scripts/` (one copy: zsh reads the files, Go embeds them).
-- The panel is the root Go module (`gateway/` is its own). Everything it draws, menus and prompts included, goes
-  through `internal/render` and one Bubble Tea program: nothing else writes to its terminal, and there is no fzf.
-  It reaches files, machines and `bin/iroost` verbs only through `panel.World` (`internal/legacy`). Check with
-  `go vet ./... && go test -race ./...` and `python3 tests/panel-go.py`.
-- Tests never touch a person's tmux: they put a `tmux` stand-in first on PATH that sends every call to a server of
-  their own, and unset `TMUX`.
+- Asked to **install or set up iroost**: the person runs `iroost setup` themselves; it asks its own questions and
+  installs or changes nothing without a yes. Never answer its questions for them, and never run `install.sh` or
+  `iroost setup` against their home folder from a test.
+- The code is Go: one program, `cmd/iroost`, whose commands live in the packages of `internal/` (the README's
+  "Inside the repository" lists them). Check with `go vet ./... && go test -race ./...`. `install.sh` is bash and
+  must run on macOS's bash 3.2 (`/bin/bash -n install.sh`, `bash tests/bootstrap.sh`); `bin/iroost` is a POSIX `sh`
+  shim for installs that link into a clone (`sh tests/shim.sh`). There is no zsh and no fzf.
+- Scripts sent to a profile's machine run as POSIX `sh` (through `internal/machine`): no bashisms or zsh syntax
+  inside them. They live in `scripts/`, embedded in the program; a machine needs only `sh` and `tmux`.
+- The version is the release tag, set at build time (`-ldflags "-X main.version=X.Y.Z"`): never a constant in code.
+- Everything the panel draws, menus and prompts included, goes through `internal/render` and one Bubble Tea
+  program: nothing else writes to its terminal. It reaches files, machines and the other commands only through
+  `panel.World` (`internal/legacy`). `python3 tests/panel-go.py` runs it under a real terminal.
+- The setup (`internal/setup`) is one state machine with two front ends (full screen, and `--plain` line by line).
+  Its rules are not negotiable: one question per screen, Enter is the suggestion, `b` back, `q` quit and save, `?`
+  explain, OK or PROBLEM in words as well as colour, no dim grey, at most 72 columns, no timeouts, nothing installed
+  or changed without a screen listing it and a yes. Every screen has a golden file; `iroost doctor` runs the same
+  checks (`internal/check`) and `iroost doctor --fix` the same fixes.
+- The tmux titles `_fit` sets (`iroost|list|id=N`, `iroost|view|KEY|STATE|id=N`, `iroost|wide|KEY|STATE|id=N`) are
+  parsed by `internal/gateway/client.js`: change both or neither.
+- Tests never touch a person's tmux, home or profiles: a temporary `HOME` first, `TMUX` unset, and a server of their
+  own (a `tmux` stand-in first on PATH, or `IROOST_TMUX_SOCKET`). Never the default server, never the socket named
+  `iroost`.
 - Asked to **fix a problem with the panel**: run `iroost doctor` first, then follow
   [docs/troubleshooting.md](docs/troubleshooting.md). Add any new problem and its fix there.
 

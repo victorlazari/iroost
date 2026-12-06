@@ -1,11 +1,11 @@
 # Creating an iroost profile
 
 This is the guide an AI assistant (Claude Code, Codex, ChatGPT, Gemini or any other) follows when someone asks to
-**create a new iroost profile**. People can follow it too, or run `iroost profile add` and answer its
-questions.
+**create a new iroost profile**. People can follow it too, or run `iroost setup` (the first profile, and other
+computers, one question per screen) or `iroost profile add` and answer its questions.
 
-A profile is one machine whose Claude Code sessions the panel lists: this computer, or another one reached over SSH.
-Profiles cover Claude Code sessions only, for now.
+A profile is one machine whose sessions the panel lists: this computer, or another one reached over SSH. The
+sessions are Claude Code, agy, opencode or plain terminals, each in tmux.
 
 ## What a profile holds
 
@@ -73,20 +73,24 @@ iroost profile add lerian --local --repos ~/Github/lerian
 
 Quote remote paths that start with `~` (`'~/lerian'`), so the local shell does not expand them to the local home.
 
-`profile add` writes the file, finds Claude Code on that machine and runs `profile test`, which prints one line each
-for: reaching the machine, tmux, Claude Code, the repositories folder and the folder other sessions open in. Read that output back to
-the person:
+`profile add` finds Claude Code on that machine and tests the profile **before** it saves it: one line each for
+reaching the machine, tmux, Claude Code, the repositories folder and the folder other sessions open in. When the
+test fails, nothing is saved, so the same command can simply be run again once the cause is fixed (`--force` saves
+it anyway). Read that output back to the person:
 
 - **cannot reach it**: check the host, the key and that the key is accepted (`ssh -i KEY user@host true`).
+- **this computer has not met that machine yet**: the first connection to a machine asks whether its key is the
+  right one, and iroost never answers that for the person. They run `ssh user@host` once and answer `yes` (or
+  `iroost setup`, which shows the fingerprint and asks), then the same `profile add` again.
 - **tmux: missing**: install tmux on that machine (`sudo apt-get install -y tmux`, `brew install tmux`).
 - **claude: missing**: install Claude Code there (`curl -fsSL https://claude.ai/install.sh | bash`), sign in once
-  with `claude`, then `iroost profile remove NAME` and add the profile again.
+  with `claude`, then run the same `profile add` again.
 - **repos ... missing**: the folder does not exist there; ask for the right path.
 
 ## After it is created
 
 - The panel shows the new profile on its next refresh (every 15 seconds) or when it opens: `iroost open`.
-- New shells get `cl-<name>-opus NAME` and `cl-<name>-sonnet NAME`, which start a session there without the panel.
+- `iroost start <name> opus NAME` starts a session there without the panel (`sonnet`, `agy`, `opencode` and `term` too).
 - Change a profile with `iroost profile edit NAME` (or **edit this profile** in its heading's menu in the
   panel). It asks the name, for SSH the host, key and port, then the repositories folder, each showing its current
   value: Enter keeps it. Piped answers: an empty line keeps a value, `-` empties it. A new name renames the profile;
