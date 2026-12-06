@@ -1,19 +1,25 @@
 #!/usr/bin/env python3
-"""The Go panel (cmd/iroost-panel) under a real terminal: `iroost _panel` starts it (the switch), in a pane of this
-test's own tmux server, which is the terminal that draws it. The sessions it lists live on a second server of this
-test, under a temporary HOME. An osascript stand-in takes 2 seconds, as the focus call a click ends with can.
+"""The panel (cmd/iroost-panel) under a real terminal: `iroost _panel` starts it in a pane of this test's own tmux
+server, which is the terminal that draws it. The sessions it lists live on a second server of this test, under a
+temporary HOME. An osascript stand-in takes 2 seconds, as the focus call a click ends with can. An fzf stand-in
+records every call: there must be none.
 It checks that:
 
-- `iroost _panel` runs the Go panel when it is built, and the fzf panel with IROOST_PANEL=fzf;
+- `iroost _panel` runs the panel; without a binary it says in one sentence how to get it, and closes on a key;
 - the sessions are listed, the first one goes to the viewer, and the arrow keys move the highlight and the viewer;
 - thirty wheel events scroll the list and leave the highlight, and so the viewer, where it is;
 - a click on a session points the viewer at it, and keys still answer while the slow focus call runs;
 - r refreshes (the footer says so) and a session that ended leaves the list;
-- ? shows the keys and gives the terminal back; a resize redraws to the new size; q ends the panel.
+- ? shows the keys in the panel; m opens a row's menu, and esc closes it;
+- a new terminal session from the menu is named in a prompt, started, listed and shown; a session is renamed from
+  the menu; x asks, and y ends the session;
+- a resize redraws to the new size; q ends the panel and closes the viewer;
+- nothing ever started fzf;
+- with pictures on (Kitty graphics), a sprite is sent to the terminal before the cells that show it, in true color.
 
 Run: python3 tests/panel-go.py. Needs tmux, zsh and Go; skips otherwise.
 """
-import os, shutil, subprocess, sys, tempfile, time
+import fcntl, os, pty, select, shutil, struct, subprocess, sys, tempfile, termios, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -50,6 +56,7 @@ exec {RT} -S {SOCK} "$@"''')
 stub('osascript', f'cat >/dev/null; echo osascript >>{T}/calls; sleep 2')
 for n in ('open', 'xdg-open', 'gh'):
     stub(n, 'exit 1')
+stub('fzf', f'echo "fzf $*" >>{T}/fzf-calls; exit 1')
 
 env = {k: v for k, v in os.environ.items() if not k.startswith(('TMUX', 'XDG_', 'IROOST_', 'FZF_'))}
 env.update(HOME=str(HOME), PATH=f'{BIN}:{env["PATH"]}', LC_ALL='C.UTF-8', TMPDIR=str(T), SHELL='/bin/sh',
@@ -137,6 +144,8 @@ def running(what):
 def check(ok, message):
     if not ok:
         fails.append(message)
+        if os.environ.get('IROOST_TEST_SCREEN'):  # what the panel showed when it failed
+            print(f'--- {message}\n' + '\n'.join(screen()))
     return ok
 
 
@@ -181,11 +190,53 @@ def run():
     keys('End')
     check(wait(lambda: shows(f'loc{N - 1:02}') and not shows(f'loc{N:02}'), 5), 'r: the session that ended is still listed')
 
-    # ?: the keys take the terminal, and give it back.
+    # ?: the keys show in the panel itself, until a key.
     raw('?')
-    check(wait(lambda: shows('glyphs'), 5), '?: the keys were not shown')
+    check(wait(lambda: shows('iroost keys') and shows('press a key'), 5), '?: the keys were not shown')
     raw(' ')
-    check(wait(lambda: shows('[≡ menu]') and not shows('glyphs'), 5), '?: the panel did not come back')
+    check(wait(lambda: shows('[≡ menu]') and not shows('iroost keys'), 5), '?: the panel did not come back')
+
+    # m: the row's menu, over the list; esc closes it.
+    keys('Home', 'Down')
+    check(wait(lambda: highlighted() == 'loc01', 3), f'menu: the highlight is on {highlighted()}')
+    raw('m')
+    check(wait(lambda: shows('view it here') and shows('rename it'), 5), 'm: the row menu did not open')
+    keys('Escape')
+    check(wait(lambda: shows('[≡ menu]') and not shows('rename it'), 5), 'm: esc did not close the menu')
+
+    # A new terminal session from the menu: its name is typed in a prompt; it starts, is listed and shown.
+    raw('m')
+    if check(click('new terminal on this machine'), 'new: the menu has no "new terminal on this machine"'):
+        check(wait(lambda: shows('type a name'), 5), 'new: no prompt for the name')
+        raw('fresh')
+        keys('Enter')
+        check(wait(lambda: sessions('has-session', '-t', '=fresh').returncode == 0, 10), 'new: the session was not started')
+        check(wait(lambda: shows('fresh') and shows('[≡ menu]'), 10), 'new: the session is not listed')
+        check(wait(lambda: target() == 'local/fresh', 5), f'new: the viewer does not show it ({target()!r})')
+
+    # Rename it from its menu.
+    if check(wait(lambda: highlighted_name() == 'fresh', 5), f'rename: the highlight is on {highlighted_name()!r}'):
+        raw('m')
+        if check(click('rename it'), 'rename: the menu has no "rename it"'):
+            check(wait(lambda: shows('Rename fresh to'), 5), 'rename: no prompt')
+            raw('renamed')
+            keys('Enter')
+            check(wait(lambda: sessions('has-session', '-t', '=renamed').returncode == 0, 10), 'rename: tmux has no session "renamed"')
+            check(wait(lambda: shows('renamed') and shows('[≡ menu]'), 10), 'rename: the list does not show the new name')
+            check(wait(lambda: target() == 'local/renamed', 5), f'rename: the viewer did not follow ({target()!r})')
+
+    # x asks first; another key keeps the session, y ends it.
+    if check(wait(lambda: highlighted_name() == 'renamed', 5), f'end: the highlight is on {highlighted_name()!r}'):
+        raw('x')
+        check(wait(lambda: shows('[y/N]'), 5), 'x: no question')
+        raw('n')
+        time.sleep(0.5)
+        check(sessions('has-session', '-t', '=renamed').returncode == 0, 'x: a key other than y ended the session')
+        raw('x')
+        check(wait(lambda: shows('[y/N]'), 5), 'x: no question the second time')
+        raw('y')
+        check(wait(lambda: sessions('has-session', '-t', '=renamed').returncode != 0, 10), 'x: y did not end the session')
+        check(wait(lambda: not shows('renamed') and shows('[≡ menu]'), 10), 'x: the ended session is still listed')
 
     term('resize-window', '-t', 'term', '-x', '70', '-y', '24')
     check(wait(lambda: len(screen()) > 23 and '[≡ menu]' in screen()[23], 5),
@@ -193,14 +244,66 @@ def run():
 
     keys('q')
     check(wait(lambda: term('has-session', '-t', 'term').returncode != 0, 10), 'q: the panel did not end')
-    check((STATE / '1.quit').exists(), 'q: the viewer was not told to close (_quit)')
+    check(wait(lambda: viewer.poll() is not None, 5), 'q: the viewer was not closed (_quit)')
 
-    # IROOST_PANEL=fzf: the same command runs the fzf panel.
-    if shutil.which('fzf'):
-        start("export IROOST_PANEL=fzf")
-        up = wait(lambda: running('fzf --ansi --read0'), 10)
-        check(up and not running(f'{PANEL} --id 1'), 'switch: IROOST_PANEL=fzf did not start the fzf panel')
-        term('kill-server')
+    # No binary: one sentence that says how to get it, and a key closes.
+    start("export IROOST_PANEL_BIN=/nonexistent/iroost-panel")
+    check(wait(lambda: shows('IROOST_PANEL_BIN names /nonexistent/iroost-panel') and shows('press a key'), 10),
+          'no binary: the panel did not say how to get one')
+    raw(' ')
+    check(wait(lambda: term('has-session', '-t', 'term').returncode != 0, 10), 'no binary: a key did not close it')
+
+    check(not (T / 'fzf-calls').exists(), f'fzf was started: {(T / "fzf-calls").read_text() if (T / "fzf-calls").exists() else ""}')
+    pictures()
+
+
+def click(text):
+    """Click the screen line that holds text; False when it is not there."""
+    row = wait(lambda: next((y for y, line in enumerate(screen(), 1) if text in line), None), 5)
+    if row:
+        raw(f'\x1b[<0;10;{row}M\x1b[<0;10;{row}m')
+    return bool(row)
+
+
+def highlighted_name():
+    for line in screen():
+        if line.startswith('▌'):
+            words = line[1:].split()
+            return words[1] if len(words) > 1 else None
+    return None
+
+
+def pictures():
+    """The panel alone on a pseudo-terminal that says it draws pictures: what it writes, byte for byte."""
+    art = STATE / 'pokemon-art/0025'
+    art.mkdir(parents=True)
+    (art / 'term.png').write_bytes(b'PNGDATA')
+    (art / 'term.ans').write_text('a\nb\nc\n')
+    (STATE / 'pokemon/local').mkdir(parents=True, exist_ok=True)
+    (STATE / 'pokemon/local/loc01').write_text('25')
+    for n in ('curl', 'magick'):
+        stub(n, 'exit 1')
+    e = dict(env, IROOST_POKEMON='sprite', IROOST_POKEMON_IMAGES='1', IROOST_SELF=f'{REPO}/bin/iroost', TERM='xterm-256color')
+    e.pop('COLORTERM', None)
+    fd, slave = pty.openpty()
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 70, 0, 0))
+    panel = subprocess.Popen([str(PANEL), '--id', '2'], env=e, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+    os.close(slave)
+    out, end = b'', time.monotonic() + 6
+    while time.monotonic() < end and out.count('\U0010EEEE'.encode()) < 30:
+        if select.select([fd], [], [], 0.2)[0]:
+            try:
+                out += os.read(fd, 65536)
+            except OSError:
+                break
+    panel.kill()
+    panel.wait(timeout=5)
+    os.close(fd)
+    text = out.decode('utf-8', 'replace')
+    sent, cell = text.find('\x1b_Ga=T,f=100,t=d,i=25,U=1,c=10,r=3,q=2'), text.find('\U0010EEEE')
+    check(sent >= 0, 'pictures: the sprite was not sent to the terminal')
+    check(0 <= sent < cell, 'pictures: the cells that show the sprite were drawn before it was sent')
+    check('\x1b[38;2;0;0;25' in text, 'pictures: the cells do not name picture 25 by their color')
 
 
 try:

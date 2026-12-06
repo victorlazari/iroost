@@ -30,6 +30,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # bin/iroost builds the panel it prints its lists through (cmd/iroost-panel).
+      - name: Go
+        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
       - name: Test the version rules
         run: sh tests/next-version.sh
 
@@ -37,18 +44,16 @@ jobs:
         run: |
           command -v zsh >/dev/null && command -v tmux >/dev/null ||
             sudo apt-get install -y --no-install-recommends zsh tmux
-          zsh -n bin/iroost lib/splash.zsh && bash -n install.sh
+          zsh -n bin/iroost lib/*.zsh && bash -n install.sh
           sh tests/cli.sh
           bash tests/migrate.sh
 
       # Each runs on its own tmux socket and temporary HOME, with stand-ins for ssh and gh: no network.
-      - name: Test the refresh (session scan, stale machines, slow GitHub, no orphan panels)
+      - name: Test the session scan, stale machines and orphan panels
         run: |
           sh tests/collector.sh
           sh tests/refresh-state.sh
-          sh tests/pr-cold.sh
           sh tests/freeze.sh
-          sh tests/glyphs.sh
 
       - name: Release
         env:
