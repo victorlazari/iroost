@@ -19,8 +19,18 @@ import (
 // Host runs scripts for the person whose home folder is Home (where the shared SSH connections live).
 type Host struct{ Home string }
 
+// ExtraDirs are where Homebrew puts tmux. A panel opened from Finder, a launcher or an SSH command has a PATH
+// without them, and a non-interactive sh never reads the profile that would add them.
+var ExtraDirs = []string{"/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"}
+
+// withPath makes script look in ExtraDirs last: a tmux the person already has on PATH still wins.
+func withPath(script string) string {
+	return `PATH="$PATH:` + strings.Join(ExtraDirs, ":") + `"; export PATH; ` + script
+}
+
 // Argv is the command that runs script with args on the profile's machine.
 func Argv(p profile.Profile, home, script string, args ...string) []string {
+	script = withPath(script)
 	if p.Type == profile.Local {
 		return append([]string{"sh", "-c", script, "sh"}, args...)
 	}

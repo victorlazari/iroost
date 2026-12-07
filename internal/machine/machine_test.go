@@ -2,6 +2,8 @@ package machine
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -12,7 +14,7 @@ import (
 
 func TestLocalRunsShWithTheScriptAndItsArguments(t *testing.T) {
 	got := Argv(profile.Profile{Type: profile.Local}, "/h", "echo $1", "a b")
-	if !reflect.DeepEqual(got, []string{"sh", "-c", "echo $1", "sh", "a b"}) {
+	if !reflect.DeepEqual(got, []string{"sh", "-c", withPath("echo $1"), "sh", "a b"}) {
 		t.Fatalf("%q", got)
 	}
 }
@@ -22,7 +24,7 @@ func TestSSHSharesOneConnectionAndQuotesForTheRemoteShell(t *testing.T) {
 	got := Argv(p, "/h", "echo 'it''s' $1", "a'b", "")
 	want := []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ControlMaster=auto",
 		"-o", "ControlPath=/h/.ssh/cm/iroost-%C", "-o", "ControlPersist=10m", "-i", "/h/.ssh/k", "-p", "2222", "u@h",
-		`sh -c 'echo '\''it'\'''\''s'\'' $1' sh 'a'\''b' ''`}
+		"sh -c " + quote(withPath("echo 'it''s' $1")) + ` sh 'a'\''b' ''`}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
@@ -104,5 +106,36 @@ func TestATerminalOverSSHNamesATermTheMachineKnows(t *testing.T) {
 		if kv == "TERM=xterm-256color" {
 			t.Fatal("this computer keeps its own TERM")
 		}
+	}
+}
+
+func fakeTmux(t *testing.T, says string) string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "tmux"), []byte("#!/bin/sh\necho "+says+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestAScriptFindsTmuxWhereHomebrewPutsItEvenWhenThePanelStartedWithoutIt(t *testing.T) {
+	old := ExtraDirs
+	ExtraDirs = []string{fakeTmux(t, "extra")}
+	defer func() { ExtraDirs = old }()
+	t.Setenv("PATH", "/usr/bin:/bin")
+	out, err := Host{Home: t.TempDir()}.Run(context.Background(), profile.Profile{Type: profile.Local}, "tmux")
+	if err != nil || strings.TrimSpace(out) != "extra" {
+		t.Fatalf("%q %v", out, err)
+	}
+}
+
+func TestThePathItAddsComesAfterTheOneTheMachineHas(t *testing.T) {
+	old := ExtraDirs
+	ExtraDirs = []string{fakeTmux(t, "extra")}
+	defer func() { ExtraDirs = old }()
+	t.Setenv("PATH", fakeTmux(t, "own")+":/usr/bin:/bin")
+	out, _ := Host{Home: t.TempDir()}.Run(context.Background(), profile.Profile{Type: profile.Local}, "tmux")
+	if strings.TrimSpace(out) != "own" {
+		t.Fatalf("the person's own tmux wins: %q", out)
 	}
 }

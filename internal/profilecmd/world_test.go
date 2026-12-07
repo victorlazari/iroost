@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/victorlazari/iroost/internal/cli"
+	"github.com/victorlazari/iroost/internal/machine"
 	"github.com/victorlazari/iroost/internal/profile"
 )
 
@@ -38,6 +39,10 @@ eval "$last"
 		must(t, os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+body), 0o755))
 	}
 	t.Setenv("PATH", bin+":/usr/bin:/bin")
+	// This computer's Homebrew would find agents the test says are not installed.
+	old := machine.ExtraDirs
+	machine.ExtraDirs = nil
+	t.Cleanup(func() { machine.ExtraDirs = old })
 	t.Setenv("HOME", home)
 	w := &world{t: t, home: home, out: &bytes.Buffer{}, errs: &bytes.Buffer{}}
 	paths := profile.Paths{Config: filepath.Join(home, "cfg"), Profiles: filepath.Join(home, "cfg", "profiles"), State: filepath.Join(home, "state")}
