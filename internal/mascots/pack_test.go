@@ -1,6 +1,12 @@
 package mascots
 
-import "testing"
+import (
+	"image/color"
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+)
 
 func TestBuiltinCharacters(t *testing.T) {
 	registry, err := LoadRegistry("")
@@ -26,5 +32,25 @@ func TestBuiltinCharacters(t *testing.T) {
 				t.Fatalf("%s/%s has identical work frames", id, c.Name)
 			}
 		}
+	}
+}
+
+func TestFullBlocksKeepEveryPixelAsItsOwnCell(t *testing.T) {
+	var g Grid
+	g[0][0] = color.NRGBA{R: 255, A: 255}
+	g[0][1] = color.NRGBA{B: 255, A: 255}
+	g[1][0] = color.NRGBA{G: 255, A: 255}
+	lines := BlocksFull(g)
+	if len(lines) != GridH/2 {
+		t.Fatalf("%d lines, want %d", len(lines), GridH/2)
+	}
+	for _, l := range lines {
+		if w := ansi.StringWidth(l); w != GridW {
+			t.Fatalf("a line is %d cells wide, want %d: one cell per pixel column", w, GridW)
+		}
+	}
+	first := lines[0]
+	if !strings.Contains(first, "38;2;255;0;0;48;2;0;255;0m▀") || !strings.Contains(first, "38;2;0;0;255m▀") {
+		t.Fatalf("two neighbours must stay two colours, not their average: %q", first)
 	}
 }

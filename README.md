@@ -237,7 +237,7 @@ so every open panel runs the new program. Your profiles, layout and cache are un
 | `↑` `↓` | the session shows in the viewer; the keyboard stays in the list |
 | **enter** or double-click | you type in that session (on a PR: it opens in the browser) |
 | **right-click**, or `m` | the row's menu |
-| **`[≡ menu]`** (footer) | opens the footer menu list: new Opus / Sonnet / Agy / opencode sessions, refresh, web, full, Pokémon theme, keys, quit (never clips when the sidebar is narrow) |
+| **`[≡ menu]`** (footer) | opens the footer menu list: new Opus / Sonnet / Agy / opencode sessions, refresh, web, full, enable / disable theme, keys, quit (never clips when the sidebar is narrow) |
 | **`[↻]`** (footer), or `r` | refreshes sessions and pull requests with a live spinner (`[⠋ refreshing…]` → `[✓ refreshed]`), plus automatic refresh every 15 seconds |
 | `n` / `s` | a new Opus / Sonnet session (type a name, or click a repository) |
 | `a` | a new Agy session, with `--dangerously-skip-permissions` |

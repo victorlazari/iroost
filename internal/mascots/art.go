@@ -474,6 +474,32 @@ func Blocks(g Grid) []string {
 	return lines
 }
 
+// BlocksFull is Blocks at the sprite's own resolution, for a preview: every pixel its own cell column and two pixel
+// rows to a line, so neighbours keep their colours instead of averaging into one. Pixels stay square (a cell is twice
+// as tall as it is wide).
+func BlocksFull(g Grid) []string {
+	lines := make([]string, GridH/2)
+	for row := range lines {
+		var out strings.Builder
+		for x := range GridW {
+			t, b := g[row*2][x], g[row*2+1][x]
+			switch top, bottom := t.A >= 128, b.A >= 128; {
+			case top && bottom:
+				fmt.Fprintf(&out, "\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm▀", t.R, t.G, t.B, b.R, b.G, b.B)
+			case top:
+				fmt.Fprintf(&out, "\x1b[0m\x1b[38;2;%d;%d;%dm▀", t.R, t.G, t.B)
+			case bottom:
+				fmt.Fprintf(&out, "\x1b[0m\x1b[38;2;%d;%d;%dm▄", b.R, b.G, b.B)
+			default:
+				out.WriteString("\x1b[0m ")
+			}
+		}
+		out.WriteString("\x1b[0m")
+		lines[row] = out.String()
+	}
+	return lines
+}
+
 // PNG encodes a 20x12 sprite grid as a crisp 240x144 transparent PNG for Kitty graphics.
 func PNG(g Grid) []byte {
 	img := image.NewNRGBA(image.Rect(0, 0, pictureW, pictureH))

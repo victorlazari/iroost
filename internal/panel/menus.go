@@ -38,7 +38,7 @@ func (m *Model) footerMenu() tea.Cmd {
 	if m.world.Mode() == "tmux" {
 		c = append(c, plain("full", "⤢ full viewer (hide panel)  (f)"))
 	}
-	c = append(c, plain("theme", "◐ Pokémon theme ("+m.world.Theme().Mode+")"),
+	c = append(c, plain("theme", "◐ Enable / disable theme"),
 		plain("keys", "? keyboard shortcuts        (?)"),
 		styled("quit", "✕ quit panel                (q)", render.Red), cancelChoice)
 	m.menu("iroost menu", c, (*Model).footerAct)
@@ -76,7 +76,7 @@ func (m *Model) toggleLock() tea.Cmd {
 // themeMenu turns the Pokémon theme on (sprites or text tags) or off, for good.
 func (m *Model) themeMenu() tea.Cmd {
 	th := m.world.Theme()
-	title := "Pokémon theme"
+	title := "Enable / disable theme"
 	if th.Forced != "" {
 		title += " (IROOST_POKEMON=" + th.Forced + " in your shell wins over this)"
 	}

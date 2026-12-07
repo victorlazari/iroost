@@ -143,7 +143,7 @@ func (m *Model) choosePokemon(key string) tea.Cmd {
 						}
 						n, _ := strconv.Atoi(id)
 						c, _ := p.CharacterByID(n)
-						return mascots.Blocks(mascots.Render(p, c, mascots.RenderOpts{State: mascots.StateWork}))
+						return mascots.BlocksFull(mascots.Render(p, c, mascots.RenderOpts{State: mascots.StateWork}))
 					}, done: func(m *Model, id string) tea.Cmd {
 						n, _ := strconv.Atoi(id)
 						if id == "shuffle" {

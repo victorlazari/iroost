@@ -13,6 +13,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/cli"
 	"github.com/victorlazari/iroost/internal/profile"
+	"golang.org/x/sys/unix"
 )
 
 func TestAProgramIsExecutableAndItsFirstTwoBytesTellAScript(t *testing.T) {
@@ -62,7 +63,7 @@ func TestAStartedProcessRunsInItsOwnSessionWithItsOutputInItsLog(t *testing.T) {
 	if got := string(data); !strings.HasPrefix(got, "before\nfrom stdin\nsid ") || !strings.HasSuffix(got, "\nerr\n") {
 		t.Fatalf("log: %q", got)
 	}
-	if sid, _ := syscall.Getsid(os.Getpid()); strings.Contains(string(data), "sid "+strconv.Itoa(sid)+"\n") {
+	if sid, _ := unix.Getsid(os.Getpid()); strings.Contains(string(data), "sid "+strconv.Itoa(sid)+"\n") {
 		t.Fatal("it runs in this test's session: a terminal closing would hang it up")
 	}
 	if fi, _ := os.Stat(log); fi.Mode().Perm() != 0o600 {

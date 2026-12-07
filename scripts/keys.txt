@@ -21,7 +21,7 @@
   c                new opencode session (auto-approve on)
   t                open the session in a new Ghostty tab
   o                open its Remote Control link (a PR: the PR) in the browser
-  p                choose its Pokémon (docs/pokemon.md)
+  p                choose its theme (docs/pokemon.md)
   x                end the session (asks first); the next one shows
   f                the viewer alone (select text without the panel; tap the yellow bar to return)
   w                in a browser too: on, copy, who, off

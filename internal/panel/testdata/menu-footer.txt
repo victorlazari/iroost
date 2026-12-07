@@ -10,7 +10,7 @@
   ⇄ remote panel in browser   (w)|
   🔒 lock keyboard shortcuts & typing|
   ⤢ full viewer (hide panel)  (f)|
-  ◐ Pokémon theme (off)|
+  ◐ Enable / disable theme|
   ? keyboard shortcuts        (?)|
   ✕ quit panel                (q)|
   cancel|

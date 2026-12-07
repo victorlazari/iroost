@@ -36,7 +36,7 @@ set, wins over it:
 
 The first time the panel sees a session it picks a number from a hash of the session's key, skipping the numbers in
 use, and saves it in `~/.cache/iroost/pokemon/PROFILE/NAME`. The file goes with the session when it ends. To
-change it, press `p` on the row (or **choose its Pokémon** in the right-click menu): a list of the 151, type a name
+change it, press `p` on the row (or **choose its theme** in the right-click menu): a list of the 151, type a name
 or a number (`pika`, `25`), enter or click picks, and a preview shows the sprite. The browser strip shows the choice at
 the panel's next refresh (at most 15 seconds).
 

@@ -290,7 +290,7 @@ func (m *Model) sessionMenu(key string, p profile.Profile, s collect.Session) {
 	pr, hasPR := m.pullRequestOf(s)
 	add(hasPR, plain("pr", "open its pull request #"+pr.Number))
 	add(s.Dir != "", plain("github", "open its repository on GitHub"))
-	add(m.world.Theme().Mode != "off", plain("pokemon", "choose its Pokémon"))
+	add(m.world.Theme().Mode != "off", plain("pokemon", "choose its theme"))
 	add(true, plain("attach", "copy the attach command"))
 	add(p.Type == profile.Local && s.Dir != "", plain("folder", "open its folder"))
 	add(s.Dir != "", plain("termhere", "+ new terminal in this folder (no agent)"), plain("opushere", "+ another Opus session in this folder"),

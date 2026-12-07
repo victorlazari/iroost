@@ -178,3 +178,17 @@ func TestAtReadsALinesRecord(t *testing.T) {
 		}
 	}
 }
+
+func TestOverlayATallPreviewNeverTakesTheChoicesAway(t *testing.T) {
+	art := []string{"a1", "a2", "a3", "a4", "a5", "a6"}
+	o := Overlay{Input: true, Prompt: "theme › ", Selected: 1, Preview: art,
+		Choices: []Choice{{ID: "x", Line: Line{{"one", Plain}}}, {ID: "y", Line: Line{{"two", Plain}}}, {ID: "z", Line: Line{{"three", Plain}}}}}
+	f := o.Frame(40, 8)
+	text := otext(f)
+	if len(f.Lines) != 8 || !strings.Contains(text, "two") {
+		t.Fatalf("the highlighted choice must stay in sight in a short window:\n%s", text)
+	}
+	if !strings.Contains(otext(o.Frame(40, 20)), "a6") {
+		t.Fatal("a tall window shows the whole preview")
+	}
+}
