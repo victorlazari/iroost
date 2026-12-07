@@ -36,3 +36,5 @@
 - Every commit merged into `main` is released by `.github/workflows/release.yml` (tag `vX.Y.Z` + GitHub release).
   The bump comes from the squash-merge title: `type!:` major, `feat` minor, anything else patch. Rules and tests:
   `.github/scripts/next-version.sh`, `tests/next-version.sh`.
+
+Current implementation handoff and phase checkpoints: [development plan](docs/plans/2026-12-06-implementation-handoff.md).
