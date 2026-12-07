@@ -52,7 +52,7 @@ func TestTheViewerScriptsParseAsPOSIXSh(t *testing.T) {
 
 func TestTheSessionAndProfileScriptsParseAsPOSIXSh(t *testing.T) {
 	for name, s := range map[string]string{"start.sh": Exp + Start, "profile-test.sh": Exp + ProfileTest, "find-agents.sh": FindAgents,
-		"clip.sh + attach": Clip + Attach} {
+		"attach.sh": Attach} {
 		if out, err := exec.Command("sh", "-n", "-c", s).CombinedOutput(); err != nil {
 			t.Errorf("%s: sh -n: %v: %s", name, err, out)
 		}

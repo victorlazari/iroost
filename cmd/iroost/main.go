@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/victorlazari/iroost/internal/art"
+	"github.com/victorlazari/iroost/internal/check"
 	"github.com/victorlazari/iroost/internal/cli"
 	"github.com/victorlazari/iroost/internal/doctor"
 	"github.com/victorlazari/iroost/internal/layout"
@@ -69,8 +71,18 @@ func own() map[string]cli.Verb {
 }
 
 func all() map[string]cli.Verb {
-	return cli.Merge(own(), layout.Verbs(), session.Verbs(), profilecmd.Verbs(), notify.Verbs(), splash.Verbs(),
-		remote.Verbs(), setup.Verbs(setup.Deps{}), doctor.Verbs())
+	lv := layout.Verbs()
+	return cli.Merge(own(), lv, session.Verbs(), profilecmd.Verbs(), notify.Verbs(), splash.Verbs(),
+		art.Verbs(), remote.Verbs(),
+		setup.Verbs(setup.Deps{
+			Profiles: func(e *cli.Env) setup.Profiles { return setupProfiles{e} },
+			Open:     lv["open"],
+		}),
+		doctor.Verbs(
+			check.Section{Title: "profiles", Run: profilecmd.Checks},
+			check.Section{Title: "alerts", Run: notify.Checks},
+			check.Section{Title: "remote", Run: remote.Checks},
+		))
 }
 
 // dispatch runs the command args name. Bare, it suggests what to try; a name it does not know says so and fails.

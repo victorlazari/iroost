@@ -102,16 +102,6 @@ func (h Host) shared(p profile.Profile) {
 	}
 }
 
-// TTYArgv is Argv for a script that takes the terminal (tmux attach): ssh is asked for one.
-func TTYArgv(p profile.Profile, home, script string, args ...string) []string {
-	argv := Argv(p, home, script, args...)
-	if p.Type == profile.Local {
-		return argv
-	}
-	n := len(argv) - 2 // the host, then the command
-	return append(append(argv[:n:n], "-t"), argv[n:]...)
-}
-
 // ttyEnv: no tmux of the caller's, and over SSH a TERM the machine knows (it may not know xterm-ghostty, say; tmux
 // needs one it does).
 func ttyEnv(p profile.Profile, env []string) []string {

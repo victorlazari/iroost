@@ -97,6 +97,7 @@ func exists(path string) bool {
 
 // replace writes a file whole: a reader sees the old text or the new, never half.
 func replace(path, text string) {
+	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	tmp := fmt.Sprintf("%s.%d", path, os.Getpid())
 	if err := os.WriteFile(tmp, []byte(text), 0o644); err != nil || os.Rename(tmp, path) != nil {
 		os.Remove(tmp)
@@ -165,6 +166,7 @@ func (b *Bridge) Scan(ctx context.Context, p profile.Profile) (string, error) {
 // it and marks the machine down.
 func (b *Bridge) Keep(name, raw string, failed bool) {
 	if failed {
+		_ = os.MkdirAll(b.Paths.State, 0o755)
 		_ = os.WriteFile(b.state("down-"+name), nil, 0o644)
 		return
 	}

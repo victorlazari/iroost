@@ -95,5 +95,5 @@ func attach(e *cli.Env, args []string) int {
 	if err != nil {
 		return e.Die("%v", err)
 	}
-	return code(machine.Host{Home: e.Home}.RunTTY(p, scripts.Clip+scripts.Attach, args[1]))
+	return code(machine.Host{Home: e.Home}.RunTTY(p, scripts.Attach, args[1]))
 }
