@@ -1,0 +1,710 @@
+{
+  "id": "ocean",
+  "title": "Ocean",
+  "reaction_name": "bubbles",
+  "reaction_verb": "bubbles",
+  "templates": {
+    "body": [
+      "....",
+      "....",
+      ".........aaa",
+      ".......pppppp..p",
+      "......ppeppssppp",
+      ".....appppsssppp",
+      "......ppppppp..p",
+      "........aaa"
+    ],
+    "Tang": [
+      "",
+      "......h",
+      "",
+      "",
+      "",
+      "........a"
+    ],
+    "Wrasse": [
+      "",
+      ".......h",
+      "",
+      "",
+      "",
+      ".......aa"
+    ],
+    "Guppy": [
+      "",
+      "........h",
+      "",
+      "",
+      "",
+      "......asa"
+    ],
+    "Carp": [
+      "",
+      ".........h",
+      "",
+      "",
+      "",
+      ".........ss"
+    ],
+    "Koi": [
+      "",
+      "..........h",
+      "",
+      "",
+      "",
+      ".......s.s"
+    ]
+  },
+  "characters": [
+    {
+      "id": 1,
+      "name": "Coral Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Amber Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Honey Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 4,
+      "name": "Moss Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 5,
+      "name": "Tide Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 6,
+      "name": "Azure Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Dusk Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 8,
+      "name": "Lilac Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 9,
+      "name": "Rose Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 10,
+      "name": "Hazel Tang",
+      "species": "Tang",
+      "body": "body",
+      "pattern": "Tang",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 11,
+      "name": "Coral Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 12,
+      "name": "Amber Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 13,
+      "name": "Honey Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 14,
+      "name": "Moss Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 15,
+      "name": "Tide Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 16,
+      "name": "Azure Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 17,
+      "name": "Dusk Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 18,
+      "name": "Lilac Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 19,
+      "name": "Rose Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 20,
+      "name": "Hazel Wrasse",
+      "species": "Wrasse",
+      "body": "body",
+      "pattern": "Wrasse",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 21,
+      "name": "Coral Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 22,
+      "name": "Amber Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 23,
+      "name": "Honey Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 24,
+      "name": "Moss Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 25,
+      "name": "Tide Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 26,
+      "name": "Azure Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 27,
+      "name": "Dusk Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 28,
+      "name": "Lilac Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 29,
+      "name": "Rose Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 30,
+      "name": "Hazel Guppy",
+      "species": "Guppy",
+      "body": "body",
+      "pattern": "Guppy",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 31,
+      "name": "Coral Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 32,
+      "name": "Amber Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 33,
+      "name": "Honey Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 34,
+      "name": "Moss Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 35,
+      "name": "Tide Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 36,
+      "name": "Azure Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 37,
+      "name": "Dusk Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 38,
+      "name": "Lilac Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 39,
+      "name": "Rose Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 40,
+      "name": "Hazel Carp",
+      "species": "Carp",
+      "body": "body",
+      "pattern": "Carp",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 41,
+      "name": "Coral Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 42,
+      "name": "Amber Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 43,
+      "name": "Honey Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 44,
+      "name": "Moss Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 45,
+      "name": "Tide Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 46,
+      "name": "Azure Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 47,
+      "name": "Dusk Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 48,
+      "name": "Lilac Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 49,
+      "name": "Rose Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 50,
+      "name": "Hazel Koi",
+      "species": "Koi",
+      "body": "body",
+      "pattern": "Koi",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    }
+  ]
+}

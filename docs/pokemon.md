@@ -71,3 +71,14 @@ Pokémon ships in this repository, and nothing else is downloaded or sent anywhe
 a minute. Delete `~/.cache/iroost/pokemon-art` to cut everything again.
 
 Pokémon and all related names are trademarks of Nintendo, Creatures and GAME FREAK. This is an unofficial fan feature.
+
+
+## Other mascot themes
+
+Press `p` on a session, select a theme, then choose a character or **Shuffle**.
+Birds, Cats, Space, Plants, Weather, Monsters, and Ocean each have 50 choices.
+The panel remembers each session’s pick. Choose Pokémon in the same menu to
+switch back. The existing text and sprite display settings also apply to the
+other themes.
+
+[Browse all 350 mascots in the interactive gallery](mascots.html).

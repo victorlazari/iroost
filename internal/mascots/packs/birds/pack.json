@@ -1,0 +1,710 @@
+{
+  "id": "birds",
+  "title": "Birds",
+  "reaction_name": "chirps",
+  "reaction_verb": "chirps",
+  "templates": {
+    "body": [
+      "....",
+      "....",
+      "..........ppp",
+      ".........ppepa",
+      ".......pppppaa",
+      ".....pppsssp",
+      "......ppsss",
+      "........aa"
+    ],
+    "Finch": [
+      "",
+      "......h",
+      "",
+      "",
+      "",
+      "........a"
+    ],
+    "Robin": [
+      "",
+      ".......h",
+      "",
+      "",
+      "",
+      ".......aa"
+    ],
+    "Wren": [
+      "",
+      "........h",
+      "",
+      "",
+      "",
+      "......asa"
+    ],
+    "Jay": [
+      "",
+      ".........h",
+      "",
+      "",
+      "",
+      ".........ss"
+    ],
+    "Tern": [
+      "",
+      "..........h",
+      "",
+      "",
+      "",
+      ".......s.s"
+    ]
+  },
+  "characters": [
+    {
+      "id": 1,
+      "name": "Coral Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Amber Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Honey Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 4,
+      "name": "Moss Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 5,
+      "name": "Tide Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 6,
+      "name": "Azure Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Dusk Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 8,
+      "name": "Lilac Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 9,
+      "name": "Rose Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 10,
+      "name": "Hazel Finch",
+      "species": "Finch",
+      "body": "body",
+      "pattern": "Finch",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 11,
+      "name": "Coral Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 12,
+      "name": "Amber Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 13,
+      "name": "Honey Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 14,
+      "name": "Moss Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 15,
+      "name": "Tide Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 16,
+      "name": "Azure Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 17,
+      "name": "Dusk Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 18,
+      "name": "Lilac Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 19,
+      "name": "Rose Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 20,
+      "name": "Hazel Robin",
+      "species": "Robin",
+      "body": "body",
+      "pattern": "Robin",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 21,
+      "name": "Coral Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 22,
+      "name": "Amber Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 23,
+      "name": "Honey Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 24,
+      "name": "Moss Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 25,
+      "name": "Tide Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 26,
+      "name": "Azure Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 27,
+      "name": "Dusk Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 28,
+      "name": "Lilac Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 29,
+      "name": "Rose Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 30,
+      "name": "Hazel Wren",
+      "species": "Wren",
+      "body": "body",
+      "pattern": "Wren",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 31,
+      "name": "Coral Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 32,
+      "name": "Amber Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 33,
+      "name": "Honey Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 34,
+      "name": "Moss Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 35,
+      "name": "Tide Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 36,
+      "name": "Azure Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 37,
+      "name": "Dusk Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 38,
+      "name": "Lilac Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 39,
+      "name": "Rose Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 40,
+      "name": "Hazel Jay",
+      "species": "Jay",
+      "body": "body",
+      "pattern": "Jay",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 41,
+      "name": "Coral Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 42,
+      "name": "Amber Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 43,
+      "name": "Honey Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 44,
+      "name": "Moss Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 45,
+      "name": "Tide Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 46,
+      "name": "Azure Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 47,
+      "name": "Dusk Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 48,
+      "name": "Lilac Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 49,
+      "name": "Rose Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 50,
+      "name": "Hazel Tern",
+      "species": "Tern",
+      "body": "body",
+      "pattern": "Tern",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    }
+  ]
+}

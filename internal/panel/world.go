@@ -100,6 +100,7 @@ type Hands interface {
 
 // Pets is the Pokémon theme as the files, the tools and the terminal allow it.
 type Pets struct {
+	Themed     map[string]render.Pet
 	Mode       string         // off, text or sprite
 	SleepAfter int            // seconds idle before a Pokémon sleeps
 	Of         map[string]int // each session's Pokémon, by its key

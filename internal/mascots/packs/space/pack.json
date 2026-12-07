@@ -1,0 +1,710 @@
+{
+  "id": "space",
+  "title": "Space",
+  "reaction_name": "spins",
+  "reaction_verb": "spins",
+  "templates": {
+    "body": [
+      "....",
+      "....",
+      ".........pppp",
+      ".......ppppsspp",
+      "......pppeppepp",
+      ".....aaapppppaaa",
+      "......ppsssppp",
+      ".......pppppp"
+    ],
+    "Planet": [
+      "",
+      "......h",
+      "",
+      "",
+      "",
+      "........a"
+    ],
+    "Moon": [
+      "",
+      ".......h",
+      "",
+      "",
+      "",
+      ".......aa"
+    ],
+    "Comet": [
+      "",
+      "........h",
+      "",
+      "",
+      "",
+      "......asa"
+    ],
+    "Star": [
+      "",
+      ".........h",
+      "",
+      "",
+      "",
+      ".........ss"
+    ],
+    "Asteroid": [
+      "",
+      "..........h",
+      "",
+      "",
+      "",
+      ".......s.s"
+    ]
+  },
+  "characters": [
+    {
+      "id": 1,
+      "name": "Coral Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Amber Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Honey Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 4,
+      "name": "Moss Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 5,
+      "name": "Tide Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 6,
+      "name": "Azure Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Dusk Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 8,
+      "name": "Lilac Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 9,
+      "name": "Rose Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 10,
+      "name": "Hazel Planet",
+      "species": "Planet",
+      "body": "body",
+      "pattern": "Planet",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 11,
+      "name": "Coral Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 12,
+      "name": "Amber Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 13,
+      "name": "Honey Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 14,
+      "name": "Moss Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 15,
+      "name": "Tide Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 16,
+      "name": "Azure Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 17,
+      "name": "Dusk Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 18,
+      "name": "Lilac Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 19,
+      "name": "Rose Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 20,
+      "name": "Hazel Moon",
+      "species": "Moon",
+      "body": "body",
+      "pattern": "Moon",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 21,
+      "name": "Coral Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 22,
+      "name": "Amber Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 23,
+      "name": "Honey Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 24,
+      "name": "Moss Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 25,
+      "name": "Tide Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 26,
+      "name": "Azure Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 27,
+      "name": "Dusk Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 28,
+      "name": "Lilac Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 29,
+      "name": "Rose Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 30,
+      "name": "Hazel Comet",
+      "species": "Comet",
+      "body": "body",
+      "pattern": "Comet",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 31,
+      "name": "Coral Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 32,
+      "name": "Amber Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 33,
+      "name": "Honey Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 34,
+      "name": "Moss Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 35,
+      "name": "Tide Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 36,
+      "name": "Azure Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 37,
+      "name": "Dusk Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 38,
+      "name": "Lilac Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 39,
+      "name": "Rose Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 40,
+      "name": "Hazel Star",
+      "species": "Star",
+      "body": "body",
+      "pattern": "Star",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 41,
+      "name": "Coral Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 42,
+      "name": "Amber Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 43,
+      "name": "Honey Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 44,
+      "name": "Moss Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 45,
+      "name": "Tide Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 46,
+      "name": "Azure Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 47,
+      "name": "Dusk Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 48,
+      "name": "Lilac Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 49,
+      "name": "Rose Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 50,
+      "name": "Hazel Asteroid",
+      "species": "Asteroid",
+      "body": "body",
+      "pattern": "Asteroid",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    }
+  ]
+}

@@ -1,0 +1,710 @@
+{
+  "id": "weather",
+  "title": "Weather",
+  "reaction_name": "glows",
+  "reaction_verb": "glows",
+  "templates": {
+    "body": [
+      "....",
+      "....",
+      ".........ppp",
+      ".......ppppppp",
+      "......pppeppepp",
+      ".....pppsssssppp",
+      "........a..a",
+      "......a..a"
+    ],
+    "Nimbus": [
+      "",
+      "......h",
+      "",
+      "",
+      "",
+      "........a"
+    ],
+    "Cirrus": [
+      "",
+      ".......h",
+      "",
+      "",
+      "",
+      ".......aa"
+    ],
+    "Cumulus": [
+      "",
+      "........h",
+      "",
+      "",
+      "",
+      "......asa"
+    ],
+    "Squall": [
+      "",
+      ".........h",
+      "",
+      "",
+      "",
+      ".........ss"
+    ],
+    "Aurora": [
+      "",
+      "..........h",
+      "",
+      "",
+      "",
+      ".......s.s"
+    ]
+  },
+  "characters": [
+    {
+      "id": 1,
+      "name": "Coral Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Amber Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Honey Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 4,
+      "name": "Moss Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 5,
+      "name": "Tide Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 6,
+      "name": "Azure Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Dusk Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 8,
+      "name": "Lilac Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 9,
+      "name": "Rose Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 10,
+      "name": "Hazel Nimbus",
+      "species": "Nimbus",
+      "body": "body",
+      "pattern": "Nimbus",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 11,
+      "name": "Coral Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 12,
+      "name": "Amber Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 13,
+      "name": "Honey Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 14,
+      "name": "Moss Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 15,
+      "name": "Tide Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 16,
+      "name": "Azure Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 17,
+      "name": "Dusk Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 18,
+      "name": "Lilac Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 19,
+      "name": "Rose Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 20,
+      "name": "Hazel Cirrus",
+      "species": "Cirrus",
+      "body": "body",
+      "pattern": "Cirrus",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 21,
+      "name": "Coral Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 22,
+      "name": "Amber Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 23,
+      "name": "Honey Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 24,
+      "name": "Moss Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 25,
+      "name": "Tide Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 26,
+      "name": "Azure Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 27,
+      "name": "Dusk Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 28,
+      "name": "Lilac Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 29,
+      "name": "Rose Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 30,
+      "name": "Hazel Cumulus",
+      "species": "Cumulus",
+      "body": "body",
+      "pattern": "Cumulus",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 31,
+      "name": "Coral Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 32,
+      "name": "Amber Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 33,
+      "name": "Honey Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 34,
+      "name": "Moss Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 35,
+      "name": "Tide Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 36,
+      "name": "Azure Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 37,
+      "name": "Dusk Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 38,
+      "name": "Lilac Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 39,
+      "name": "Rose Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 40,
+      "name": "Hazel Squall",
+      "species": "Squall",
+      "body": "body",
+      "pattern": "Squall",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 41,
+      "name": "Coral Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 42,
+      "name": "Amber Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 43,
+      "name": "Honey Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 44,
+      "name": "Moss Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 45,
+      "name": "Tide Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 46,
+      "name": "Azure Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 47,
+      "name": "Dusk Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 48,
+      "name": "Lilac Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 49,
+      "name": "Rose Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 50,
+      "name": "Hazel Aurora",
+      "species": "Aurora",
+      "body": "body",
+      "pattern": "Aurora",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    }
+  ]
+}

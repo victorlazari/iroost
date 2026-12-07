@@ -77,6 +77,7 @@ const (
 
 // Pet is a session's Pokémon.
 type Pet struct {
+	Tag           string
 	Number        int
 	Awake, Asleep []string // its sprite's three lines; nil: not cut yet, a ball stands in
 }
@@ -330,7 +331,10 @@ func (b *sessions) card(profile string, s collect.Session, mark alert.Kind, w in
 	if b.mode != PetsOff {
 		second = Line{{indent, Plain}, task(s, w-6-5), {" ", Plain}, {fmt.Sprintf("%4s", mood), moodStyle[mood]}}
 		if has && b.mode == PetsText {
-			tag = pokemon.Tag(pet.Number)
+			tag = pet.Tag
+			if tag == "" {
+				tag = pokemon.Tag(pet.Number)
+			}
 		}
 	}
 	if b.mode == PetsSprite {

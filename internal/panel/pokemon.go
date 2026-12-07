@@ -3,6 +3,8 @@ package panel
 import (
 	"context"
 	"fmt"
+	"github.com/victorlazari/iroost/internal/mascots"
+	"math/rand/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -89,6 +91,13 @@ func (m *Model) petsData() render.Pets {
 		}
 		p.Of[key] = pet
 	}
+	for key, pet := range m.pets.Themed {
+		if m.has(pet.Number) {
+			pet.Awake = pokemon.Placeholder(pet.Number)
+			pet.Asleep = pet.Awake
+		}
+		p.Of[key] = pet
+	}
 	return p
 }
 
@@ -106,6 +115,47 @@ func (m *Model) choosePokemon(key string) tea.Cmd {
 	}
 	w := m.world
 	return func() tea.Msg {
+		if packs, ok := w.(interface {
+			MascotPacks() *mascots.Registry
+			SetMascot(string, string, string, int)
+		}); ok {
+			reg := packs.MascotPacks()
+			return doMsg(func(m *Model) tea.Cmd {
+				choices := []render.Choice{plain("pokemon", "Pokémon")}
+				for _, id := range reg.IDs() {
+					choices = append(choices, plain(id, reg.Pack(id).Title))
+				}
+				m.open(overlay{Overlay: render.Overlay{Input: true, Prompt: "Theme for " + name + " › ", Choices: choices}, done: func(m *Model, id string) tea.Cmd {
+					if id == "pokemon" {
+						return func() tea.Msg {
+							sprites := w.Sprites()
+							return doMsg(func(m *Model) tea.Cmd { m.pokemonMenu(prof, name, sprites); return nil })
+						}
+					}
+					p := reg.Pack(id)
+					characters := []render.Choice{plain("shuffle", "Shuffle")}
+					for _, c := range p.Characters {
+						characters = append(characters, plain(strconv.Itoa(c.ID), c.Name))
+					}
+					m.open(overlay{Overlay: render.Overlay{Input: true, Prompt: p.Title + " › ", Choices: characters}, preview: func(id string) []string {
+						if id == "shuffle" {
+							return []string{"Choose a random " + p.Title + " mascot"}
+						}
+						n, _ := strconv.Atoi(id)
+						c, _ := p.CharacterByID(n)
+						return mascots.Blocks(mascots.Render(p, c, mascots.RenderOpts{State: mascots.StateWork}))
+					}, done: func(m *Model, id string) tea.Cmd {
+						n, _ := strconv.Atoi(id)
+						if id == "shuffle" {
+							n = p.Characters[rand.IntN(len(p.Characters))].ID
+						}
+						return tea.Sequence(func() tea.Msg { packs.SetMascot(prof, name, p.ID, n); return nil }, m.retheme())
+					}})
+					return nil
+				}})
+				return nil
+			})
+		}
 		sprites := w.Sprites()
 		return doMsg(func(m *Model) tea.Cmd { m.pokemonMenu(prof, name, sprites); return nil })
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/victorlazari/iroost/internal/cli"
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/machine"
+	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
@@ -46,10 +47,12 @@ type Bridge struct {
 	Has      func(program string) bool // it is on PATH
 	Player   spotify.Player            // the zero Player: no Spotify on this computer
 
-	pets  sync.Mutex // one Pets at a time: two would give two new sessions the same Pokémon
-	files viewer.Files
-	seen  alert.Store
-	prs   prs.Store
+	packOnce sync.Once
+	packs    *mascots.Registry
+	pets     sync.Mutex // one Pets at a time: two would give two new sessions the same Pokémon
+	files    viewer.Files
+	seen     alert.Store
+	prs      prs.Store
 }
 
 var _ panel.World = (*Bridge)(nil)
