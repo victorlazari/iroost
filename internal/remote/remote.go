@@ -354,6 +354,7 @@ func (s *system) on(args []string) error {
 	s.say("  password: %s", pw)
 	Clip(rs["url"])
 	s.say("copied the URL; iroost remote password copies the password, iroost remote off ends it")
+	s.say("Anyone who signs in can open a full shell as your user and run commands with your permissions.")
 	return nil
 }
 

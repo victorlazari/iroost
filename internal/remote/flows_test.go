@@ -411,7 +411,7 @@ func TestOnStartsTtydTheGatewayItsKeeperAndTheWatcherAndSavesTheSession(t *testi
 		t.Fatalf("%q", conf)
 	}
 	want := "remote: on, for ana@x.com,bob@github until 12:00; idle browsers log out after 10m\n  url:      " + rs["url"] + "\n  password: " + rs["password"] +
-		"\ncopied the URL; iroost remote password copies the password, iroost remote off ends it\n"
+		"\ncopied the URL; iroost remote password copies the password, iroost remote off ends it\nAnyone who signs in can open a full shell as your user and run commands with your permissions.\n"
 	if w.out.String() != want || clip != rs["url"] {
 		t.Fatalf("%q", w.out.String())
 	}
