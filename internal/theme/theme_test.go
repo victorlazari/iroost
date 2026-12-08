@@ -2,6 +2,7 @@ package theme
 
 import (
 	"image/color"
+	"math"
 	"strings"
 	"testing"
 )
@@ -122,5 +123,36 @@ func TestOnTintsTheHighlightFromTheTerminalsBackground(t *testing.T) {
 	named, _ := Named("tokyo-night")
 	if named.On(color.RGBA{0xff, 0xff, 0xff, 0xff}) != named {
 		t.Error("a named theme keeps its own highlight")
+	}
+}
+
+func TestTheTintIsExact(t *testing.T) {
+	if got := Terminal.On(color.RGBA{0x1a, 0x1b, 0x26, 0xff}).Selection; got != Hex("#3a3b44") {
+		t.Errorf("dark: %s, want 14%% toward white", got.BG())
+	}
+	if got := Terminal.On(color.RGBA{0xfa, 0xf4, 0xf2, 0xff}).Selection; got != Hex("#e1dcda") {
+		t.Errorf("light: %s, want 10%% toward black", got.BG())
+	}
+	// Mid grey #777777 is darker than half (luminance 0.18): it is lightened.
+	if got := Terminal.On(color.RGBA{0x77, 0x77, 0x77, 0xff}).Selection; got != Hex("#8a8a8a") {
+		t.Errorf("mid grey: %s", got.BG())
+	}
+}
+
+func TestLuminanceAndContrastAreWCAGs(t *testing.T) {
+	white, black := Hex("#ffffff"), Hex("#000000")
+	if luminance(white) != 1 || luminance(black) != 0 {
+		t.Fatal(luminance(white), luminance(black))
+	}
+	if r := contrast(black, white); r != 21 || contrast(white, black) != r {
+		t.Fatal(r)
+	}
+	// #767676 is WCAG's darkest grey that reads at 4.5:1 on white; #777777 is just under.
+	if contrast(Hex("#767676"), white) < 4.5 || contrast(Hex("#777777"), white) >= 4.5 {
+		t.Fatal(contrast(Hex("#767676"), white), contrast(Hex("#777777"), white))
+	}
+	// The linear part of the curve: a channel at or under 10 (0.039) is divided, not raised.
+	if l := luminance(Hex("#0a0a0a")); math.Abs(l-0.0030353) > 1e-6 {
+		t.Fatal(l)
 	}
 }
