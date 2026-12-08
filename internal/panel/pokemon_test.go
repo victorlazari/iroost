@@ -65,7 +65,8 @@ func TestPChoosesASessionsPokemon(t *testing.T) {
 		themed("text")(w)
 		w.sprites = map[int][]string{25: {"PIKAPIKAPI", "KAPIKAPIKA", "PIKAPIKAPI"}}
 	})
-	h.key("p") // on fx/api
+	h.key("p") // on fx/api: the theme first
+	h.choose("pokemon")
 	if h.title() != "Pokémon for api › " || len(h.choices()) != pokemon.Count {
 		t.Fatalf("%q, %d choices", h.title(), len(h.choices()))
 	}

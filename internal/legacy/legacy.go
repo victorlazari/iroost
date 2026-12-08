@@ -39,10 +39,11 @@ type Bridge struct {
 	Self  string // bin/iroost
 
 	Runner   collect.Runner
-	Fetch    func(ctx context.Context) (prs.List, error) // ask GitHub
-	Args     func(pid int) string                        // a process's command line; empty when there is none
-	SetView  func(id, key, state string)                 // a browser layout's title
-	Browsers func(uuid string) int                       // how many browsers have the remote open
+	Fetch    func(ctx context.Context) (prs.List, error)  // ask GitHub
+	PRState  func(ctx context.Context, url string) string // what became of a pull request: OPEN, CLOSED, MERGED; "": unknown
+	Args     func(pid int) string                         // a process's command line; empty when there is none
+	SetView  func(id, key, state string)                  // a browser layout's title
+	Browsers func(uuid string) int                        // how many browsers have the remote open
 	Getenv   func(string) string
 	Has      func(program string) bool // it is on PATH
 	Player   spotify.Player            // the zero Player: no Spotify on this computer
@@ -60,7 +61,7 @@ var _ panel.World = (*Bridge)(nil)
 // New is the bridge for panel id on this computer.
 func New(paths profile.Paths, home, id, self string) *Bridge {
 	return &Bridge{Paths: paths, Home: home, ID: id, Self: self,
-		Runner: machine.Host{Home: home}, Fetch: prs.System().Fetch, Args: processArgs, SetView: tmuxctl.System().SetView,
+		Runner: machine.Host{Home: home}, Fetch: prs.System().Fetch, PRState: prs.System().State, Args: processArgs, SetView: tmuxctl.System().SetView,
 		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv, Has: cli.OnPath, Player: player(runtime.GOOS, os.Getenv("IROOST_SPOTIFY"), paths.State),
 		files: viewer.Files{State: paths.State, ID: id}, seen: alert.Store{Dir: paths.State},
 		prs: prs.Store{Path: filepath.Join(paths.State, "prs")}}

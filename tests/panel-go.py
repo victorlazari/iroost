@@ -15,11 +15,13 @@ It checks that:
   the menu; x asks, and y ends the session;
 - a resize redraws to the new size; q ends the panel and closes the viewer;
 - nothing ever started fzf;
-- with pictures on (Kitty graphics), a sprite is sent to the terminal before the cells that show it, in true color.
+- with pictures on (Kitty graphics), a sprite is sent to the terminal before the cells that show it, in true color;
+- with a mascot pack as the theme, its pictures go under image ids above 255, and h pets the highlighted session's
+  mascot: one small file, the picture drawn again.
 
 Run: python3 tests/panel-go.py. Needs tmux, and Go to build iroost (or IROOST_BIN, a built one); skips otherwise.
 """
-import fcntl, os, pty, select, shutil, struct, subprocess, sys, tempfile, termios, time
+import fcntl, os, pty, re, select, shutil, struct, subprocess, sys, tempfile, termios, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -251,6 +253,7 @@ def run():
 
     check(not (T / 'fzf-calls').exists(), f'fzf was started: {(T / "fzf-calls").read_text() if (T / "fzf-calls").exists() else ""}')
     pictures()
+    mascots()
 
 
 def click(text):
@@ -302,6 +305,45 @@ def pictures():
     check(sent >= 0, 'pictures: the sprite was not sent to the terminal')
     check(0 <= sent < cell, 'pictures: the cells that show the sprite were drawn before it was sent')
     check('\x1b[38;2;0;0;25' in text, 'pictures: the cells do not name picture 25 by their color')
+
+
+def mascots():
+    """A mascot pack on a pseudo-terminal that draws pictures: ids above 255, and h pets the highlighted session."""
+    (STATE / '3.me').write_text('panel-terminal')
+    e = dict(env, IROOST_MASCOT_THEME='cats', IROOST_POKEMON='sprite', IROOST_POKEMON_IMAGES='1', IROOST_PANEL_WIDTH='70',
+             TERM='xterm-256color')
+    e.pop('COLORTERM', None)
+    fd, slave = pty.openpty()
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 70, 0, 0))
+    panel = subprocess.Popen([str(IROOST), '_panel', '3'], env=e, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+    os.close(slave)
+
+    def read_for(secs, until):
+        out, end = b'', time.monotonic() + secs
+        while time.monotonic() < end and not until(out):
+            if select.select([fd], [], [], 0.2)[0]:
+                try:
+                    out += os.read(fd, 65536)
+                except OSError:
+                    break
+        return out
+
+    out = read_for(8, lambda o: o.count('\U0010EEEE'.encode()) >= 30)
+    stats = STATE / 'pet-stats/local/loc01.json'
+    # The panel is in its first screen; h pets the highlighted session (loc01).
+    os.write(fd, b'h')
+    out += read_for(6, lambda o: stats.exists())
+    out += read_for(1, lambda o: False)
+    panel.kill()
+    panel.wait(timeout=5)
+    os.close(fd)
+    text = out.decode('utf-8', 'replace')
+    ids = [int(i) for i in re.findall(r'\x1b_Ga=T,f=100,t=d,i=(\d+),U=1,c=10,r=3,q=2', text)]
+    check(ids and all(i > 255 for i in ids), f'mascots: picture ids {ids[:5]} are not all above 255')
+    check(bool(ids) and any(f'\x1b[38;2;{i >> 16 & 255};{i >> 8 & 255};{i & 255}m' in text for i in ids),
+          'mascots: the cells do not name a picture by its three bytes')
+    check(stats.exists() and '"pets":1' in stats.read_text(), 'mascots: h did not count a pet')
+    check(len(set(ids)) >= 2, 'mascots: the reaction was not drawn as another picture')
 
 
 try:

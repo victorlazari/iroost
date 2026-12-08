@@ -244,7 +244,8 @@ so every open panel runs the new program. Your profiles, layout and cache are un
 | `c` | a new opencode session, with auto-approve on (`--auto`) |
 | `t` | the session in a new Ghostty tab |
 | `o` | its Remote Control link (on a PR: the PR) |
-| `p` | choose the session's Pokémon (type a name or a number, enter or click) |
+| `p` | choose the session's theme: Pokémon, or one of the seven mascot packs (type to narrow, enter or click; the picker previews each mascot at work, waiting, asleep and reacting) |
+| `h` | pet the highlighted session's mascot. Clicking the mascot's picture does the same without moving the keyboard. It reacts in its theme's own way, and pets and finished tasks are counted toward ★ (10), ♦ (25 tasks) and ♛ (50 tasks) |
 | `x` | ends the session: stops the agent and closes its tmux session (asks first), then shows the first one left |
 | `f` | the viewer alone, so a terminal app's own text selection (Termius on a phone) stays inside the session; tap the yellow bar at the bottom to bring the list back |
 | `w` | iroost in a browser: turns it on (asks who may come in, copies the URL); while it is on, its menu: copy the URL or the password, who is connected, rotate the password, turn it off |
@@ -438,7 +439,9 @@ Set these in your shell, for example in `~/.zshenv`:
 | `IROOST_SPLASH` | `1` | `0` skips the opening animation |
 | `IROOST_SPLASH_SECONDS` | `5` | how long the animation lasts |
 | `IROOST_PANEL` | `1` | `0` stops iroost opening with Ghostty |
-| `IROOST_MOTION` | on | `off` stills the status glyphs |
+| `IROOST_MOTION` | on | `off` stills the status glyphs and the mascots |
+| `IROOST_MASCOT_THEME` | pokemon | the theme new sessions get: `birds`, `cats`, `space`, `plants`, `weather`, `monsters`, `ocean`, a pack of your own from `~/.config/iroost/mascots/` ([docs/pokemon.md](docs/pokemon.md)) or `pokemon`. `p` changes one session |
+| `IROOST_POINTER` | off | `on` asks the terminal for the pointer's every move (Ghostty, kitty, iTerm2 and most others report it): a mascot perks up under the pointer |
 | `IROOST_CONFIG` | `~/.config/iroost` | where your profiles live |
 | `IROOST_REMOTE_TTL` | `8h` | how long iroost in a browser stays on (`remote on --ttl` wins over it): `8h`, `90m`, `1h30m` |
 | `IROOST_REMOTE_IDLE` | `30m` | a browser that sends no input for this long is logged out and its session ends |
