@@ -255,7 +255,7 @@ func (m *Model) click(x, y int, button tea.MouseButton) tea.Cmd {
 }
 
 // tap is a left click on a row: a scroll row scrolls its section; a session shows in the viewer with the keyboard,
-// as enter does; a heading or a pull request only takes the highlight, and a second click is enter.
+// as enter does (without it when click focus is off, until a second click); a heading or a pull request only takes the highlight, and a second click is enter.
 func (m *Model) tap(i int, key string) tea.Cmd {
 	now := m.world.Now()
 	double := key == m.input.clickKey && now.Sub(m.input.clickAt) < doubleClick
@@ -263,6 +263,10 @@ func (m *Model) tap(i int, key string) tea.Cmd {
 	_, _, session := viewer.SplitKey(key)
 	if strings.HasPrefix(key, "+pr:") || strings.HasPrefix(key, "+sess:") {
 		return tea.Batch(m.moveTo(i), m.enter(key))
+	}
+	if session && !double && !m.clickFocus { // the keyboard stays here: a second click moves it
+		m.input.pickSeq++
+		return tea.Batch(m.moveTo(i), m.show(key, true, false))
 	}
 	if session || double {
 		m.input.clickKey = ""
