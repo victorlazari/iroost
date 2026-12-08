@@ -11,6 +11,8 @@ import (
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
+
+	"github.com/victorlazari/iroost/internal/theme"
 )
 
 // The tests here pin the edges mutation testing found unguarded.
@@ -194,13 +196,13 @@ func TestClipAndRuleAtTheNarrowestWidths(t *testing.T) {
 	if clip("abc", 0) != "" || clip("abc", -3) != "" || clip("abc", 2) != "ab" {
 		t.Fatalf("clip: %q %q %q", clip("abc", 0), clip("abc", -3), clip("abc", 2))
 	}
-	if got := ansi.Strip(rule(0, "")); got != "" {
+	if got := ansi.Strip(rule(theme.Terminal, 0, "")); got != "" {
 		t.Fatalf("a rule of no width: %q", got)
 	}
-	if got := ansi.Strip(rule(8, " iroost ")); got != " iroost " {
+	if got := ansi.Strip(rule(theme.Terminal, 8, " iroost ")); got != " iroost " {
 		t.Fatalf("the label alone when it is as wide as the panel: %q", got)
 	}
-	if got := ansi.Strip(rule(7, " iroost ")); got != "───────" {
+	if got := ansi.Strip(rule(theme.Terminal, 7, " iroost ")); got != "───────" {
 		t.Fatalf("no label when it does not fit: %q", got)
 	}
 }

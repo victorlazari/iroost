@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/victorlazari/iroost/internal/theme"
 )
 
 // Music is what Spotify plays: the block above the footer's menu line.
@@ -60,7 +62,8 @@ func clock(secs int) string { return fmt.Sprintf("%d:%02d", secs/60, secs%60) }
 
 // layout draws the block for a panel width columns wide: the cover with the track beside it when there is room,
 // else the track on one line.
-func (mu *Music) layout(width int) block {
+func (mu *Music) layout(t theme.Theme, width int) block {
+	dim := sgr(t.Dim.FG())
 	w := width - 4
 	dur := max(mu.Dur, 1)
 	pos := min(max(mu.Pos, 0), dur)
@@ -68,15 +71,15 @@ func (mu *Music) layout(width int) block {
 	b := block{secs: dur, barAt: 3 + len(t1) + 1}
 	b.barW = max(w-4-len(t1)-len(t2), 6)
 	fill := min(b.barW*pos/dur, b.barW)
-	bar := "   " + paint(t1, "90") + " " + paint(strings.Repeat("━", fill), spotifyGreen) +
-		paint(strings.Repeat("─", b.barW-fill), "38;5;238") + " " + paint(t2, "90")
+	bar := "   " + paint(t1, dim) + " " + paint(strings.Repeat("━", fill), spotifyGreen) +
+		paint(strings.Repeat("─", b.barW-fill), sgr(t.Track.FG())) + " " + paint(t2, dim)
 	pp := "⏸"
 	if !mu.Playing {
 		pp = "▶"
 	}
 	vol := ""
 	if mu.Volume >= 0 {
-		vol = paint(fmt.Sprintf(" vol %d%%", mu.Volume), "90")
+		vol = paint(fmt.Sprintf(" vol %d%%", mu.Volume), dim)
 	}
 	note := paint("♪", spotifyGreen, "1") + " "
 	buttons := func(lead string) string {
@@ -94,8 +97,8 @@ func (mu *Music) layout(width int) block {
 	cover := func(i int) string { return "   " + mu.Cover[i] + reset }
 	b.lines = []string{
 		cover(0) + " " + note + paint(cut(mu.Name, n-2), "1"),
-		cover(1) + " " + paint(cut(mu.Artist, n), "90"),
-		cover(2) + " " + paint(cut(mu.Album, n), "90"),
+		cover(1) + " " + paint(cut(mu.Artist, n), dim),
+		cover(2) + " " + paint(cut(mu.Album, n), dim),
 		buttons(cover(3)),
 		bar,
 	}

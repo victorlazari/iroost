@@ -4,6 +4,8 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/victorlazari/iroost/internal/theme"
 )
 
 // Choice is one line of a menu.
@@ -23,7 +25,8 @@ type Overlay struct {
 	Scroll   int      // the first line of Body shown
 	Choices  []Choice
 	Selected int
-	Preview  []string // lines already drawn (a sprite)
+	Preview  []string    // lines already drawn (a sprite)
+	Theme    theme.Theme // the colors; the zero Theme is the terminal's own
 }
 
 // OverlayFrame is an overlay's screen.
@@ -48,7 +51,7 @@ func (o Overlay) top(width int) []string {
 	for _, t := range o.Title {
 		out = append(out, clip("  "+paint(t, "1"), width))
 	}
-	return append(out, rule(width, ""))
+	return append(out, rule(colors(o.Theme), width, ""))
 }
 
 // minChoices is how many lines the choices keep when a preview is drawn.
@@ -60,7 +63,7 @@ func (o Overlay) bottom(width, height int) []string {
 	if len(o.Preview) == 0 || height-len(o.top(width))-len(o.Preview)-1 < minChoices {
 		return nil
 	}
-	out := []string{rule(width, "")}
+	out := []string{rule(colors(o.Theme), width, "")}
 	for _, p := range o.Preview {
 		out = append(out, clip("  "+p, width))
 	}
@@ -107,7 +110,7 @@ func (o Overlay) Frame(width, height int) OverlayFrame {
 	}
 	// The highlighted choice always shows: the list starts as late as that takes.
 	for i := max(o.Selected-room+1, 0); i < len(o.Choices) && room > 0; i++ {
-		add(row(o.Choices[i].Line, "", width, i == o.Selected), i)
+		add(row(colors(o.Theme), o.Choices[i].Line, "", width, i == o.Selected), i)
 		room--
 	}
 	for ; room > 0; room-- {

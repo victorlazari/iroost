@@ -5,17 +5,20 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/victorlazari/iroost/internal/theme"
 )
 
 // View is the window a frame is drawn for.
 type View struct {
 	Width    int
 	Height   int
-	Selected int    // the item holding the highlight; -1: none
-	Offset   int    // the first line of the list shown
-	Status   string // the footer's button: ↻, a spinner, or "✓ refreshed"
-	Locked   bool   // the keyboard shortcuts are locked
-	Music    *Music // what Spotify plays; nil: nothing
+	Selected int         // the item holding the highlight; -1: none
+	Offset   int         // the first line of the list shown
+	Status   string      // the footer's button: ↻, a spinner, or "✓ refreshed"
+	Locked   bool        // the keyboard shortcuts are locked
+	Music    *Music      // what Spotify plays; nil: nothing
+	Theme    theme.Theme // the colors; the zero Theme is the terminal's own
 }
 
 // Frame is one screen: the header's two lines, the list, the footer's two lines.
@@ -78,12 +81,38 @@ func (l List) MaxOffset(height int) int { return max(l.Height()-ListHeight(heigh
 
 type sgr string
 
-const (
-	reset     = "\x1b[m"
-	selection = "48;5;236" // the highlighted row's background, as fzf's
-)
+const reset = "\x1b[m"
 
-var styles = map[Style]sgr{Dim: "90", Bold: "1", Cyan: "36", Yellow: "33", Green: "32", Red: "31", White: "37", BoldYellow: "1;33"}
+// colors is the theme to draw with: the zero Theme is the terminal's own.
+func colors(t theme.Theme) theme.Theme {
+	if t.Name == "" {
+		return theme.Terminal
+	}
+	return t
+}
+
+// fg is the SGR of a text style in a theme.
+func fg(t theme.Theme, s Style) sgr {
+	switch s {
+	case Dim:
+		return sgr(t.Dim.FG())
+	case Bold:
+		return "1"
+	case Cyan:
+		return sgr(t.Cyan.FG())
+	case Yellow:
+		return sgr(t.Yellow.FG())
+	case Green:
+		return sgr(t.Green.FG())
+	case Red:
+		return sgr(t.Red.FG())
+	case White:
+		return sgr(t.White.FG())
+	case BoldYellow:
+		return sgr("1;" + t.Yellow.FG())
+	}
+	return ""
+}
 
 func paint(text string, codes ...sgr) string {
 	var on []string
@@ -99,9 +128,10 @@ func paint(text string, codes ...sgr) string {
 }
 
 // row draws one line of the list in width cells: two cells of gutter, then the line, cut at the window's edge.
-// The highlighted row gets the pointer, bold text and a background across the whole width.
+// The highlighted row gets the pointer, bold text and the theme's highlight across the whole width; a theme without
+// a highlight color draws it in reverse video, in the terminal's own colors, so it reads on any background.
 // art, when the line has any, is drawn as it is between the gutter and the line: it brings its own colors.
-func row(ln Line, art string, width int, selected bool) string {
+func row(t theme.Theme, ln Line, art string, width int, selected bool) string {
 	room := width - 2
 	if art != "" {
 		art, room = art+reset, room-ArtWidth
@@ -110,38 +140,45 @@ func row(ln Line, art string, width int, selected bool) string {
 		if art != "" {
 			art += " "
 		}
-		return clip("  "+art+spans(ln, ""), width)
+		return clip("  "+art+spans(t, ln, ""), width)
+	}
+	band, pointer, body := sgr(t.Selection.BG()), sgr(""), ""
+	if band == "" {
+		band, body = "7", clip(paint(ln.Text(), "1;7"), room) // the pointer stays out of the reversed band
+	} else {
+		pointer, body = band, clip(spans(t, ln, "1;"+band), room)
 	}
 	if art != "" {
-		art += paint(" ", selection)
+		art += paint(" ", band)
 	}
-	body := clip(spans(ln, sgr("1;"+selection)), room)
 	pad := strings.Repeat(" ", max(room-ansi.StringWidth(body), 0))
-	return clip(paint("▌", "1;33", selection)+paint(" ", selection)+art, width) + body + paint(pad, selection)
+	return clip(paint("▌", "1", sgr(t.Yellow.FG()), pointer)+paint(" ", band)+art, width) + body + paint(pad, band)
 }
 
-func spans(ln Line, extra sgr) string {
+func spans(t theme.Theme, ln Line, extra sgr) string {
 	var b strings.Builder
 	for _, s := range ln {
-		b.WriteString(paint(s.Text, styles[s.Style], extra))
+		b.WriteString(paint(s.Text, fg(t, s.Style), extra))
 	}
 	return b.String()
 }
 
 func clip(s string, width int) string { return ansi.Truncate(s, max(width, 0), "") }
 
-func rule(width int, label string) string {
+func rule(t theme.Theme, width int, label string) string {
+	line := sgr(t.Rule.FG())
 	if label == "" || ansi.StringWidth(label) > width {
-		return paint(strings.Repeat("─", max(width, 0)), "90")
+		return paint(strings.Repeat("─", max(width, 0)), line)
 	}
 	left := (width - ansi.StringWidth(label)) / 2
 	right := width - left - ansi.StringWidth(label)
-	return paint(strings.Repeat("─", left), "90") + label + paint(strings.Repeat("─", right), "90")
+	return paint(strings.Repeat("─", left), line) + label + paint(strings.Repeat("─", right), line)
 }
 
 // Frame draws the list in a window.
 func (l List) Frame(v View) Frame {
 	f := Frame{Lines: make([]string, 0, v.Height), rows: make([]int, 0, v.Height)}
+	t := colors(v.Theme)
 	add := func(line string, item int) {
 		if len(f.Lines) < v.Height {
 			f.Lines = append(f.Lines, line)
@@ -153,7 +190,7 @@ func (l List) Frame(v View) Frame {
 		label = " iroost · 🔒 keys locked "
 	}
 	add(clip("  "+paint(l.Summary, "2"), v.Width), -1)
-	add(rule(v.Width, label), -1)
+	add(rule(t, v.Width, label), -1)
 
 	// The music's block takes its lines from the list.
 	room := v.Height - MusicLines(v.Width, v.Music)
@@ -168,19 +205,19 @@ func (l List) Frame(v View) Frame {
 		if i < len(l.Items[item].Art) {
 			art = l.Items[item].Art[i]
 		}
-		add(row(ln, art, v.Width, item == v.Selected), item)
+		add(row(t, ln, art, v.Width, item == v.Selected), item)
 	})
 	for len(f.Lines) < min(headerLines+height, v.Height) {
 		add("", -1)
 	}
-	add(rule(v.Width, ""), -1)
+	add(rule(t, v.Width, ""), -1)
 	if v.Music != nil {
-		f.music, f.musicY = v.Music.layout(v.Width), len(f.Lines)
+		f.music, f.musicY = v.Music.layout(t, v.Width), len(f.Lines)
 		for _, line := range f.music.lines {
 			add(clip(line, v.Width), -1)
 		}
 	}
-	add(clip("  "+paint(" [≡ menu]  ["+v.Status+"] ", "33"), v.Width), -1)
+	add(clip("  "+paint(" [≡ menu]  ["+v.Status+"] ", sgr(t.Yellow.FG())), v.Width), -1)
 	return f
 }
 
