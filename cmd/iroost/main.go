@@ -15,6 +15,7 @@ import (
 	"github.com/victorlazari/iroost/internal/cli"
 	"github.com/victorlazari/iroost/internal/doctor"
 	"github.com/victorlazari/iroost/internal/layout"
+	"github.com/victorlazari/iroost/internal/machine"
 	"github.com/victorlazari/iroost/internal/notify"
 	"github.com/victorlazari/iroost/internal/panelcmd"
 	"github.com/victorlazari/iroost/internal/profile"
@@ -110,6 +111,8 @@ func self() string {
 }
 
 func main() {
+	// The program's own tmux calls (layout, doctor, session) need the same PATH its scripts get.
+	_ = os.Setenv("PATH", machine.Extend(os.Getenv("PATH")))
 	dir, _ := os.Getwd()
 	e := &cli.Env{Getenv: os.Getenv, Stdin: os.Stdin, Stdout: os.Stdout, Stderr: os.Stderr, Home: os.Getenv("HOME"),
 		Paths: profile.PathsFromEnv(os.Getenv), Dir: dir, Self: self(), Version: version}

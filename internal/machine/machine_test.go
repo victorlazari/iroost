@@ -14,7 +14,7 @@ import (
 
 func TestLocalRunsShWithTheScriptAndItsArguments(t *testing.T) {
 	got := Argv(profile.Profile{Type: profile.Local}, "/h", "echo $1", "a b")
-	if !reflect.DeepEqual(got, []string{"sh", "-c", withPath("echo $1"), "sh", "a b"}) {
+	if !reflect.DeepEqual(got, []string{"sh", "-c", homebrewPath + "echo $1", "sh", "a b"}) {
 		t.Fatalf("%q", got)
 	}
 }
@@ -24,7 +24,7 @@ func TestSSHSharesOneConnectionAndQuotesForTheRemoteShell(t *testing.T) {
 	got := Argv(p, "/h", "echo 'it''s' $1", "a'b", "")
 	want := []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ControlMaster=auto",
 		"-o", "ControlPath=/h/.ssh/cm/iroost-%C", "-o", "ControlPersist=10m", "-i", "/h/.ssh/k", "-p", "2222", "u@h",
-		"sh -c " + quote(withPath("echo 'it''s' $1")) + ` sh 'a'\''b' ''`}
+		"sh -c " + quote(homebrewPath+"echo 'it''s' $1") + ` sh 'a'\''b' ''`}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %q\nwant %q", got, want)
 	}
@@ -119,9 +119,7 @@ func fakeTmux(t *testing.T, says string) string {
 }
 
 func TestAScriptFindsTmuxWhereHomebrewPutsItEvenWhenThePanelStartedWithoutIt(t *testing.T) {
-	old := ExtraDirs
-	ExtraDirs = []string{fakeTmux(t, "extra")}
-	defer func() { ExtraDirs = old }()
+	defer UseExtraDirs(fakeTmux(t, "extra"))()
 	// A PATH with sh and nothing else: a computer that has tmux in /usr/bin (CI does) must not find it first.
 	shOnly := t.TempDir()
 	if err := os.Symlink("/bin/sh", filepath.Join(shOnly, "sh")); err != nil {
@@ -135,12 +133,22 @@ func TestAScriptFindsTmuxWhereHomebrewPutsItEvenWhenThePanelStartedWithoutIt(t *
 }
 
 func TestThePathItAddsComesAfterTheOneTheMachineHas(t *testing.T) {
-	old := ExtraDirs
-	ExtraDirs = []string{fakeTmux(t, "extra")}
-	defer func() { ExtraDirs = old }()
+	defer UseExtraDirs(fakeTmux(t, "extra"))()
 	t.Setenv("PATH", fakeTmux(t, "own")+":/usr/bin:/bin")
 	out, _ := Host{Home: t.TempDir()}.Run(context.Background(), profile.Profile{Type: profile.Local}, "tmux")
 	if strings.TrimSpace(out) != "own" {
 		t.Fatalf("the person's own tmux wins: %q", out)
+	}
+}
+
+// homebrewPath is what every script starts with: the PATH it has, else the shell's default, then Homebrew's folders.
+const homebrewPath = `PATH="${PATH:-/usr/bin:/bin}:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin"; export PATH; `
+
+func TestExtendPutsHomebrewAfterThePathTheProgramHasAndNeverAddsTheCurrentFolder(t *testing.T) {
+	if got := Extend("/a:/b"); got != "/a:/b:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin" {
+		t.Fatalf("%q", got)
+	}
+	if got := Extend(""); strings.HasPrefix(got, ":") || !strings.HasPrefix(got, "/usr/bin:/bin:") {
+		t.Fatalf("an empty PATH is the default one, not '.': %q", got)
 	}
 }

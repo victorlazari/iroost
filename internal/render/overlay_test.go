@@ -192,3 +192,15 @@ func TestOverlayATallPreviewNeverTakesTheChoicesAway(t *testing.T) {
 		t.Fatal("a tall window shows the whole preview")
 	}
 }
+
+func TestOverlayAPreviewIsDrawnWhenTheChoicesKeepTwoLinesAndDroppedWhenOne(t *testing.T) {
+	o := Overlay{Selected: 0, Preview: []string{"p1", "p2"},
+		Choices: []Choice{{ID: "x", Line: Line{{"one", Plain}}}, {ID: "y", Line: Line{{"two", Plain}}}, {ID: "z", Line: Line{{"three", Plain}}}}}
+	// rule on top, 2 choices, rule, p1, p2: the smallest window that keeps both.
+	if text := otext(o.Frame(20, 6)); !strings.Contains(text, "p2") || !strings.Contains(text, "two") {
+		t.Fatalf("two choice lines and the whole preview:\n%s", text)
+	}
+	if text := otext(o.Frame(20, 5)); strings.Contains(text, "p1") || strings.Contains(text, "p2") || !strings.Contains(text, "two") {
+		t.Fatalf("one line short: no preview at all, the choices stay:\n%s", text)
+	}
+}

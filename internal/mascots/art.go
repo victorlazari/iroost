@@ -451,53 +451,38 @@ func downsample(g Grid) [6][10]color.NRGBA {
 // Blocks converts a 20x12 sprite grid into 3 lines of 10-cell 24-bit ANSI half-blocks.
 func Blocks(g Grid) []string {
 	ds := downsample(g)
-	lines := make([]string, Lines)
-	for row := range Lines {
-		var out strings.Builder
-		y := row * 2
-		for x := range Cells {
-			t, b := ds[y][x], ds[y+1][x]
-			switch top, bottom := t.A >= 128, b.A >= 128; {
-			case top && bottom:
-				fmt.Fprintf(&out, "\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm▀", t.R, t.G, t.B, b.R, b.G, b.B)
-			case top:
-				fmt.Fprintf(&out, "\x1b[0m\x1b[38;2;%d;%d;%dm▀", t.R, t.G, t.B)
-			case bottom:
-				fmt.Fprintf(&out, "\x1b[0m\x1b[38;2;%d;%d;%dm▄", b.R, b.G, b.B)
-			default:
-				out.WriteString("\x1b[0m ")
-			}
-		}
-		out.WriteString("\x1b[0m")
-		lines[row] = out.String()
-	}
-	return lines
+	return halfBlocks(Cells, Lines, func(x, y int) color.NRGBA { return ds[y][x] })
 }
 
 // BlocksFull is Blocks at the sprite's own resolution, for a preview: every pixel its own cell column and two pixel
 // rows to a line, so neighbours keep their colours instead of averaging into one. Pixels stay square (a cell is twice
 // as tall as it is wide).
 func BlocksFull(g Grid) []string {
-	lines := make([]string, GridH/2)
+	return halfBlocks(GridW, GridH/2, func(x, y int) color.NRGBA { return g[y][x] })
+}
+
+// halfBlocks draws a width x 2*lines pixel picture as lines of half-block cells.
+func halfBlocks(width, lines int, px func(x, y int) color.NRGBA) []string {
+	out := make([]string, lines)
 	for row := range lines {
-		var out strings.Builder
-		for x := range GridW {
-			t, b := g[row*2][x], g[row*2+1][x]
-			switch top, bottom := t.A >= 128, b.A >= 128; {
+		var b strings.Builder
+		for x := range width {
+			t, bt := px(x, row*2), px(x, row*2+1)
+			switch top, bottom := t.A >= 128, bt.A >= 128; {
 			case top && bottom:
-				fmt.Fprintf(&out, "\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm▀", t.R, t.G, t.B, b.R, b.G, b.B)
+				fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm▀", t.R, t.G, t.B, bt.R, bt.G, bt.B)
 			case top:
-				fmt.Fprintf(&out, "\x1b[0m\x1b[38;2;%d;%d;%dm▀", t.R, t.G, t.B)
+				fmt.Fprintf(&b, "\x1b[0m\x1b[38;2;%d;%d;%dm▀", t.R, t.G, t.B)
 			case bottom:
-				fmt.Fprintf(&out, "\x1b[0m\x1b[38;2;%d;%d;%dm▄", b.R, b.G, b.B)
+				fmt.Fprintf(&b, "\x1b[0m\x1b[38;2;%d;%d;%dm▄", bt.R, bt.G, bt.B)
 			default:
-				out.WriteString("\x1b[0m ")
+				b.WriteString("\x1b[0m ")
 			}
 		}
-		out.WriteString("\x1b[0m")
-		lines[row] = out.String()
+		b.WriteString("\x1b[0m")
+		out[row] = b.String()
 	}
-	return lines
+	return out
 }
 
 // PNG encodes a 20x12 sprite grid as a crisp 240x144 transparent PNG for Kitty graphics.

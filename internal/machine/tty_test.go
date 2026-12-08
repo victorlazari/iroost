@@ -28,7 +28,7 @@ func TestExecWritesAsTheScriptSpeaks(t *testing.T) {
 
 func TestATerminalScriptAsksSSHForATerminal(t *testing.T) {
 	local := TTYArgv(profile.Profile{Type: profile.Local}, "/h", "exec tmux attach", "s")
-	if !reflect.DeepEqual(local, []string{"sh", "-c", withPath("exec tmux attach"), "sh", "s"}) {
+	if !reflect.DeepEqual(local, []string{"sh", "-c", homebrewPath + "exec tmux attach", "sh", "s"}) {
 		t.Fatalf("local: %q", local)
 	}
 	ssh := TTYArgv(profile.Profile{Type: profile.SSH, Host: "u@h", Port: "2200"}, "/h", "exec tmux attach", "it's")

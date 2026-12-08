@@ -40,9 +40,7 @@ eval "$last"
 	}
 	t.Setenv("PATH", bin+":/usr/bin:/bin")
 	// This computer's Homebrew would find agents the test says are not installed.
-	old := machine.ExtraDirs
-	machine.ExtraDirs = nil
-	t.Cleanup(func() { machine.ExtraDirs = old })
+	t.Cleanup(machine.UseExtraDirs())
 	t.Setenv("HOME", home)
 	w := &world{t: t, home: home, out: &bytes.Buffer{}, errs: &bytes.Buffer{}}
 	paths := profile.Paths{Config: filepath.Join(home, "cfg"), Profiles: filepath.Join(home, "cfg", "profiles"), State: filepath.Join(home, "state")}

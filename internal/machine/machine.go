@@ -19,13 +19,34 @@ import (
 // Host runs scripts for the person whose home folder is Home (where the shared SSH connections live).
 type Host struct{ Home string }
 
-// ExtraDirs are where Homebrew puts tmux. A panel opened from Finder, a launcher or an SSH command has a PATH
+// extraDirs are where Homebrew puts tmux. A panel opened from Finder, a launcher or an SSH command has a PATH
 // without them, and a non-interactive sh never reads the profile that would add them.
-var ExtraDirs = []string{"/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"}
+var extraDirs = []string{"/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"}
 
-// withPath makes script look in ExtraDirs last: a tmux the person already has on PATH still wins.
+// UseExtraDirs replaces the directories Extend and the scripts add, and returns what puts them back: a test's way
+// to stand in for a computer with or without Homebrew.
+func UseExtraDirs(dirs ...string) (restore func()) {
+	old := extraDirs
+	extraDirs = dirs
+	return func() { extraDirs = old }
+}
+
+// defaultPath is what a shell searches when it has been given no PATH.
+const defaultPath = "/usr/bin:/bin"
+
+// Extend is path with extraDirs after it, so a tmux the person already has on PATH still wins. An empty path is the
+// default one, never "." (an empty entry).
+func Extend(path string) string {
+	if path == "" {
+		path = defaultPath
+	}
+	return strings.Join(append([]string{path}, extraDirs...), ":")
+}
+
+// withPath makes script run with Extend's PATH. The script ends the assignment itself: the shell reads the value
+// of $PATH on the machine that runs it, which over SSH is not this one.
 func withPath(script string) string {
-	return `PATH="$PATH:` + strings.Join(ExtraDirs, ":") + `"; export PATH; ` + script
+	return `PATH="${PATH:-` + defaultPath + `}:` + strings.Join(extraDirs, ":") + `"; export PATH; ` + script
 }
 
 // Argv is the command that runs script with args on the profile's machine.
