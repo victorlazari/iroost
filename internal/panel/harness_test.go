@@ -85,6 +85,8 @@ type fakeWorld struct {
 	locks     []bool
 	theme     Theme
 	themes    []string
+	colors    Colors
+	colorSets []string
 	remote    Remote
 
 	// The Pokémon theme and Spotify.
@@ -154,6 +156,15 @@ func (w *fakeWorld) SetLocked(l bool)  { w.locks = append(w.locks, l); w.locked 
 func (w *fakeWorld) Theme() Theme      { return w.theme }
 func (w *fakeWorld) SetTheme(m string) { w.themes = append(w.themes, m); w.theme.Mode = m }
 func (w *fakeWorld) Remote() Remote    { return w.remote }
+func (w *fakeWorld) Colors() Colors    { return w.colors }
+
+// SetColors keeps the choice; the shell's IROOST_COLORS still wins, as the bridge's does.
+func (w *fakeWorld) SetColors(name string) {
+	w.colorSets = append(w.colorSets, name)
+	if w.colors.Forced == "" {
+		w.colors.Name = name
+	}
+}
 
 // Pets is what the bridge does with the mascot files: every session gets its pack's character (or keeps its
 // Pokémon), and its counts. The files are real, in a temporary folder.
@@ -325,6 +336,7 @@ type harness struct {
 	clears int      // tea.ClearScreen commands: a full redraw
 	raw    []string // tea.Raw commands: escape sequences written past the renderer
 	osc52  []string // tea.SetClipboard commands: copies through the terminal
+	bgAsks int      // tea.RequestBackgroundColor commands
 }
 
 func start(t *testing.T, w *fakeWorld, opt func(*Options)) *harness {
@@ -381,6 +393,8 @@ func (h *harness) other(msg tea.Msg) {
 	switch {
 	case msg == tea.ClearScreen():
 		h.clears++
+	case v.Type().String() == "tea.backgroundColorMsg":
+		h.bgAsks++
 	case v.Type().String() == "tea.setClipboardMsg":
 		h.osc52 = append(h.osc52, v.String())
 	case v.Kind() == reflect.Slice && v.Type().Elem() == reflect.TypeOf(tea.Cmd(nil)): // tea.Sequence: in order

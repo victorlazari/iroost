@@ -68,7 +68,7 @@ func quoted(s string) string {
 // passed are the variables a new Ghostty surface is handed.
 var passed = []string{"GITHUB_TOKEN", "GH_TOKEN", "GH_HOST", "IROOST_CONFIG", "IROOST_PRS", "IROOST_MENU_BUTTON",
 	"IROOST_PANEL_WIDTH", "IROOST_NOTIFY", "IROOST_SOUND", "IROOST_MOTION", "IROOST_POKEMON", "IROOST_POKEMON_IMAGES",
-	"IROOST_SPOTIFY"}
+	"IROOST_SPOTIFY", "IROOST_COLORS"}
 
 // genv is the AppleScript line that hands a new Ghostty surface (into cfg) the variables a bare login shell lacks:
 // Ghostty starts a split's command without your shell's startup files, so a token set there (gh's GITHUB_TOKEN, say)

@@ -38,7 +38,8 @@ func (m *Model) footerMenu() tea.Cmd {
 	if m.world.Mode() == "tmux" {
 		c = append(c, plain("full", "⤢ full viewer (hide panel)  (f)"))
 	}
-	c = append(c, plain("theme", "◐ Enable / disable theme"),
+	c = append(c, plain("colors", "🎨 color theme: "+m.colors.Name),
+		plain("theme", "◐ Enable / disable theme"),
 		plain("keys", "? keyboard shortcuts        (?)"),
 		styled("quit", "✕ quit panel                (q)", render.Red), cancelChoice)
 	m.menu("iroost menu", c, (*Model).footerAct)
@@ -51,6 +52,7 @@ var footerActs = map[string]func(*Model) tea.Cmd{
 	"web":     (*Model).webMenu,
 	"keylock": (*Model).toggleLock,
 	"full":    func(m *Model) tea.Cmd { return m.quietly("_full", m.opts.ID) },
+	"colors":  (*Model).colorsMenu,
 	"theme":   (*Model).themeMenu,
 	"keys":    (*Model).keysHelp,
 	"quit":    func(*Model) tea.Cmd { return tea.Quit },

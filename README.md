@@ -439,6 +439,7 @@ Set these in your shell, for example in `~/.zshenv`:
 | `IROOST_SPLASH` | `1` | `0` skips the opening animation |
 | `IROOST_SPLASH_SECONDS` | `5` | how long the animation lasts |
 | `IROOST_PANEL` | `1` | `0` stops iroost opening with Ghostty |
+| `IROOST_COLORS` | `terminal` | the panel's colors. `terminal` draws with your terminal's own theme (Ghostty's `theme =`), light or dark, and changes with it; or a theme of its own, with its background: `tokyo-night`, `tokyo-night-day`, `monokai`, `monokai-pro`, `monokai-light`, `catppuccin-mocha`, `catppuccin-latte`, `gruvbox-dark`, `gruvbox-light`, `nord`, `dracula`. Set, it wins over the footer's `🎨 color theme` menu, which keeps its choice in `~/.config/iroost/colors` |
 | `IROOST_MOTION` | on | `off` stills the status glyphs and the mascots |
 | `IROOST_MASCOT_THEME` | pokemon | the theme new sessions get: `birds`, `cats`, `space`, `plants`, `weather`, `monsters`, `ocean`, a pack of your own from `~/.config/iroost/mascots/` ([docs/pokemon.md](docs/pokemon.md)) or `pokemon`. `p` changes one session |
 | `IROOST_POINTER` | off | `on` asks the terminal for the pointer's every move (Ghostty, kitty, iTerm2 and most others report it): a mascot perks up under the pointer |
@@ -476,6 +477,7 @@ cmd/iroost/                     the program: it finds the command; help.txt is `
 internal/                       one package per part:
   layout                        open, the viewer, the tmux layout and the Ghostty split, close
   panel, render, panelcmd       the list (Bubble Tea): the model, its menus and prompts; rows, frames, overlays
+  theme                         the panel's color themes: the terminal's own by default, or Tokyo Night, Monokai...
   session, profilecmd, profile  start, run, attach; `iroost profile`; the profile files and layout.conf
   setup, doctor, check          the guided setup, the doctor, and the shape of one check with its fix
   remote, gateway               `iroost remote`, and its login gateway (`iroost remote serve`, standard library only)

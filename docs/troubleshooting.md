@@ -473,6 +473,18 @@ key, click or turn of the wheel.
 
 **Fix:** `export IROOST_MOTION=off` in `~/.zshenv`, and open the panel again.
 
+### The panel's colors are hard to read, or do not match my terminal's theme
+
+By default the panel draws with your terminal's own sixteen colors, so it changes with Ghostty's `theme =` (light
+or dark). Its highlighted row is tinted from the terminal's background; a terminal that does not say what its
+background is gets the highlight in reverse video instead.
+
+**Fix:** pick a theme of its own: **[≡ menu] → 🎨 color theme** (Tokyo Night, Monokai, Catppuccin, Gruvbox, Nord,
+Dracula, light and dark). It changes at once and is kept in `~/.config/iroost/colors`. To go back, pick
+**Terminal's own**. If the menu says `IROOST_COLORS=...` wins, change or remove that line in `~/.zshenv`. A named
+theme paints the panel's own background (OSC 11): if it stays your terminal's, check `tmux -V` and update tmux
+(tested with 3.8).
+
 ### Clicks do nothing at all
 
 **Fix:** make sure your terminal sends mouse events to programs (in most terminals this is on by default; in

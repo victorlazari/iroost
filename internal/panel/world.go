@@ -60,7 +60,7 @@ type World interface {
 }
 
 // Hands is what a menu's action does outside the panel. Like World's, its methods may block and are called from
-// commands, except Mode, Browser, Theme and Edit, which only read what the panel was started with.
+// commands, except Mode, Browser, Theme, Colors and Edit, which only read what the panel was started with.
 type Hands interface {
 	Mode() string  // how the panel and the viewer are laid out: ghostty or tmux
 	Browser() bool // this panel is a browser's (iroost remote)
@@ -86,6 +86,9 @@ type Hands interface {
 	SetLocked(locked bool)
 	Theme() Theme
 	SetTheme(mode string)
+	// Colors is the color theme; SetColors keeps the menu's choice.
+	Colors() Colors
+	SetColors(name string)
 	Remote() Remote
 	// Pets gives every session of rows its Pokémon. fresh: the rows are a refresh's, so the browser strip's file is
 	// written and missing art is cut.

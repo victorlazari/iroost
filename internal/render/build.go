@@ -16,6 +16,7 @@ import (
 	"github.com/victorlazari/iroost/internal/pokemon"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
+	"github.com/victorlazari/iroost/internal/theme"
 )
 
 // Style is how a span of text is drawn.
@@ -553,7 +554,7 @@ func (l List) Print(prsOnly bool) string {
 		}
 		first = false
 		for _, ln := range it.Lines {
-			b.WriteString(spans(ln, "") + "\n")
+			b.WriteString(spans(theme.Terminal, ln, "") + "\n") // printed in a shell: its own colors
 		}
 	}
 	return b.String()
