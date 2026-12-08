@@ -193,7 +193,8 @@ func (m Model) View() tea.View {
 	}
 	v := tea.NewView(strings.Join(lines, "\n"))
 	// A named theme brings its own background and text; nil leaves the terminal's (and gives them back).
-	v.BackgroundColor, v.ForegroundColor = m.colors.Bg.RGBA(), m.colors.Fg.RGBA()
+	drawn := m.drawn()
+	v.BackgroundColor, v.ForegroundColor = drawn.Bg.RGBA(), drawn.Fg.RGBA()
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	if m.opts.Pointer {

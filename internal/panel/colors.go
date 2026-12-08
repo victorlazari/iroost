@@ -35,8 +35,19 @@ func pick(name string) theme.Theme {
 	return theme.Terminal
 }
 
-// palette is the theme drawn now: the chosen one, its highlight tinted from the terminal's background when known.
-func (m Model) palette() theme.Theme { return m.colors.On(m.termBg) }
+// drawn is the theme drawn now: the one highlighted in the color theme menu while it is open (a preview: esc
+// leaves it), else the chosen one.
+func (m Model) drawn() theme.Theme {
+	if ov := m.ov; ov != nil && ov.themes && ov.Selected < len(ov.Choices) {
+		if t, ok := theme.Named(ov.Choices[ov.Selected].ID); ok {
+			return t
+		}
+	}
+	return m.colors
+}
+
+// palette is the theme drawn now, its highlight tinted from the terminal's background when known.
+func (m Model) palette() theme.Theme { return m.drawn().On(m.termBg) }
 
 // background keeps the terminal's background. Under a named theme the answer is that theme's own: it is left.
 func (m *Model) background(c color.Color) {
@@ -72,12 +83,21 @@ func (m *Model) colorsMenu() tea.Cmd {
 		}
 		choices = append(choices, render.Choice{ID: t.Name, Line: render.Line{mark, {Text: t.Title}}})
 	}
-	m.menu(title, append(choices, cancelChoice), func(m *Model, name string) tea.Cmd {
-		if name == "cancel" {
+	width := m.width
+	m.open(overlay{Overlay: render.Overlay{Title: []string{" " + title, " ↑ ↓ previews · enter keeps · esc goes back"},
+		Choices: append(choices, cancelChoice)}, themes: true,
+		preview: func(id string, _ int) []string {
+			if t, ok := theme.Named(id); ok {
+				return render.Sample(t, width)
+			}
 			return nil
-		}
-		w := m.world
-		return tea.Sequence(func() tea.Msg { w.SetColors(name); return nil }, func() tea.Msg { return colorsMsg(w.Colors()) })
-	})
+		},
+		done: func(m *Model, name string) tea.Cmd {
+			if name == "cancel" {
+				return nil
+			}
+			w := m.world
+			return tea.Sequence(func() tea.Msg { w.SetColors(name); return nil }, func() tea.Msg { return colorsMsg(w.Colors()) })
+		}})
 	return nil
 }
