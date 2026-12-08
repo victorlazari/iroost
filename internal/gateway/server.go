@@ -39,6 +39,7 @@ type server struct {
 	pwHash   [32]byte
 	log      *log.Logger
 	proxy    *httputil.ReverseProxy
+	who      WhoIs // with --tsnet: the connection says who the caller is; nil behind tailscale serve, which sets the header
 
 	audit *auditLog        // nil without --audit
 	now   func() time.Time // tests move it
@@ -142,6 +143,9 @@ func (s *server) underBase(p string) bool {
 
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	setSecurityHeaders(w.Header())
+	if s.who != nil && !s.verify(w, r) {
+		return
+	}
 	if s.stripped {
 		// Only serve reaches the 0600 socket, and it strips the mount path: put it back. "/../x" becomes
 		// "/UUID/../x", which underBase refuses.
