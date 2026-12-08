@@ -10,14 +10,14 @@ import (
 	"tailscale.com/tsnet"
 )
 
-// tsnetNode is Tailnet on tailscale.com/tsnet: the gateway is a node of its own, ephemeral (it leaves the tailnet when
-// it stops), and its connections come from the tailnet, so WhoIs knows each caller. A first start needs the node
-// signed in: TS_AUTHKEY in the environment (tsnet reads it), else the login link goes to the log; the node's key is
-// kept in dir afterwards.
+// tsnetNode is Tailnet on tailscale.com/tsnet: the gateway is a node of its own, and its connections come from the
+// tailnet, so WhoIs knows each caller. A first start needs the node signed in: TS_AUTHKEY in the environment (tsnet
+// reads it), else the login link goes to the log; the node's key is kept in dir afterwards. The node is not
+// ephemeral: it shows in the admin console (offline) between remotes, and keeps its name and key.
 type tsnetNode struct{ srv *tsnet.Server }
 
 func newTSNet(dir, name string, logf func(string, ...any)) Tailnet {
-	return &tsnetNode{srv: &tsnet.Server{Dir: dir, Hostname: name, Ephemeral: true, Logf: func(string, ...any) {}, UserLogf: logf}}
+	return &tsnetNode{srv: &tsnet.Server{Dir: dir, Hostname: name, Logf: func(string, ...any) {}, UserLogf: logf}}
 }
 
 func (n *tsnetNode) Listen(ctx context.Context) (net.Listener, WhoIs, string, error) {

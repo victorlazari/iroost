@@ -45,7 +45,15 @@ func (r *report) missing(hint, format string, a ...any) {
 func checks(s *system, version func(program string) string) []check.Result {
 	_, conf := os.Stat(s.e.Paths.Config + "/remote.conf")
 	r := &report{setUp: conf == nil || s.exists("session")}
-	s.checkTailscale(r)
+	serve := s.e.Getenv("IROOST_REMOTE_LISTENER") == "serve"
+	if rs, ok := s.load(); ok && rs["listener"] != "tsnet" {
+		serve = true // a remote that is on was started the older way
+	}
+	if serve {
+		s.checkTailscale(r)
+	} else {
+		s.checkNode(r)
+	}
 	if s.has("ttyd") {
 		words := append(strings.Fields(version("ttyd")), "", "", "")
 		r.ok("%s", strings.TrimSpace("ttyd "+strings.TrimSuffix(words[2], "-unknown")))
@@ -54,12 +62,29 @@ func checks(s *system, version func(program string) string) []check.Result {
 	} else {
 		r.missing("apt install ttyd (or your distribution's ttyd package)", "no ttyd")
 	}
-	if s.goos != "darwin" && s.tsOK() {
+	if serve && s.goos != "darwin" && s.tsOK() {
 		s.checkOperator(r)
 	}
 	s.checkSettings(r)
 	s.checkState(r)
 	return r.lines
+}
+
+// checkNode: the gateway is a node of its own on the tailnet (the default): its state folder holds the node's key, so
+// it must be private, and a first start needs the node signed in. Nothing of this machine's own Tailscale is needed,
+// and no Funnel can publish it.
+func (s *system) checkNode(r *report) {
+	r.ok("listener: its own tailnet node (who signs in comes from the connection, WhoIs)")
+	dir := s.file("node")
+	fi, err := os.Stat(dir)
+	switch {
+	case err != nil:
+		r.info("the node is not signed in yet: the first iroost remote on needs TS_AUTHKEY (a Tailscale auth key) in its environment, or the login link it prints from %s", s.file("remote.log"))
+	case fi.Mode().Perm()&0o077 != 0:
+		r.add(check.Problem, "chmod 700 "+dir, "the node's folder %s is %04o: it holds the node's key", dir, fi.Mode().Perm())
+	default:
+		r.ok("the node's key is kept in %s", dir)
+	}
 }
 
 func (s *system) checkTailscale(r *report) {

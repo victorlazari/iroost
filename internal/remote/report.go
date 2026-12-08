@@ -40,8 +40,12 @@ func statusText(rs session, lines []string, now time.Time, browsers int, ttyd bo
 	if rs["port"] != "" {
 		where = "127.0.0.1:" + rs["port"]
 	}
-	p("  gateway:  pid %s, %s", rs["gwpid"], where)
-	p("  serve:    pid %s (the path ends with it; it ends with the gateway)", rs["servepid"])
+	if rs["listener"] == "tsnet" {
+		p("  gateway:  pid %s, its own tailnet node %s (who signs in comes from the connection)", rs["gwpid"], rs["host"])
+	} else {
+		p("  gateway:  pid %s, %s", rs["gwpid"], where)
+		p("  serve:    pid %s (the path ends with it; it ends with the gateway)", rs["servepid"])
+	}
 	if ttyd {
 		p("  ttyd:     pid %s, %d browser(s) connected", rs["ttydpid"], browsers)
 	} else {
