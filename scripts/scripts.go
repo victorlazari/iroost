@@ -59,6 +59,10 @@ var (
 	// Origin prints the Git remote of folder $1.
 	//go:embed origin.sh
 	Origin string
+	// PaneTheme colors the panes of sessions $3... with a theme: style $1 and palette $2 (theme.Theme.Pane), or
+	// gives them the terminal's own colors back with "-" "-".
+	//go:embed pane-theme.sh
+	PaneTheme string
 )
 
 // Keys is the panel's key legend: `iroost keys` prints the same file.

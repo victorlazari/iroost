@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"math"
 	"strconv"
+	"strings"
 )
 
 // Color is a color of the terminal's palette (0-15), an exact one, or none: the zero Color leaves the terminal's own.
@@ -78,6 +79,9 @@ type Theme struct {
 	Selection Color
 	// Rule is the lines between the sections; Track is the music bar's part still to play.
 	Rule, Track Color
+	// Palette is the sixteen terminal colors a session's pane gets, so what runs there (Claude Code with an ANSI
+	// theme) draws in the theme too. None: the terminal's own.
+	Palette [16]Color
 }
 
 // Terminal is the terminal's own colors: the default.
@@ -86,8 +90,43 @@ var Terminal = Theme{Name: "terminal", Title: "Terminal's own (follows Ghostty's
 
 // named builds a theme with every color exact, in the order of Theme's fields.
 func named(name, title, fg, bg, dim, cyan, yellow, green, red, white, selection, rule string) Theme {
-	return Theme{Name: name, Title: title, Fg: Hex(fg), Bg: Hex(bg), Dim: Hex(dim), Cyan: Hex(cyan), Yellow: Hex(yellow),
+	t := Theme{Name: name, Title: title, Fg: Hex(fg), Bg: Hex(bg), Dim: Hex(dim), Cyan: Hex(cyan), Yellow: Hex(yellow),
 		Green: Hex(green), Red: Hex(red), White: Hex(white), Selection: Hex(selection), Rule: Hex(rule), Track: Hex(rule)}
+	for i, c := range palettes[name] {
+		t.Palette[i] = Hex(c)
+	}
+	return t
+}
+
+// palettes are the themes' sixteen terminal colors, from their official terminal ports (as Ghostty ships them).
+var palettes = map[string][16]string{
+	"tokyo-night":      {"#15161e", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#a9b1d6", "#414868", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff", "#c0caf5"},
+	"tokyo-night-day":  {"#e9e9ed", "#f52a65", "#587539", "#8c6c3e", "#2e7de9", "#9854f1", "#007197", "#6172b0", "#a1a6c5", "#f52a65", "#587539", "#8c6c3e", "#2e7de9", "#9854f1", "#007197", "#3760bf"},
+	"monokai":          {"#272822", "#f92672", "#a6e22e", "#e6db74", "#fd971f", "#ae81ff", "#66d9ef", "#fdfff1", "#6e7066", "#f92672", "#a6e22e", "#e6db74", "#fd971f", "#ae81ff", "#66d9ef", "#fdfff1"},
+	"monokai-pro":      {"#2d2a2e", "#ff6188", "#a9dc76", "#ffd866", "#fc9867", "#ab9df2", "#78dce8", "#fcfcfa", "#727072", "#ff6188", "#a9dc76", "#ffd866", "#fc9867", "#ab9df2", "#78dce8", "#fcfcfa"},
+	"monokai-light":    {"#faf4f2", "#e14775", "#269d69", "#cc7a0a", "#e16032", "#7058be", "#1c8ca8", "#29242a", "#a59fa0", "#e14775", "#269d69", "#cc7a0a", "#e16032", "#7058be", "#1c8ca8", "#29242a"},
+	"catppuccin-mocha": {"#45475a", "#f38ba8", "#a6e3a1", "#f9e2af", "#89b4fa", "#f5c2e7", "#94e2d5", "#bac2de", "#585b70", "#f7aec2", "#c2ecbf", "#fcd682", "#aeccfc", "#f398da", "#b1eae1", "#a6adc8"},
+	"catppuccin-latte": {"#bcc0cc", "#d20f39", "#40a02b", "#df8e1d", "#1e66f5", "#ea76cb", "#179299", "#5c5f77", "#acb0be", "#e7103f", "#46b02f", "#e49931", "#3878f6", "#ef95d7", "#19a1a8", "#6c6f85"},
+	"gruvbox-dark":     {"#282828", "#cc241d", "#98971a", "#d79921", "#458588", "#b16286", "#689d6a", "#a89984", "#928374", "#fb4934", "#b8bb26", "#fabd2f", "#83a598", "#d3869b", "#8ec07c", "#ebdbb2"},
+	"gruvbox-light":    {"#fbf1c7", "#cc241d", "#98971a", "#d79921", "#458588", "#b16286", "#689d6a", "#7c6f64", "#928374", "#9d0006", "#79740e", "#b57614", "#076678", "#8f3f71", "#427b58", "#3c3836"},
+	"nord":             {"#3b4252", "#bf616a", "#a3be8c", "#ebcb8b", "#81a1c1", "#b48ead", "#88c0d0", "#e5e9f0", "#596377", "#bf616a", "#a3be8c", "#ebcb8b", "#81a1c1", "#b48ead", "#8fbcbb", "#eceff4"},
+	"dracula":          {"#21222c", "#ff5555", "#50fa7b", "#f1fa8c", "#bd93f9", "#ff79c6", "#8be9fd", "#f8f8f2", "#6272a4", "#ff6e6e", "#69ff94", "#ffffa5", "#d6acff", "#ff92df", "#a4ffff", "#ffffff"},
+}
+
+// hex is the exact color as #rrggbb.
+func (c Color) hex() string { return fmt.Sprintf("#%02x%02x%02x", c.r, c.g, c.b) }
+
+// Pane is what tmux is told for a session's pane: its style (background and text) and its sixteen colors, separated
+// by spaces. The terminal's own theme is "-" for both: the pane gets the terminal's colors back.
+func (t Theme) Pane() (style, palette string) {
+	if t.Bg.IsZero() {
+		return "-", "-"
+	}
+	colors := make([]string, len(t.Palette))
+	for i, c := range t.Palette {
+		colors[i] = c.hex()
+	}
+	return "bg=" + t.Bg.hex() + ",fg=" + t.Fg.hex(), strings.Join(colors, " ")
 }
 
 // All are the themes, the default first.
