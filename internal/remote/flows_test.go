@@ -40,7 +40,7 @@ type world struct {
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	dir := t.TempDir()
-	w := &world{procs: map[int]string{}, deaf: map[int]bool{}, routes: "{}", clock: at("10:00:00"), env: map[string]string{"USER": "ana"},
+	w := &world{procs: map[int]string{}, deaf: map[int]bool{}, routes: "{}", clock: at("10:00:00"), env: map[string]string{"USER": "ana", "IROOST_REMOTE_LISTENER": "serve"},
 		status: `{"BackendState":"Running","CertDomains":["m.ts.net"],"Self":{"DNSName":"m.ts.net.","UserID":1},"User":{"1":{"LoginName":"ana@x.com"}}}`}
 	e := &cli.Env{Stdout: &w.out, Stderr: &w.errs, Stdin: strings.NewReader(""), Getenv: func(k string) string { return w.env[k] },
 		Paths: profile.Paths{Config: filepath.Join(dir, "config"), State: filepath.Join(dir, "state")}, Self: "/x/iroost"}

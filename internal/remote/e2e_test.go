@@ -85,6 +85,7 @@ func newInstall(t *testing.T) *install {
 	must(t, os.WriteFile(bin+"/tmux", []byte("#!/bin/sh\nexit 1\n"), 0o755))
 	must(t, os.WriteFile(dir+"/status.json", []byte(`{"BackendState":"Running","CertDomains":["m.ts.net"],"Self":{"DNSName":"m.ts.net.","UserID":1},"User":{"1":{"LoginName":"ana@x.com"}}}`), 0o644))
 	i := &install{t: t, dir: dir, env: []string{"HOME=" + dir, "PATH=" + bin + ":/usr/bin:/bin", "FAKE_DIR=" + dir, "IROOST_TAILSCALE=" + bin + "/tailscale",
+		"IROOST_REMOTE_LISTENER=serve", // the real gateway here must never join a real tailnet: tsnet is tested with a fake one
 		"IROOST_TMUX_SOCKET=iroost-p3-remote-" + strconv.Itoa(os.Getpid()), "TZ=UTC"}}
 	t.Cleanup(func() {
 		i.run("", "off")

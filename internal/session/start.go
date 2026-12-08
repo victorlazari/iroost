@@ -40,7 +40,7 @@ func startCommand(p profile.Profile, model, name string, args []string, prompt s
 		return keep("agy", ag+first("--prompt-interactive"), ag+" --continue"), "agy"
 	}
 	claude := quote(p.Claude) + " --model " + model + " --dangerously-skip-permissions --effort medium --remote-control " +
-		quote(name)
+		quote(name) + claudeHooks
 	return keep("Claude", claude+first(), claude+with(args...)+" --continue"), "claude"
 }
 

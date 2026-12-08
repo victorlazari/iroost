@@ -36,6 +36,7 @@ type config struct {
 	lockFor                time.Duration // 0: the default (15 min)
 	idle                   time.Duration // --idle; 0 (tests): the default (30 min)
 	state                  string        // --state: the panel's state directory, for the Pokémon strip (none when empty)
+	tsnetDir, tsnetName    string        // --tsnet, --tsnet-name: serve as a node of its own on the tailnet (tailnet.go)
 }
 
 // errUsage marks a bad command line: exit 2.
@@ -46,7 +47,9 @@ func parseFlags(args []string, stderr io.Writer) (config, error) {
 	var allow string
 	fs := flag.NewFlagSet("iroost-remote-gw", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	fs.StringVar(&c.listen, "listen", "", "Unix socket, or loopback host:port (port 0 picks one), to serve on (required)")
+	fs.StringVar(&c.listen, "listen", "", "Unix socket, or loopback host:port (port 0 picks one), to serve on (required without --tsnet)")
+	fs.StringVar(&c.tsnetDir, "tsnet", "", "join the tailnet as a node of its own, keeping its state in this 0700 folder, and serve HTTPS there: the login comes from the connection (WhoIs), never from a header")
+	fs.StringVar(&c.tsnetName, "tsnet-name", "iroost-remote", "the node's name on the tailnet, with --tsnet")
 	fs.StringVar(&c.upstream, "upstream", "", "ttyd's Unix socket (required)")
 	fs.StringVar(&c.base, "base", "", "path prefix, /UUID/ (required)")
 	fs.StringVar(&c.host, "host", "", "the published name, like m.tailnet.ts.net: Origin must be https://<it> (default: the Host header)")
@@ -67,10 +70,13 @@ func parseFlags(args []string, stderr io.Writer) (config, error) {
 	if fs.NArg() > 0 {
 		return bad("unexpected argument %q", fs.Arg(0))
 	}
-	if c.listen == "" || c.upstream == "" || c.base == "" || allow == "" {
-		return bad("--listen, --upstream, --base and --allow are required")
+	if (c.listen == "") == (c.tsnetDir == "") || c.upstream == "" || c.base == "" || allow == "" {
+		return bad("--upstream, --base, --allow and one of --listen or --tsnet are required")
 	}
-	if !strings.Contains(c.listen, "/") {
+	if c.tsnetDir != "" && (c.stripped || c.host != "") {
+		return bad("--tsnet takes neither --stripped nor --host: the node knows its own name")
+	}
+	if c.listen != "" && !strings.Contains(c.listen, "/") {
 		host, _, err := net.SplitHostPort(c.listen)
 		if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
 			return bad("--listen must be a Unix socket path or a loopback IP:port, got %q", c.listen)
@@ -219,8 +225,22 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	if err := checkSocketDir(c.upstream); err != nil {
 		return fail(fmt.Errorf("upstream: %w", err))
 	}
-	l, err := listen(c.listen)
-	if err != nil {
+	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
+	defer stop()
+	var l net.Listener
+	var who WhoIs
+	var node string // the tailnet node's name, with --tsnet
+	if c.tsnetDir != "" {
+		if err := checkStateDir(c.tsnetDir); err != nil {
+			return fail(fmt.Errorf("tsnet: %w", err))
+		}
+		tn := newTailnet(c, logger.Printf)
+		defer tn.Close()
+		if l, who, node, err = tn.Listen(ctx); err != nil {
+			return fail(fmt.Errorf("tailnet: %w", err))
+		}
+		c.host = node // Origin must be https://<node name>
+	} else if l, err = listen(c.listen); err != nil {
 		return fail(err)
 	}
 	tcp := l.Addr().Network() == "tcp"
@@ -228,6 +248,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		defer os.Remove(c.listen)
 	}
 	gw := newServer(c, sum, logger)
+	gw.who = who
 	gw.audit = audit
 	// Every exit path, after the server stopped: Shutdown and Close leave hijacked WebSockets open.
 	defer gw.closeAll()
@@ -236,8 +257,6 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		ReadHeaderTimeout: 10 * time.Second,
 		ErrorLog:          logger,
 	}
-	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM, syscall.SIGINT)
-	defer stop()
 	// --ttl on the wall clock, checked every 30 s (and at the deadline): a machine that slept past it stops on waking.
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -267,7 +286,9 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return 0
 	}
 	audit.event("start", "ttl", c.ttl.String(), "idle", gw.idle.String())
-	if tcp {
+	if node != "" {
+		fmt.Fprintln(stdout, "ready tsnet", node) // the tailnet name the browser opens
+	} else if tcp {
 		fmt.Fprintln(stdout, "ready", l.Addr()) // the port, when --listen asked for 0
 	} else {
 		fmt.Fprintln(stdout, "ready")

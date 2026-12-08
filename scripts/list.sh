@@ -7,7 +7,7 @@
   # No server running: no sessions, a fresh answer. A server that cannot be asked (its socket refuses this user, no
   # tmux at all) is a failure: the scan fails, so the profile keeps its last rows, stale, and no session counts as
   # ended. tmux says "error connecting to SOCKET (why)" for a missing socket and a refused one alike: the why tells.
-  if ! tl=$(tmux list-sessions -F "#{session_name}|#{session_attached}|#{session_activity}|#{@rc_url}|#{@iroost_model}|#{pane_current_path}|#{@iroost_agent}|#{pane_title}" 2>&1); then
+  if ! tl=$(tmux list-sessions -F "#{session_name}|#{session_attached}|#{session_activity}|#{@rc_url}|#{@iroost_model}|#{pane_current_path}|#{@iroost_agent}|#{@iroost_state}|#{pane_title}" 2>&1); then
     case $tl in
       "no server running on "*|"error connecting to "*"(No such file or directory)") tl= ;;
       *) exit 1 ;;
@@ -15,7 +15,7 @@
   fi
   [ -n "$tl" ] || exit 0
   printf "%s\n" "$tl" |
-  while IFS="|" read -r name att act url model dir agent title; do
+  while IFS="|" read -r name att act url model dir agent hook title; do
     if [ -n "$only" ]; then case $dir in "$only"|"$only"/*) ;; *) continue ;; esac; fi
     # A plain terminal's screen is never read: capturing it is the scan's cost per session.
     full= screen=
@@ -47,6 +47,11 @@
       if printf "%s" "$screen" | grep -q "esc to interrupt"; then st=work
       elif printf "%s" "$screen" | grep -qE "Enter to select|Do you want to|Would you like to proceed|Claude exited"; then st=wait
       else st=idle; fi
+      # Claude Code's hooks keep @iroost_state (iroost starts it with them): their wait and idle win over the screen. A
+      # work state the screen confirms, since Esc interrupts Claude without a Stop hook. Older sessions have none.
+      case $hook in wait|idle) st=$hook ;; esac
+      # Its exit is on screen only (no hook runs when the process is gone).
+      printf "%s" "$screen" | grep -q "Claude exited" && st=wait
       # The newest link on screen wins: a resumed conversation gets a new one.
       new=$(printf "%s" "$full" | grep -o "https://claude.ai/code/session_[A-Za-z0-9]*" | tail -1)
       if [ -n "$new" ] && [ "$new" != "$url" ]; then url=$new; tmux set-option -t "=$name:" @rc_url "$url"; fi

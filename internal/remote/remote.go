@@ -93,7 +93,9 @@ func (s *system) off(rs session) error {
 			}
 		}
 		s.browsers(u, true)
-		gone = s.unpublish(u)
+		if rs["listener"] != "tsnet" { // a node of its own leaves the tailnet with its gateway: nothing is published
+			gone = s.unpublish(u)
+		}
 	}
 	s.clean()
 	if gone != no {
@@ -243,8 +245,19 @@ func (s *system) alreadyOn() error {
 	return nil
 }
 
-// tailnet asks Tailscale who this machine is; it fails unless the remote could be published now.
-func (s *system) tailnet() (tailnet, error) {
+// tailnet asks Tailscale who this machine is; it fails unless the remote could be published now. With the gateway as
+// a node of its own (the default) nothing of this machine's Tailscale is needed: its login only suggests who to allow.
+func (s *system) tailnet(serve bool) (tailnet, error) {
+	if !serve {
+		if !s.has("ttyd") {
+			return tailnet{}, errors.New("remote needs ttyd: brew install ttyd (Linux: apt install ttyd, or github.com/tsl0922/ttyd)")
+		}
+		if !s.tsOK() {
+			return tailnet{}, nil
+		}
+		out, _ := s.ts("status", "--json")
+		return tsInfo(out), nil
+	}
 	if !s.tsOK() {
 		return tailnet{}, errors.New("remote needs Tailscale (tailscale.com/download)")
 	}
@@ -291,7 +304,16 @@ func onSettings(args []string, getenv func(string) string) (o onOptions, err err
 	if o.secs, err = seconds(o.ttl, o.from); err != nil {
 		return o, err
 	}
-	_, err = seconds(o.idle, "IROOST_REMOTE_IDLE")
+	if _, err = seconds(o.idle, "IROOST_REMOTE_IDLE"); err != nil {
+		return o, err
+	}
+	switch v := getenv("IROOST_REMOTE_LISTENER"); v {
+	case "", "tsnet":
+	case "serve":
+		o.serve = true
+	default:
+		err = fmt.Errorf("IROOST_REMOTE_LISTENER must be tsnet or serve (got %s)", v)
+	}
 	return o, err
 }
 
@@ -323,7 +345,7 @@ func (s *system) on(args []string) error {
 		return err
 	}
 	// Tailscale first: nothing starts unless it can publish.
-	t, err := s.tailnet()
+	t, err := s.tailnet(o.serve)
 	if err != nil {
 		return err
 	}
@@ -340,6 +362,9 @@ func (s *system) on(args []string) error {
 	u, pw, now := newUUID(), password(o.pwLen), s.now().Unix()
 	rs := session{"uuid": u, "url": "https://" + t.host + "/" + u + "/", "password": pw, "allow": o.allow, "started": itoa(now),
 		"expires": itoa(now + int64(o.secs)), "host": t.host, "idle": o.idle, "auditpos": itoa(pos)}
+	if !o.serve { // the gateway is a node of its own: its name, and so the URL, are known once it has joined
+		rs["listener"], rs["url"], rs["host"] = "tsnet", "", ""
+	}
 	s.save(rs)
 	if rs["ttydpid"], err = s.startTtyd(u); err == nil {
 		s.save(rs)
@@ -393,18 +418,24 @@ func ttydArgv(rdir, u, self string) []string {
 // listens on 127.0.0.1 there: any local user or process can reach that port and claim any login, so only the
 // password protects it there (docs/remote.md).
 func gatewayArgv(self, goos, rdir, state string, rs session, ttl string) []string {
-	listen := []string{"--listen", rdir + "/gw.sock", "--stripped"}
+	listen := []string{"--listen", rdir + "/gw.sock", "--stripped", "--host", rs["host"]}
 	if goos == "darwin" {
-		listen = []string{"--listen", "127.0.0.1:0"}
+		listen = []string{"--listen", "127.0.0.1:0", "--host", rs["host"]}
+	}
+	if rs["listener"] == "tsnet" { // its own node on the tailnet: WhoIs says who calls, and the node knows its name
+		listen = []string{"--tsnet", rdir + "/node"}
 	}
 	argv := append([]string{self, "remote", "serve"}, listen...)
-	return append(argv, "--host", rs["host"], "--upstream", rdir+"/ttyd.sock", "--base", "/"+rs["uuid"]+"/", "--allow", rs["allow"],
+	return append(argv, "--upstream", rdir+"/ttyd.sock", "--base", "/"+rs["uuid"]+"/", "--allow", rs["allow"],
 		"--ttl", ttl, "--log", rdir+"/remote.log", "--audit", rdir+"/audit.log", "--idle", rs["idle"], "--state", state)
 }
 
 // wait asks done up to 50 times, 0.1 s apart.
-func (s *system) wait(done func() bool) bool {
-	for i := 0; i < 50; i++ {
+func (s *system) wait(done func() bool) bool { return s.waitN(50, done) }
+
+// waitN asks done up to n times, 0.1 s apart.
+func (s *system) waitN(n int, done func() bool) bool {
+	for i := 0; i < n; i++ {
 		if done() {
 			return true
 		}
@@ -420,6 +451,12 @@ func atoi(s string) int {
 
 var readyTCP = regexp.MustCompile(`^ready 127\.0\.0\.1:([0-9]+)$`)
 
+// readyTsnet is the ready line of a gateway that joined the tailnet: the node's name.
+var readyTsnet = regexp.MustCompile(`^ready tsnet ([A-Za-z0-9.-]+)$`)
+
+// joinSeconds is how long the gateway gets to join the tailnet (a first start waits for the node to be signed in).
+const joinSeconds = 60
+
 // startAll starts the gateway, its keeper (which publishes it with serve) and the watcher for rs (ttyd already
 // runs), and fills in gwpid, port, servepid and watchpid. It fails with the reason, leaving what it started for the
 // caller's off. Shared by on and rotate.
@@ -433,18 +470,34 @@ func (s *system) startAll(rs session, ttl string) error {
 	}
 	rs["gwpid"] = strconv.Itoa(gw)
 	out := ""
-	s.wait(func() bool { out = s.read("gw.out"); return strings.HasPrefix(out, "ready") || !s.alive(gw) })
+	tsnet := rs["listener"] == "tsnet"
+	patience := 50
+	if tsnet {
+		patience = joinSeconds * 10
+	}
+	s.waitN(patience, func() bool { out = s.read("gw.out"); return strings.HasPrefix(out, "ready") || !s.alive(gw) })
 	if m := readyTCP.FindStringSubmatch(out); m != nil {
 		rs["port"] = m[1]
+	}
+	if m := readyTsnet.FindStringSubmatch(out); m != nil {
+		rs["host"], rs["url"] = m[1], "https://"+m[1]+"/"+u+"/"
 	}
 	s.save(rs)
 	if !strings.HasPrefix(out, "ready") {
 		return fmt.Errorf("the gateway did not start: %s", strings.Join(append(tail(s.file("remote.log"), 3), tail(s.file("ttyd.log"), 3)...), " "))
 	}
+	if tsnet {
+		return s.startWatcher(rs)
+	}
 	if err = s.awaitRoute(rs); err != nil {
 		return err
 	}
-	// The watcher, a process of its own whose command line holds the UUID.
+	return s.startWatcher(rs)
+}
+
+// startWatcher starts the watcher, a process of its own whose command line holds the UUID.
+func (s *system) startWatcher(rs session) error {
+	u := rs["uuid"]
 	watch, err := s.start(process{argv: []string{s.e.Self, "remote", "watch", u}, log: s.file("remote.log")})
 	if err != nil {
 		return fmt.Errorf("the watcher did not start: %v", err)
@@ -497,6 +550,18 @@ func (s *system) startGateway(rs session, ttl string) (int, error) {
 	defer outW.Close()
 	fmt.Fprintln(pwW, rs["password"]) // a pipe holds a line: nothing waits for the gateway to read it
 	pwW.Close()
+	if rs["listener"] == "tsnet" { // nothing to publish: no keeper, and the gateway's ready line goes to a file
+		f, err := os.OpenFile(s.file("gw.out"), os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+		if err != nil {
+			return 0, err
+		}
+		defer f.Close()
+		gw, err := s.start(process{argv: gatewayArgv(s.e.Self, s.goos, s.rdir, s.e.Paths.State, rs, ttl), stdin: pwR, stdout: f, log: s.file("remote.log")})
+		if err != nil {
+			return 0, fmt.Errorf("the gateway did not start: %v", err)
+		}
+		return gw, nil
+	}
 	gw, err := s.start(process{argv: gatewayArgv(s.e.Self, s.goos, s.rdir, s.e.Paths.State, rs, ttl), stdin: pwR, stdout: outW, log: s.file("remote.log")})
 	if err != nil {
 		return 0, fmt.Errorf("the gateway did not start: %v", err)
@@ -608,10 +673,11 @@ func (w *watcher) alert() {
 // until watches while the gateway and serve run; true when it stopped because Funnel came on.
 func (w *watcher) until() (funnel bool) {
 	s, u := w.s, w.rs["uuid"]
-	for n := 1; s.ours(w.rs["gwpid"], "gw", u) && s.ours(w.rs["servepid"], "serve", u); n++ {
+	tsnet := w.rs["listener"] == "tsnet" // no serve to watch, and nothing a Funnel could publish
+	for n := 1; s.ours(w.rs["gwpid"], "gw", u) && (tsnet || s.ours(w.rs["servepid"], "serve", u)); n++ {
 		s.sleep(time.Second)
 		w.alert()
-		if n%10 == 0 && s.funnel(w.rs["host"]) != no {
+		if n%10 == 0 && !tsnet && s.funnel(w.rs["host"]) != no {
 			s.say("iroost: Funnel is on for %s:443 (or Tailscale cannot say): turning remote off", w.rs["host"])
 			return true
 		}
@@ -664,7 +730,9 @@ func (s *system) rotate([]string) error {
 	s.stop(rs["watchpid"], "watch", u)
 	s.stop(rs["gwpid"], "gw", u)
 	s.stop(rs["servepid"], "serve", u)
-	s.wait(func() bool { return s.published(u) == no })
+	if rs["listener"] != "tsnet" {
+		s.wait(func() bool { return s.published(u) == no })
+	}
 	s.browsers(u, true)
 	rs["password"] = password(n)
 	var size int64

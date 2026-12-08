@@ -29,15 +29,24 @@ machine's Tailscale login), and keeps the answer in `~/.config/iroost/remote.con
 
 ## What it needs
 
-- **Tailscale**, connected, with **HTTPS certificates** turned on for the tailnet (admin console → DNS → HTTPS
+By default the gateway joins your tailnet as a **node of its own** (`tailscale.com/tsnet`, see
+[Its own tailnet node](#its-own-tailnet-node)): this computer's Tailscale app is not needed, and neither is
+`tailscale serve`. The first time, that node must be signed in: put a Tailscale auth key in `TS_AUTHKEY` for
+`iroost remote on` (it is read by the node and never printed or saved by iroost), or run `remote on` and open the login
+link it writes to `~/.cache/iroost/remote/remote.log`. The node's key stays in `~/.cache/iroost/remote/node/` (0700),
+so later starts need nothing. HTTPS certificates must be on for the tailnet (admin console → DNS → HTTPS
+Certificates). `IROOST_REMOTE_LISTENER=serve` keeps the older way for one more release (everything below that
+mentions `tailscale serve`, Funnel and the operator permission is about it).
+
+- **Tailscale** (only with `IROOST_REMOTE_LISTENER=serve`), connected, with **HTTPS certificates** turned on for the tailnet (admin console → DNS → HTTPS
   Certificates). On macOS the app's CLI is used when `tailscale` is not on PATH. On Linux, `tailscale serve` needs
   root unless you ran `sudo tailscale set --operator=$USER` once.
 - **ttyd** (`brew install ttyd`, `apt install ttyd`), **Go** to build the gateway (once), **jq** and **openssl**.
   `./install.sh` installs jq and openssl, offers ttyd and Go (it asks first), and builds the gateway when Go is there;
   otherwise the first `remote on` builds it. Tailscale is never installed for you: it is a system VPN app.
 
-`iroost doctor` checks all of it in its "remote" section: Tailscale running, HTTPS certificates, Funnel off, ttyd,
-the gateway, on Linux the operator permission, the `IROOST_REMOTE_*` settings, and whether a remote is on. It only reads:
+`iroost doctor` checks all of it in its "remote" section: the node's state folder (private, key saved), or with
+`serve` Tailscale running, HTTPS certificates, Funnel off; ttyd, the gateway, on Linux the operator permission (`serve`), the `IROOST_REMOTE_*` settings, and whether a remote is on. It only reads:
 it never starts, stops or cleans anything. Its ✗ lines (and every message `remote` prints) are in
 [troubleshooting](troubleshooting.md#remote-panel-in-a-browser).
 
@@ -62,7 +71,30 @@ off`. Copies made there (this menu, and a row's "copy" items) go to that browser
 has not logged out or idled out yet, then the browsers open now. A browser closed without logging out stays signed in
 until its idle logout, and the list says so.
 
+## Its own tailnet node
+
+`iroost remote serve --tsnet DIR` (what `remote on` runs) makes the gateway a tailnet node that terminates TLS itself
+(`ListenTLS`, port 443, a certificate for its `*.ts.net` name). The URL is `https://iroost-remote.<tailnet>.ts.net/<uuid>/`
+(the name the node got, printed when it is ready). Because every connection comes from the tailnet to the node, the
+gateway asks Tailscale who is at the other end of **that connection** (`WhoIs` of its remote address) and uses the
+login of the answer:
+
+- Every `Tailscale-*` header a caller sends is dropped before anything reads the request; only the identity `WhoIs`
+  gives is used. A browser that claims `Tailscale-User-Login: you@example.com` gains nothing.
+- A lookup that fails, or finds no user (a tagged device), leaves no identity: the request is refused (403), whatever
+  the headers say. The error itself stays in the log, never in the answer.
+- A session cookie is bound to the login `WhoIs` gave when it signed in; another identity replaying it gets 401.
+- There is no `tailscale serve` route, so no Funnel to check and nothing to unpublish: the node leaves the tailnet when
+  the gateway ends (`--ttl`, a crash, `remote off`), and on macOS no loopback port is open for other local users.
+  The node stays listed (offline) in the admin console between remotes.
+
+`remote on` waits up to 60 seconds for the node to join (the first time, until it is signed in; see above). If it did
+not, it says what the gateway logged (the login link) and turns everything off.
+
 ## How it works
+
+(The diagram and steps 3 and 4 show the older `IROOST_REMOTE_LISTENER=serve` way; with the default, the gateway is the
+tailnet node and there is no `serve`.)
 
 ```text
 browser ──HTTPS (tailnet only)──▶ tailscale serve ──▶ iroost-remote-gw ──▶ ttyd ──▶ iroost open (one per browser)
@@ -114,7 +146,7 @@ Each request has to pass all of these, in order:
 | Tailnet only (`serve`, never `funnel`) | Anyone outside your tailnet: there is no public address. |
 | TLS (Tailscale's certificate for the `*.ts.net` name) and WireGuard underneath | Anyone on the path reading or changing traffic. |
 | A random path, a UUID v4 (122 random bits) | Guessing the address from inside the tailnet; anything else answers 404. |
-| The Tailscale identity (`Tailscale-User-Login`, set by `serve`) on the allowlist | Other people on the tailnet, and tagged devices (they carry no identity), on every request and WebSocket. |
+| The Tailscale identity on the allowlist: from `WhoIs` of the connection (headers the caller sends are dropped), or, with `serve`, the `Tailscale-User-Login` header it sets | Other people on the tailnet, and tagged devices (they carry no identity), on every request and WebSocket. |
 | The password: 16 characters by default (`IROOST_REMOTE_PWLEN`, 12 at least) from 56 look-alike-free characters, about 93 bits, made by `openssl rand` | Someone using an allowed person's unlocked device without knowing it. The gateway keeps only its SHA-256 and compares in constant time; it is never in a command line or the environment. |
 | A session cookie: 32 random bytes, `HttpOnly; Secure; SameSite=Strict; Path=/<uuid>/`, no `Expires` (ends with the browser, or earlier at the idle logout), bound to the login that signed in | Scripts reading it, sending it to another site, or another tailnet user replaying it. |
 | A lockout: 5 wrong passwords from one login lock that login out for 15 minutes; attempts while locked are refused unchecked (429) | Guessing the password from one allowed device. |
@@ -125,7 +157,7 @@ Each request has to pass all of these, in order:
 | An expiry (`--ttl` or `IROOST_REMOTE_TTL`, 8 hours by default), on the wall clock: a Mac that sleeps past it turns the remote off within 30 seconds of waking | A remote forgotten on. |
 
 What it does not protect against: anyone who can run programs as you on this computer (they can read the session
-file, password included); on macOS, any local user or process on this Mac, because they can reach the gateway's
+file, password included); with `IROOST_REMOTE_LISTENER=serve` on macOS, any local user or process on this Mac, because they can reach the gateway's
 loopback port, send any `Tailscale-User-Login` and `Origin`, and so bypass the e-mail allowlist and the Origin check
 (the password still protects it); and an allowed person who has the password: they get a full terminal as you, on
 every machine your profiles reach. Nor does it keep a connected browser's clipboard apart from the sessions it
@@ -184,7 +216,8 @@ turns the remote off rather than leave it half on ("rotate failed: …; remote i
 
 ## Turning it off
 
-`iroost remote off` (or **turn it off…** in the panel's `w` menu, on this computer) ends the watcher and `serve`, stops the gateway, ttyd and every browser's layout, then checks
+`iroost remote off` (or **turn it off…** in the panel's `w` menu, on this computer) ends the watcher (and `serve`, in
+the older mode), stops the gateway (the node leaves the tailnet with it), ttyd and every browser's layout, then checks
 with `tailscale serve status` that the path is gone (removing it with `serve ... off` if not), and deletes the sockets,
 the session file and the `.last` picks. It is safe to run twice. It signals a process only while its command line still holds this
 remote's UUID (the watcher runs as `iroost remote watch <uuid>`, the gateway with `--base /<uuid>/`, ttyd with

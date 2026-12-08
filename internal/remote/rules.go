@@ -323,6 +323,7 @@ type onOptions struct {
 	from             string // where ttl came from, for its error: --ttl or IROOST_REMOTE_TTL
 	secs             int    // ttl in seconds, for the expiry shown
 	pwLen            int
+	serve            bool // IROOST_REMOTE_LISTENER=serve: the older way, `tailscale serve` in front of the gateway
 }
 
 const onUsage = "usage: iroost remote on [--allow EMAIL[,EMAIL...]] [--ttl 8h] (or IROOST_REMOTE_TTL=8h; IROOST_REMOTE_IDLE=30m)"
