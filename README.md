@@ -440,6 +440,7 @@ Set these in your shell, for example in `~/.zshenv`:
 | `IROOST_SPLASH_SECONDS` | `5` | how long the animation lasts |
 | `IROOST_PANEL` | `1` | `0` stops iroost opening with Ghostty |
 | `IROOST_MOTION` | on | `off` stills the status glyphs and the mascots |
+| `IROOST_MASCOT_THEME` | pokemon | the theme new sessions get: `birds`, `cats`, `space`, `plants`, `weather`, `monsters`, `ocean`, a pack of your own from `~/.config/iroost/mascots/` ([docs/pokemon.md](docs/pokemon.md)) or `pokemon`. `p` changes one session |
 | `IROOST_POINTER` | off | `on` asks the terminal for the pointer's every move (Ghostty, kitty, iTerm2 and most others report it): a mascot perks up under the pointer |
 | `IROOST_CONFIG` | `~/.config/iroost` | where your profiles live |
 | `IROOST_REMOTE_TTL` | `8h` | how long iroost in a browser stays on (`remote on --ttl` wins over it): `8h`, `90m`, `1h30m` |

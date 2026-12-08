@@ -531,7 +531,7 @@ func PNG(g Grid) []byte {
 }
 
 // ImageID returns a unique 24-bit Kitty graphics image ID for a theme pack character and look slot (RenderOpts.Slot).
-// Bit 23 is set, which keeps every ID clear of Pokémon's (1..551): theme 6 bits, character 9 bits, slot 8 bits.
+// Bit 23 is set, which keeps every ID clear of Pokémon's (1..351): theme 6 bits, character 9 bits, slot 8 bits.
 // The three bytes are what a card's placeholder cells carry as their colour, so an ID never needs a fourth.
 func ImageID(themeIdx, charID, slot int) int {
 	return 0x800000 | (themeIdx&0x3F)<<17 | (charID&0x1FF)<<8 | slot&0xFF

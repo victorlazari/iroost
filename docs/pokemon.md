@@ -121,3 +121,25 @@ first list a panel ever sees is only noted. A mascot with no session on that bra
 
 The counts earn a badge, before the mood on the card (and drawn on the picture in the sprite theme): `★` at 10 pets or
 10 finished tasks, `♦` at 25 tasks, `♛` (the crown) at 50 tasks.
+
+## Your own pack
+
+A folder `~/.config/iroost/mascots/NAME/` with a `pack.json` adds a theme after the seven built in (a pack with a
+built-in `id` replaces that one and keeps its place). It shows in the `p` menu, the previews and the cards like the others;
+a folder that is not valid is left out.
+
+```json
+{"id": "blobs", "title": "Blobs", "reaction_name": "jiggles", "reaction_verb": "jiggles",
+ "templates": {"body": ["", "", "....pppppp", "....pppppp", "....ppeepp", "....pppppp"]},
+ "characters": [{"id": 1, "name": "Plain Blob", "species": "Blob", "body": "body",
+                 "palette": {"p": "#336699", "e": "#ffffff"}}]}
+```
+
+A template is up to 12 rows of up to 20 pixels, `.` empty and `p s a o e h w` the palette's colours (primary, secondary,
+accent, outline, eye, highlight, warm). A character stacks its `body`, `pattern` and `detail` templates; or give it
+`frames` for a state (`work`, `wait`, `idle`, ...): a list of 12x20 pixel pictures, shown in turn. Every state, the
+waiting cues, the badges and the default star reaction are drawn over it. Up to 511 characters a pack and 64 packs.
+
+The theme new sessions start with is `IROOST_MASCOT_THEME` (a pack's id, or `pokemon`), else the first line of
+`~/.config/iroost/mascot-theme`, else Pokémon. A session keeps what it was given, or what `p` chose, in
+`~/.cache/iroost/mascots/PROFILE/NAME.json`.
