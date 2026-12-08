@@ -89,36 +89,53 @@ func (m *Model) paint(profileName string, picked bool) tea.Cmd {
 	if !ok || (m.colors.Bg.IsZero() && !picked) {
 		return nil
 	}
+	names := m.unpainted(profileName)
+	if len(names) == 0 {
+		return nil
+	}
+	style, palette := m.colors.Pane()
+	w, t := m.world, m.colors.Name
+	return func() tea.Msg {
+		if _, err := w.Run(context.Background(), p, scripts.PaneTheme, append([]string{style, palette}, names...)...); err != nil {
+			return unpaintMsg{profile: profileName, theme: t, names: names}
+		}
+		return nil
+	}
+}
+
+// unpainted are the machine's sessions without the chosen theme, marked as having it: a run is on its way.
+func (m *Model) unpainted(profileName string) []string {
 	if m.painted == nil {
 		m.painted = map[string]string{}
 	}
 	t := m.colors.Name
 	var names []string
 	for _, r := range m.rows() {
+		if r.Profile != profileName {
+			continue
+		}
 		for _, s := range r.Sessions {
-			if key := r.Profile + "/" + s.Name; r.Profile == profileName && m.painted[key] != t {
+			if key := r.Profile + "/" + s.Name; m.painted[key] != t {
 				names, m.painted[key] = append(names, s.Name), t
 			}
 		}
 	}
-	if len(names) == 0 {
-		return nil
-	}
-	style, palette := m.colors.Pane()
-	w := m.world
-	return func() tea.Msg {
-		if _, err := w.Run(context.Background(), p, scripts.PaneTheme, append([]string{style, palette}, names...)...); err == nil {
-			return nil
+	return names
+}
+
+// unpaintMsg is a run that failed: its sessions wait for the machine's next scan, unless a newer theme took them.
+type unpaintMsg struct {
+	profile, theme string
+	names          []string
+}
+
+func (u unpaintMsg) on(m *Model) tea.Cmd {
+	for _, n := range u.names {
+		if key := u.profile + "/" + n; m.painted[key] == u.theme {
+			delete(m.painted, key)
 		}
-		return doMsg(func(m *Model) tea.Cmd {
-			for _, n := range names {
-				if key := profileName + "/" + n; m.painted[key] == t {
-					delete(m.painted, key)
-				}
-			}
-			return nil
-		})
 	}
+	return nil
 }
 
 // colorsMenu picks the panel's color theme, for good: it changes at once.
