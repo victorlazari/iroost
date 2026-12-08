@@ -63,3 +63,22 @@ func TestTheTerminalsHighlightIsReverseVideoUntilItsBackgroundIsKnown(t *testing
 		t.Fatalf("%q", f.Lines[3])
 	}
 }
+
+func TestSampleDrawsACardInTheTheme(t *testing.T) {
+	tn, _ := theme.Named("tokyo-night")
+	s := Sample(tn, 40)
+	if len(s) != 2 || ansi.StringWidth(s[0]) != 38 {
+		t.Fatalf("%q", s)
+	}
+	if !strings.HasPrefix(ansi.Strip(s[0]), "▌ daily  opus · 4m") || !strings.Contains(s[0], tn.Selection.BG()) {
+		t.Errorf("the card, highlighted: %q", s[0])
+	}
+	for _, c := range []string{tn.Green.FG(), "1;" + tn.Yellow.FG(), tn.Red.FG(), tn.Dim.FG()} {
+		if !strings.Contains(s[1], c) {
+			t.Errorf("no %s in %q", c, s[1])
+		}
+	}
+	if got := ansi.Strip(Sample(theme.Theme{}, 40)[1]); got != "  ✓ done  ❯ asks  ✕ ended  · idle" {
+		t.Errorf("the zero theme is the terminal's: %q", got)
+	}
+}
