@@ -8,6 +8,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
+	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
 )
@@ -58,6 +59,7 @@ type (
 	trackedMsg struct {
 		unread map[string]alert.Kind
 		ok     bool
+		events []mascots.Event // the tasks that ended, new to the mascot files
 	}
 	refreshMsg struct{ kind refreshKind }
 	spinMsg    struct{}
@@ -143,7 +145,11 @@ func (m *Model) startRefresh(kind refreshKind) tea.Cmd {
 	cmds := []tea.Cmd{func() tea.Msg { return loadedMsg{Loaded: w.Load(), last: w.LastShown()} }}
 	if m.opts.PRs {
 		// The pull requests come on their own: a slow GitHub never holds the sessions up.
-		cmds = append(cmds, func() tea.Msg { return prsMsg{w.PullRequests(context.Background(), kind == loud)} })
+		rows := m.rows()
+		cmds = append(cmds, func() tea.Msg {
+			l := w.PullRequests(context.Background(), kind == loud)
+			return prsMsg{l, w.Watch(l, rows)}
+		})
 	}
 	if kind != quiet && !r.spinning {
 		r.spinning, r.frame = true, 0
@@ -205,7 +211,7 @@ func (m *Model) track() tea.Cmd {
 		if len(alerts) > 0 {
 			w.Notify(alerts)
 		}
-		return trackedMsg{unread: w.Unread(rows), ok: ok}
+		return trackedMsg{unread: w.Unread(rows), ok: ok, events: w.Count(mascots.TaskEvents(alerts, rows, snap))}
 	}
 }
 
@@ -213,7 +219,7 @@ func (m *Model) tracked(msg trackedMsg) tea.Cmd {
 	m.unread = msg.unread
 	r := &m.refresh
 	r.running = false
-	cmds := []tea.Cmd{m.rebuild(), m.petsCmd(true)}
+	cmds := []tea.Cmd{m.rebuild(), m.petsCmd(true), m.celebrate(msg.events)}
 	if r.queued {
 		kind := r.queuedAs
 		r.queued, r.queuedAs = false, quiet

@@ -9,6 +9,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
+	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
 	"github.com/victorlazari/iroost/internal/render"
@@ -86,7 +87,10 @@ type (
 		target string
 		unread map[string]alert.Kind
 	}
-	prsMsg struct{ list *prs.List }
+	prsMsg struct {
+		list   *prs.List
+		events []mascots.Event // what became of the pull requests since the last list
+	}
 )
 
 const (
@@ -161,7 +165,10 @@ func (e petsMsg) on(m *Model) tea.Cmd   { return m.themed(e.pets) }
 func (e sentMsg) on(m *Model) tea.Cmd   { return m.sentPictures(e) }
 func (e musicMsg) on(m *Model) tea.Cmd  { return m.playing(e.music) }
 func (askMusicMsg) on(m *Model) tea.Cmd { return m.askMusic() }
-func (e prsMsg) on(m *Model) tea.Cmd    { m.prs = e.list; return m.rebuild() }
+func (e prsMsg) on(m *Model) tea.Cmd {
+	m.prs = e.list
+	return tea.Batch(m.rebuild(), m.celebrate(e.events))
+}
 func (e shownMsg) on(m *Model) tea.Cmd {
 	m.target, m.unread = e.target, e.unread
 	return m.rebuild()

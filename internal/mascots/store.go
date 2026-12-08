@@ -17,8 +17,9 @@ type Choice struct {
 
 // Stats tracks how many times a mascot has been petted and how many tasks its session finished.
 type Stats struct {
-	Pets  int `json:"pets"`
-	Tasks int `json:"tasks"`
+	Pets   int   `json:"pets"`
+	Tasks  int   `json:"tasks"`
+	TaskAt int64 `json:"task_at,omitempty"` // when the last counted task ended, in Unix milliseconds: the marker CountTask keeps
 }
 
 // Store persists the active mascot theme, per-session mascot picks, and pet/task milestone stats.
@@ -141,21 +142,16 @@ func (s Store) saveStats(profile, session string, st Stats) {
 		return
 	}
 	b, _ := json.Marshal(st)
-	_ = os.WriteFile(p, append(b, '\n'), 0o644)
+	tmp := p + ".tmp"
+	if os.WriteFile(tmp, append(b, '\n'), 0o644) != nil || os.Rename(tmp, p) != nil {
+		os.Remove(tmp)
+	}
 }
 
 // RecordPet increments the pet count for a session and returns the updated stats.
 func (s Store) RecordPet(profile, session string) Stats {
 	st := s.StatsOf(profile, session)
 	st.Pets++
-	s.saveStats(profile, session, st)
-	return st
-}
-
-// RecordTask increments the finished-task count for a session and returns the updated stats.
-func (s Store) RecordTask(profile, session string) Stats {
-	st := s.StatsOf(profile, session)
-	st.Tasks++
 	s.saveStats(profile, session, st)
 	return st
 }

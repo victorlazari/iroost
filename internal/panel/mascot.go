@@ -229,3 +229,14 @@ func (m *Model) pointer(x, y int) tea.Cmd {
 	m.hover = over
 	return m.rebuild()
 }
+
+// celebrate shows what happened to the sessions: a finished task or a merge is a win, a failing check a loss.
+func (m *Model) celebrate(events []mascots.Event) tea.Cmd {
+	var cmds []tea.Cmd
+	for _, e := range events {
+		if m.mascotKey(e.Key()) {
+			cmds = append(cmds, m.reacts(e.Key(), e.State()))
+		}
+	}
+	return tea.Batch(cmds...)
+}

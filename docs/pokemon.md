@@ -104,3 +104,20 @@ With `IROOST_POINTER=on`, and a terminal that reports the pointer's moves, a mas
 | the agent exited | sad |
 | idle past `IROOST_POKEMON_SLEEP` | asleep, `zZz` |
 | its machine does not answer | asleep, whatever the last rows said |
+
+## Wins, losses and milestones
+
+A mascot celebrates (`★`, the picture jumps with confetti) for three seconds when:
+
+- its session finishes a task: the same change from working to idle that raises the `✱` alert, counted once however
+  many panels see it or the panel restarts (the end of the reply is kept in the counts file);
+- a pull request on its folder and branch is merged. When a pull request leaves your open list, iroost asks `gh pr view`
+  what became of it, once (a PR that was closed, not merged, is no win; one gh cannot answer for is asked again twice, then
+  given up on).
+
+It is sad (`…`, a tear) when a pull request on its folder and branch starts to fail its checks, once per failure.
+The last list seen is kept in `~/.cache/iroost/pr-watch.json`, so repeated polls and restarts say nothing new, and the
+first list a panel ever sees is only noted. A mascot with no session on that branch is not told.
+
+The counts earn a badge, before the mood on the card (and drawn on the picture in the sprite theme): `★` at 10 pets or
+10 finished tasks, `♦` at 25 tasks, `♛` (the crown) at 50 tasks.

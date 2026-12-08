@@ -97,6 +97,11 @@ type Hands interface {
 	SetMascot(profile, session, theme string, id int)
 	// Pet counts a pet on a session's mascot and returns its counts.
 	Pet(profile, session string) mascots.Stats
+	// Count counts finished tasks, once each however many times or panels saw them end, and returns the ones that were
+	// new. Watch compares the open pull requests with the ones last seen and returns what happened to the sessions
+	// working on them: a merge, a check that started to fail.
+	Count(events []mascots.Event) []mascots.Event
+	Watch(l *prs.List, rows []collect.Rows) []mascots.Event
 	// Sprites are the half-block sprites cut so far, by number: the picker's previews.
 	Sprites() map[int][]string
 	// Music is what Spotify plays, nil when nothing; Play is a button of its block: prev, playpause, next, or seek

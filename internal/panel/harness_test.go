@@ -89,9 +89,11 @@ type fakeWorld struct {
 
 	// The Pokémon theme and Spotify.
 	pets      Pets
-	mascots   *mascots.Store // the mascot files, in a temporary folder; nil: no pack mascots
-	theme_    string         // the active mascot theme
-	petAsks   []bool         // each Pets call: was it a refresh's
+	mascots   *mascots.Store    // the mascot files, in a temporary folder; nil: no pack mascots
+	theme_    string            // the active mascot theme
+	prStates  map[string]string // what GitHub says of a pull request that left the open list, by URL
+	prAsked   []string          // the pull requests asked about
+	petAsks   []bool            // each Pets call: was it a refresh's
 	chosen    []string
 	sprites   map[int][]string
 	music     *render.Music
@@ -176,6 +178,27 @@ func (w *fakeWorld) Pets(rows []collect.Rows, _ map[string]alert.Kind, fresh boo
 	return p
 }
 func (w *fakeWorld) MascotPacks() *mascots.Registry { return mascots.Default() }
+
+// Count and Watch are the bridge's: the same mascot files, GitHub's answer from prStates.
+func (w *fakeWorld) Count(events []mascots.Event) []mascots.Event {
+	if w.mascots == nil {
+		return nil
+	}
+	return w.mascots.CountTasks(events)
+}
+func (w *fakeWorld) Watch(l *prs.List, rows []collect.Rows) []mascots.Event {
+	if l == nil || w.mascots == nil {
+		return nil
+	}
+	var open []mascots.PR
+	for _, p := range l.PRs {
+		open = append(open, mascots.PR{URL: p.URL, Repo: p.RepoName(), Branch: p.Branch, Checks: p.Checks})
+	}
+	return w.mascots.WatchPRs(open, mascots.Refs(rows), func(url string) string {
+		w.prAsked = append(w.prAsked, url)
+		return w.prStates[url]
+	})
+}
 func (w *fakeWorld) Pet(profile, session string) mascots.Stats {
 	return w.mascots.RecordPet(profile, session)
 }

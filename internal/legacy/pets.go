@@ -5,11 +5,13 @@ import (
 	"github.com/victorlazari/iroost/internal/mascots"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/pokemon"
+	"github.com/victorlazari/iroost/internal/prs"
 	"github.com/victorlazari/iroost/internal/render"
 )
 
@@ -138,6 +140,28 @@ func (b *Bridge) MascotPacks() *mascots.Registry {
 		}
 	})
 	return b.packs
+}
+
+// Count counts the tasks that ended, once each: see mascots.Store.CountTask.
+func (b *Bridge) Count(events []mascots.Event) []mascots.Event {
+	return mascots.Store{StateDir: b.Paths.State}.CountTasks(events)
+}
+
+// Watch compares the pull requests with the last ones seen. A merge is confirmed with gh, once, when a pull request
+// leaves the open list.
+func (b *Bridge) Watch(l *prs.List, rows []collect.Rows) []mascots.Event {
+	if l == nil {
+		return nil
+	}
+	open := make([]mascots.PR, len(l.PRs))
+	for i, p := range l.PRs {
+		open[i] = mascots.PR{URL: p.URL, Repo: p.RepoName(), Branch: p.Branch, Checks: p.Checks}
+	}
+	return mascots.Store{StateDir: b.Paths.State}.WatchPRs(open, mascots.Refs(rows), func(url string) string {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		return b.PRState(ctx, url)
+	})
 }
 
 // Pet counts a pet on a session's mascot.
