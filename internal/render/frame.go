@@ -263,3 +263,18 @@ func (f Frame) Footer(x, y int) FooterPart {
 func (f Frame) Music(x, y int) (MusicPart, int) {
 	return f.music.hit(x, y-f.musicY) // no music: a block with no bar and no buttons, so nothing to hit
 }
+
+// Sample is a session's card and its states drawn in a theme, for a menu that picks one.
+func Sample(t theme.Theme, width int) []string {
+	t = colors(t)
+	lines := []Line{
+		{{Text: "daily", Style: Bold}, {Text: "  "}, {Text: "opus", Style: Cyan}, {Text: " · 4m", Style: Dim}},
+		{{Text: "✓ done", Style: Green}, {Text: "  "}, {Text: "❯ asks", Style: BoldYellow}, {Text: "  "},
+			{Text: "✕ ended", Style: Red}, {Text: "  "}, {Text: "· idle", Style: Dim}},
+	}
+	out := make([]string, len(lines))
+	for i, ln := range lines {
+		out[i] = row(t, ln, "", width-2, i == 0)
+	}
+	return out
+}

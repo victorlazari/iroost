@@ -173,7 +173,7 @@ func TestAMenuTakesTheArrowKeysEnterAndTheWheel(t *testing.T) {
 	h.key("home")
 	want("new Opus")
 	h.key("pgdown")
-	want("theme")
+	want("full viewer")
 	h.key("pgup")
 	want("new Opus")
 	h.typed("zz") // a menu has nothing to type into

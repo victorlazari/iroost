@@ -29,6 +29,7 @@ type overlay struct {
 	preview func(id string, step int) []string // drawn under the choices, for the highlighted one; step counts its animation
 	done    func(*Model, string) tea.Cmd       // the answer: a choice's ID, the typed text, or y
 	step    int                                // how far the preview's animation has gone
+	themes  bool                               // its choices are color themes: the panel is drawn in the highlighted one
 }
 
 // doneMsg brings back what a wait was for; then runs on the model unless the person left the wait meanwhile.

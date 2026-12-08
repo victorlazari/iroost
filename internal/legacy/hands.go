@@ -211,6 +211,34 @@ func (b *Bridge) SetColors(name string) {
 	}
 }
 
+func (b *Bridge) clickFocusFile() string { return filepath.Join(b.Paths.Config, "click-focus") }
+
+// ClickFocus is whether a click on a session moves the keyboard to its terminal: the shell's IROOST_CLICK_FOCUS,
+// else what the menu saved, else on. off, 0, no and false are off; any other value is on.
+func (b *Bridge) ClickFocus() panel.Toggle {
+	t := panel.Toggle{Forced: b.Getenv("IROOST_CLICK_FOCUS")}
+	value := t.Forced
+	if value == "" {
+		value = strings.TrimSpace(read(b.clickFocusFile()))
+	}
+	switch strings.ToLower(value) {
+	case "off", "0", "no", "false":
+	default:
+		t.On = true
+	}
+	return t
+}
+
+// SetClickFocus keeps the menu's choice.
+func (b *Bridge) SetClickFocus(on bool) {
+	value := "off\n"
+	if on {
+		value = "on\n"
+	}
+	_ = os.MkdirAll(b.Paths.Config, 0o755)
+	_ = os.WriteFile(b.clickFocusFile(), []byte(value), 0o644)
+}
+
 // Remote is the panel in a browser, as the remote's session file and its allowlist tell it.
 func (b *Bridge) Remote() panel.Remote {
 	r := panel.Remote{Allow: settings(read(filepath.Join(b.Paths.Config, "remote.conf")))["allow"]}

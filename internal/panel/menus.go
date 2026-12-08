@@ -34,6 +34,7 @@ func (m *Model) footerMenu() tea.Cmd {
 		plain("refresh", "↻ refresh list now          (r)"),
 		plain("web", "⇄ remote panel in browser   (w)"),
 		plain("keylock", lock),
+		plain("clickfocus", m.clickFocusChoice()),
 	}
 	if m.world.Mode() == "tmux" {
 		c = append(c, plain("full", "⤢ full viewer (hide panel)  (f)"))
@@ -47,15 +48,16 @@ func (m *Model) footerMenu() tea.Cmd {
 }
 
 var footerActs = map[string]func(*Model) tea.Cmd{
-	"layout":  (*Model).layoutMenu,
-	"refresh": func(m *Model) tea.Cmd { return m.startRefresh(loud) },
-	"web":     (*Model).webMenu,
-	"keylock": (*Model).toggleLock,
-	"full":    func(m *Model) tea.Cmd { return m.quietly("_full", m.opts.ID) },
-	"colors":  (*Model).colorsMenu,
-	"theme":   (*Model).themeMenu,
-	"keys":    (*Model).keysHelp,
-	"quit":    func(*Model) tea.Cmd { return tea.Quit },
+	"layout":     (*Model).layoutMenu,
+	"refresh":    func(m *Model) tea.Cmd { return m.startRefresh(loud) },
+	"web":        (*Model).webMenu,
+	"keylock":    (*Model).toggleLock,
+	"full":       func(m *Model) tea.Cmd { return m.quietly("_full", m.opts.ID) },
+	"colors":     (*Model).colorsMenu,
+	"clickfocus": (*Model).toggleClickFocus,
+	"theme":      (*Model).themeMenu,
+	"keys":       (*Model).keysHelp,
+	"quit":       func(*Model) tea.Cmd { return tea.Quit },
 }
 
 func (m *Model) footerAct(act string) tea.Cmd {

@@ -107,3 +107,30 @@ func TestTheShellsThemeWinsOverTheMenu(t *testing.T) {
 		t.Fatalf("the choice is kept for later, the shell's theme stays: %v %v", w.colorSets, h.m.View().BackgroundColor)
 	}
 }
+
+func TestTheColorsMenuPreviewsTheHighlightedTheme(t *testing.T) {
+	h, w := open(t, nil)
+	h.click("≡ menu", tea.MouseLeft)
+	h.choose("colors")
+	tn, _ := theme.Named("tokyo-night")
+	h.key("down")
+	if h.m.View().BackgroundColor != tn.Bg.RGBA() || !strings.Contains(h.m.View().Content, tn.Selection.BG()) {
+		t.Fatalf("the highlighted theme is drawn: bg %v", h.m.View().BackgroundColor)
+	}
+	if !strings.Contains(h.screen(), "opus · 4m") || !strings.Contains(h.m.View().Content, tn.Cyan.FG()) {
+		t.Fatalf("a sample card shows the theme's colors:\n%s", h.screen())
+	}
+	if len(w.colorSets) != 0 {
+		t.Fatal("moving through the list saves nothing")
+	}
+	h.key("esc")
+	if h.m.View().BackgroundColor != nil || len(w.colorSets) != 0 {
+		t.Fatalf("esc goes back to the theme there was: %v %v", h.m.View().BackgroundColor, w.colorSets)
+	}
+	h.click("≡ menu", tea.MouseLeft)
+	h.choose("colors")
+	h.key("end") // cancel: no theme, the one there is shows
+	if h.m.View().BackgroundColor != nil {
+		t.Fatal("on cancel, the theme there is")
+	}
+}

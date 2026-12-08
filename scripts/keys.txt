@@ -2,6 +2,7 @@
   iroost keys
 
   click            show that session in the viewer and move the keyboard there
+                   ([≡ menu] → ⌨ click moves keyboard: off keeps it in the panel)
   ↑ ↓              show that session in the viewer (the keyboard stays in the panel)
   enter / dbl-click  show it and move the keyboard to the viewer (a PR: open it)
   right-click / m  the row's menu: links, copy, Claude on a PR, rename, end...

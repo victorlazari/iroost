@@ -59,8 +59,10 @@ type Model struct {
 	sent  map[int]time.Time // the pictures the terminal has, by image id, and since when
 	music *render.Music     // what Spotify plays; nil: nothing
 
-	colors theme.Theme // the color theme chosen
-	termBg color.Color // the terminal's background, when it said; nil: not known
+	clickFocus bool              // a click on a session moves the keyboard to its terminal
+	colors     theme.Theme       // the color theme chosen
+	painted    map[string]string // the theme each session's panes were given, by key
+	termBg     color.Color       // the terminal's background, when it said; nil: not known
 
 	// The mascots.
 	react    map[string]reaction // a mascot's reaction in progress, by session key
@@ -76,7 +78,8 @@ type doMsg func(*Model) tea.Cmd
 
 // New makes a panel.
 func New(w World, o Options) Model {
-	return Model{world: w, opts: o.withDefaults(), board: collect.NewBoard(), status: idleStatus, colors: pick(w.Colors().Name)}
+	return Model{world: w, opts: o.withDefaults(), board: collect.NewBoard(), status: idleStatus, colors: pick(w.Colors().Name),
+		clickFocus: w.ClickFocus().On}
 }
 
 type (
@@ -191,7 +194,8 @@ func (m Model) View() tea.View {
 	}
 	v := tea.NewView(strings.Join(lines, "\n"))
 	// A named theme brings its own background and text; nil leaves the terminal's (and gives them back).
-	v.BackgroundColor, v.ForegroundColor = m.colors.Bg.RGBA(), m.colors.Fg.RGBA()
+	drawn := m.drawn()
+	v.BackgroundColor, v.ForegroundColor = drawn.Bg.RGBA(), drawn.Fg.RGBA()
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	if m.opts.Pointer {

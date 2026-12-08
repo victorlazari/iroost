@@ -63,31 +63,33 @@ type fakeWorld struct {
 	notifies   int
 
 	// What the menus did outside the panel.
-	mode      string
-	browser   bool
-	runs      []string          // PROFILE SCRIPT ARGS...
-	runOut    map[string]string // what a script prints, by its name
-	runFail   map[string]bool
-	starts    []Start
-	startLog  string
-	startErr  error
-	ended     []string
-	renamed   [][2]string
-	cleared   []string
-	removed   []string
-	outputs   []string
-	outputOut string
-	iroosts   []string
-	iroostOut string
-	browsed   []string
-	copied    []string
-	noCopy    bool
-	locks     []bool
-	theme     Theme
-	themes    []string
-	colors    Colors
-	colorSets []string
-	remote    Remote
+	mode       string
+	browser    bool
+	runs       []string          // PROFILE SCRIPT ARGS...
+	runOut     map[string]string // what a script prints, by its name
+	runFail    map[string]bool
+	starts     []Start
+	startLog   string
+	startErr   error
+	ended      []string
+	renamed    [][2]string
+	cleared    []string
+	removed    []string
+	outputs    []string
+	outputOut  string
+	iroosts    []string
+	iroostOut  string
+	browsed    []string
+	copied     []string
+	noCopy     bool
+	locks      []bool
+	theme      Theme
+	themes     []string
+	colors     Colors
+	colorSets  []string
+	clickFocus Toggle
+	clickSets  []string
+	remote     Remote
 
 	// The Pokémon theme and Spotify.
 	pets      Pets
@@ -104,7 +106,7 @@ type fakeWorld struct {
 }
 
 var scriptNames = map[string]string{scripts.Exp + scripts.Repos: "repos", scripts.Rename: "rename", scripts.Interrupt: "interrupt",
-	scripts.Origin: "origin"}
+	scripts.Origin: "origin", scripts.PaneTheme: "panetheme"}
 
 func (w *fakeWorld) Mode() string  { return w.mode }
 func (w *fakeWorld) Browser() bool { return w.browser }
@@ -152,11 +154,20 @@ func (w *fakeWorld) Copy(text string) bool {
 	w.copied = append(w.copied, text)
 	return true
 }
-func (w *fakeWorld) SetLocked(l bool)  { w.locks = append(w.locks, l); w.locked = l }
-func (w *fakeWorld) Theme() Theme      { return w.theme }
-func (w *fakeWorld) SetTheme(m string) { w.themes = append(w.themes, m); w.theme.Mode = m }
-func (w *fakeWorld) Remote() Remote    { return w.remote }
-func (w *fakeWorld) Colors() Colors    { return w.colors }
+func (w *fakeWorld) SetLocked(l bool)   { w.locks = append(w.locks, l); w.locked = l }
+func (w *fakeWorld) Theme() Theme       { return w.theme }
+func (w *fakeWorld) SetTheme(m string)  { w.themes = append(w.themes, m); w.theme.Mode = m }
+func (w *fakeWorld) Remote() Remote     { return w.remote }
+func (w *fakeWorld) Colors() Colors     { return w.colors }
+func (w *fakeWorld) ClickFocus() Toggle { return w.clickFocus }
+
+// SetClickFocus keeps the choice; the shell's IROOST_CLICK_FOCUS still wins, as the bridge's does.
+func (w *fakeWorld) SetClickFocus(on bool) {
+	w.clickSets = append(w.clickSets, map[bool]string{true: "true", false: "false"}[on])
+	if w.clickFocus.Forced == "" {
+		w.clickFocus.On = on
+	}
+}
 
 // SetColors keeps the choice; the shell's IROOST_COLORS still wins, as the bridge's does.
 func (w *fakeWorld) SetColors(name string) {
@@ -245,7 +256,7 @@ func (w *fakeWorld) Play(_ context.Context, action string, secs int) {
 func newWorld(t *testing.T) *fakeWorld {
 	w := &fakeWorld{t: t, now: time.Unix(4_000_000, 0), names: []string{"fx"}, layout: profile.Layout{PRGap: 3, PRMax: 10},
 		seeds: map[string]string{}, down: map[string]bool{}, raw: map[string]string{}, fail: map[string]bool{},
-		mode: "tmux", theme: Theme{Mode: "off"}, runOut: map[string]string{}, runFail: map[string]bool{}}
+		mode: "tmux", theme: Theme{Mode: "off"}, clickFocus: Toggle{On: true}, runOut: map[string]string{}, runFail: map[string]bool{}}
 	w.tracker = alert.Tracker{Store: alert.Store{Dir: t.TempDir()}, Now: func() time.Time { return w.now }}
 	return w
 }

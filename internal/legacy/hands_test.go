@@ -434,3 +434,32 @@ func TestTheColorsAreTheShellsThenTheMenusThenTheTerminals(t *testing.T) {
 		t.Fatalf("a shell value that is no theme is the terminal's colors: %+v", got)
 	}
 }
+
+func TestClickFocusIsTheShellsThenTheMenusThenOn(t *testing.T) {
+	f, _ := stubbed(t)
+	env := map[string]string{}
+	f.Getenv = func(k string) string { return env[k] }
+	if got := f.ClickFocus(); got != (panel.Toggle{On: true}) {
+		t.Fatalf("on by default: %+v", got)
+	}
+	f.SetClickFocus(false)
+	if got := f.ClickFocus(); got != (panel.Toggle{On: false}) {
+		t.Fatalf("the menu's choice is kept: %+v", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.Paths.Config, "click-focus")); string(b) != "off\n" {
+		t.Fatalf("%q", b)
+	}
+	env["IROOST_CLICK_FOCUS"] = "on"
+	if got := f.ClickFocus(); got != (panel.Toggle{On: true, Forced: "on"}) {
+		t.Fatalf("the shell's wins: %+v", got)
+	}
+	env["IROOST_CLICK_FOCUS"] = "0"
+	if got := f.ClickFocus(); got != (panel.Toggle{On: false, Forced: "0"}) {
+		t.Fatalf("off, 0, no and false turn it off: %+v", got)
+	}
+	delete(env, "IROOST_CLICK_FOCUS")
+	f.SetClickFocus(true)
+	if got := f.ClickFocus(); got != (panel.Toggle{On: true}) {
+		t.Fatalf("%+v", got)
+	}
+}

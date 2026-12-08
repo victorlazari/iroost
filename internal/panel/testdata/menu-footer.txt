@@ -9,13 +9,13 @@
   ↻ refresh list now          (r)|
   ⇄ remote panel in browser   (w)|
   🔒 lock keyboard shortcuts & typing|
+  ⌨ click moves keyboard: on|
   ⤢ full viewer (hide panel)  (f)|
   🎨 color theme: terminal|
   ◐ Enable / disable theme|
   ? keyboard shortcuts        (?)|
   ✕ quit panel                (q)|
   cancel|
-|
 |
 |
 |

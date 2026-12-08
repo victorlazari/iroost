@@ -156,3 +156,31 @@ func TestLuminanceAndContrastAreWCAGs(t *testing.T) {
 		t.Fatal(l)
 	}
 }
+
+func TestEveryNamedThemeHasAFullPalette(t *testing.T) {
+	for _, th := range All[1:] {
+		for i, c := range th.Palette {
+			if c.IsZero() {
+				t.Errorf("%s: no color %d", th.Name, i)
+			}
+		}
+	}
+	var none [16]Color
+	if Terminal.Palette != none {
+		t.Fatal("the terminal's own theme keeps the terminal's palette")
+	}
+}
+
+func TestPaneIsWhatTmuxIsToldForASessionsPane(t *testing.T) {
+	tn, _ := Named("tokyo-night")
+	style, palette := tn.Pane()
+	if style != "bg=#1a1b26,fg=#c0caf5" {
+		t.Errorf("style %q", style)
+	}
+	if !strings.HasPrefix(palette, "#15161e #f7768e #9ece6a") || len(strings.Fields(palette)) != 16 {
+		t.Errorf("palette %q", palette)
+	}
+	if style, palette := Terminal.Pane(); style != "-" || palette != "-" {
+		t.Errorf("the terminal's own theme gives the panes their own colors back: %q %q", style, palette)
+	}
+}
