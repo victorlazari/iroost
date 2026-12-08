@@ -66,13 +66,6 @@ func (c Color) RGBA() color.Color {
 	return color.RGBA{R: c.r, G: c.g, B: c.b, A: 0xff}
 }
 
-func (c Color) String() string {
-	if c.kind == palette {
-		return fmt.Sprintf("palette %d", c.n)
-	}
-	return fmt.Sprintf("#%02x%02x%02x", c.r, c.g, c.b)
-}
-
 // Theme is the color of each thing the panel draws.
 type Theme struct {
 	Name  string // what IROOST_COLORS and the menu call it

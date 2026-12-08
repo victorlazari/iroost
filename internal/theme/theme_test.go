@@ -32,6 +32,19 @@ func TestHexIsTrueColor(t *testing.T) {
 	}
 }
 
+func TestHexRefusesAnythingButRRGGBB(t *testing.T) {
+	for _, bad := range []string{"#12345", "1a1b26x", "#zzzzzz", "#1a1b2600"} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("Hex(%q) did not panic", bad)
+				}
+			}()
+			Hex(bad)
+		}()
+	}
+}
+
 func TestBrightANSIColorsUseTheBrightCodes(t *testing.T) {
 	if ANSI(8).FG() != "90" || ANSI(15).FG() != "97" || ANSI(8).BG() != "100" || ANSI(1).BG() != "41" {
 		t.Fatal(ANSI(8).FG(), ANSI(15).FG(), ANSI(8).BG(), ANSI(1).BG())
@@ -82,10 +95,10 @@ func TestNamedThemesKeepTheirTextReadable(t *testing.T) {
 	for _, th := range All[1:] {
 		for _, bg := range []Color{th.Bg, th.Selection} {
 			if r := contrast(th.Fg, bg); r < 4.5 {
-				t.Errorf("%s: text %.1f:1 on %v", th.Name, r, bg)
+				t.Errorf("%s: text %.1f:1 on %s", th.Name, r, bg.BG())
 			}
 			if r := contrast(th.Dim, bg); r < 2.2 {
-				t.Errorf("%s: dim text %.1f:1 on %v", th.Name, r, bg)
+				t.Errorf("%s: dim text %.1f:1 on %s", th.Name, r, bg.BG())
 			}
 		}
 	}
