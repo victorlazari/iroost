@@ -2,22 +2,20 @@ package legacy
 
 import (
 	"context"
+	"github.com/victorlazari/iroost/internal/mascots"
 	"path/filepath"
 	"strconv"
+	"time"
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/pokemon"
+	"github.com/victorlazari/iroost/internal/prs"
 	"github.com/victorlazari/iroost/internal/render"
 )
 
 func (b *Bridge) art() pokemon.Art { return pokemon.Art{Dir: b.state("pokemon-art")} }
-
-// cutter reports whether sprites can be cut here: `iroost _art` needs curl and ImageMagick.
-func (b *Bridge) cutter() bool {
-	return b.Has("curl") && (b.Has("magick") || b.Has("convert"))
-}
 
 // Pictures reports whether the terminal draws pictures (the Kitty graphics protocol): Ghostty and kitty, not
 // through tmux. IROOST_POKEMON_IMAGES=0 never, 1 always.
@@ -32,12 +30,12 @@ func (b *Bridge) Pictures() bool {
 		(b.Getenv("TERM_PROGRAM") == "ghostty" || b.Getenv("GHOSTTY_RESOURCES_DIR") != "" || b.Getenv("KITTY_WINDOW_ID") != "")
 }
 
-// petMode is the theme as it can show here: sprites need the tools that cut them and either pictures or a person
-// who asked for half blocks (they are coarse); otherwise the cards carry text tags.
+// petMode is the theme as it can show here: sprites need either pictures or a person who asked for half blocks
+// (they are coarse); otherwise the cards carry text tags. Cutting them needs nothing: `iroost _art` does it itself.
 func (b *Bridge) petMode() string {
 	mode := b.Theme().Mode
 	images := b.Getenv("IROOST_POKEMON_IMAGES")
-	if mode == "sprite" && (!b.cutter() || (!b.Pictures() && images != "0" && images != "halfblocks")) {
+	if mode == "sprite" && !b.Pictures() && images != "0" && images != "halfblocks" {
 		return "text"
 	}
 	return mode
@@ -60,11 +58,21 @@ func (b *Bridge) Pets(rows []collect.Rows, unread map[string]alert.Kind, fresh b
 		p.Pictures = map[int][]byte{}
 	}
 	store, art := pokemon.Store{Dir: b.Paths.State}, b.art()
+	ms := mascots.Store{ConfigDir: b.Paths.Config, StateDir: b.Paths.State}
+	registry := b.MascotPacks()
+	theme := ms.ActiveTheme(b.Getenv("IROOST_MASCOT_THEME"))
+	p.Mascots, p.Stats = map[string]mascots.Seat{}, map[string]mascots.Stats{}
 	var seen []pokemon.Seen
 	var missing []int
 	for _, r := range rows {
 		for _, s := range r.Sessions {
 			key := r.Profile + "/" + s.Name
+			if seat, ok := ms.Seat(registry, theme, r.Profile, s.Name); ok {
+				p.Mascots[key] = seat
+				p.Stats[key] = ms.StatsOf(r.Profile, s.Name)
+				continue
+			}
+			p.Stats[key] = ms.StatsOf(r.Profile, s.Name)
 			n := store.Number(r.Profile, s.Name)
 			p.Of[key] = n
 			seen = append(seen, pokemon.Seen{Key: key, State: s.State, Idle: s.IdleSecs, Dex: n, Done: finished(s, unread[key])})
@@ -94,7 +102,7 @@ func (b *Bridge) publish(mode string, seen []pokemon.Seen, missing []int) {
 	if web {
 		_ = pokemon.WriteSnapshot(b.state("web-sessions.json"), b.Now(), seen)
 	}
-	if (mode == "sprite" || web) && b.cutter() {
+	if mode == "sprite" || web {
 		for _, n := range missing[:min(len(missing), maxCuts)] {
 			b.cut(n)
 		}
@@ -116,7 +124,7 @@ func (b *Bridge) sprite(p *panel.Pets, art pokemon.Art, n int) {
 	}
 }
 
-// cut has the zsh tool cut Pokémon n's art, in its own session: it outlives a panel that closes, and takes its
+// cut has `iroost _art` cut Pokémon n's art, in its own session: it outlives a panel that closes, and takes its
 // own lock, so asking twice cuts once.
 func (b *Bridge) cut(n int) {
 	c := b.verb("_art", strconv.Itoa(n))
@@ -124,13 +132,55 @@ func (b *Bridge) cut(n int) {
 	go func() { _ = c.Run() }()
 }
 
+func (b *Bridge) MascotPacks() *mascots.Registry {
+	b.packOnce.Do(func() {
+		b.packs, _ = mascots.LoadRegistry(filepath.Join(b.Paths.Config, "mascots"))
+		if b.packs == nil {
+			b.packs = mascots.Default()
+		}
+	})
+	return b.packs
+}
+
+// Count counts the tasks that ended, once each: see mascots.Store.CountTask.
+func (b *Bridge) Count(events []mascots.Event) []mascots.Event {
+	return mascots.Store{StateDir: b.Paths.State}.CountTasks(events)
+}
+
+// Watch compares the pull requests with the last ones seen. A merge is confirmed with gh, once, when a pull request
+// leaves the open list.
+func (b *Bridge) Watch(l *prs.List, rows []collect.Rows) []mascots.Event {
+	if l == nil {
+		return nil
+	}
+	open := make([]mascots.PR, len(l.PRs))
+	for i, p := range l.PRs {
+		open[i] = mascots.PR{URL: p.URL, Repo: p.RepoName(), Branch: p.Branch, Checks: p.Checks}
+	}
+	return mascots.Store{StateDir: b.Paths.State}.WatchPRs(open, mascots.Refs(rows), func(url string) string {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		return b.PRState(ctx, url)
+	})
+}
+
+// Pet counts a pet on a session's mascot.
+func (b *Bridge) Pet(profile, session string) mascots.Stats {
+	return mascots.Store{StateDir: b.Paths.State}.RecordPet(profile, session)
+}
+
+func (b *Bridge) SetMascot(profile, session, theme string, id int) {
+	mascots.Store{StateDir: b.Paths.State}.Set(profile, session, theme, id)
+}
+
 // SetPokemon gives a session the Pokémon chosen for it.
 func (b *Bridge) SetPokemon(profile, session string, n int) {
 	if pokemon.Name(n) == "" {
 		return
 	}
+	b.SetMascot(profile, session, "pokemon", n)
 	pokemon.Store{Dir: b.Paths.State}.Set(profile, session, n)
-	if !b.art().Cut(n) && b.cutter() {
+	if !b.art().Cut(n) {
 		b.cut(n)
 	}
 }

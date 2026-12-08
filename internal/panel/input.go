@@ -104,6 +104,7 @@ var panelKeys = map[string]func(*Model) tea.Cmd{
 	"?":      (*Model).keysHelp,
 	"w":      (*Model).webMenu,
 	"p":      func(m *Model) tea.Cmd { return m.choosePokemon(m.selKey) },
+	"h":      func(m *Model) tea.Cmd { return m.pet(m.selKey) },
 	"x":      func(m *Model) tea.Cmd { return m.endSession(m.selKey) },
 	"n":      func(m *Model) tea.Cmd { return m.newSession(newAsk{model: "opus", key: m.selKey}) },
 	"s":      func(m *Model) tea.Cmd { return m.newSession(newAsk{model: "sonnet", key: m.selKey}) },
@@ -237,6 +238,9 @@ func (m *Model) click(x, y int, button tea.MouseButton) tea.Cmd {
 		return nil
 	}
 	key := m.list.Items[i].Key
+	if button == tea.MouseLeft && m.onMascot(x, i) {
+		return tea.Batch(m.moveTo(i), m.pet(key))
+	}
 	menu := tea.MouseRight
 	if m.opts.MenuLeft {
 		menu = tea.MouseLeft

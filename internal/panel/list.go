@@ -49,8 +49,8 @@ func List(ctx context.Context, w World, o ListOptions) render.List {
 	if o.PRs {
 		d.PRs = w.PullRequests(ctx, o.Fresh)
 	}
-	m := Model{pets: w.Pets(rows, d.Unread, false)}
-	if d.Pets = m.petsData(); d.Pets.Mode == render.PetsSprite {
+	m := Model{world: w, unread: d.Unread, pets: w.Pets(rows, d.Unread, false)}
+	if d.Pets = m.petsData(rows); d.Pets.Mode == render.PetsSprite {
 		d.Pets.Mode = render.PetsText
 	}
 	return render.Build(d)

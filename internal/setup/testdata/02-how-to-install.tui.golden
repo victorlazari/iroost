@@ -1,0 +1,13 @@
+Step 2 of 9
+
+[1mHow to install the helper programs yourself[0m
+
+Open another terminal window and run:
+
+    sudo apt-get install -y tmux
+
+When that is done, come back here and press Enter. Setup will check this
+computer again.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

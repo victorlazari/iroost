@@ -1,8 +1,8 @@
 name: Test
 
 # Every pull request, before it merges (release.yml only runs after the merge, when a failure blocks the release and
-# not the change). Each test uses its own tmux socket and a temporary HOME, with stand-ins for ssh, gh and osascript:
-# no network once the tools are installed.
+# not the change). Each test uses its own tmux socket and a temporary HOME, with stand-ins for ssh, gh, osascript,
+# Tailscale and the release server: no network once the tools are installed.
 
 on:
   pull_request:
@@ -18,54 +18,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  linux:
-    runs-on: ${{ vars.GENERAL_RUNNERS || 'ubuntu-latest' }}
-    timeout-minutes: 15
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [linux, macos]
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os == 'macos' && 'macos-latest' || vars.GENERAL_RUNNERS || 'ubuntu-latest' }}
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - name: Go
-        uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
         with:
-          go-version-file: go.mod # the panel's module; the gateway (gateway/go.mod) asks for no newer Go
-          cache-dependency-path: go.sum
-
-      - name: zsh and tmux
-        run: |
-          command -v zsh >/dev/null && command -v tmux >/dev/null ||
-            sudo apt-get install -y --no-install-recommends zsh tmux
-          tmux -V && zsh --version
-
-      - name: The scripts parse
-        run: zsh -n bin/iroost lib/*.zsh && bash -n install.sh && for f in scripts/*.sh; do sh -n "$f"; done
-
-      - name: Shell tests
-        run: |
-          sh tests/next-version.sh
-          sh tests/cli.sh
-          bash tests/migrate.sh
-          sh tests/collector.sh
-          sh tests/refresh-state.sh
-          sh tests/freeze.sh
-
-      - name: Gateway
-        working-directory: gateway
-        run: go vet ./... && go test ./... -race
-
-      # The panel (cmd/iroost-panel, internal/): its tests start their own tmux server where they need one.
-      - name: The panel
-        run: go vet ./... && go test -race ./...
-
-      - name: The panel under a terminal (keys, wheel, click, menus, new, rename, end, resize, pictures)
-        run: python3 tests/panel-go.py
-
-  macos:
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+          fetch-depth: 0 # install.sh --from-source names the version after the nearest tag
 
       - name: Go
         uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -75,24 +40,34 @@ jobs:
 
       - name: tmux
         run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install tmux
-          tmux -V && zsh --version
+          if ! command -v tmux >/dev/null; then
+            if [ "$RUNNER_OS" = macOS ]; then HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install tmux
+            else sudo apt-get update && sudo apt-get install -y --no-install-recommends tmux; fi
+          fi
+          tmux -V
 
-      # /bin/bash is macOS's bash 3.2, the one install.sh must run on.
+      # /bin/bash is bash 3.2 on macOS, the one install.sh must run on. What is sent to a machine is POSIX sh.
       - name: The scripts parse
-        run: zsh -n bin/iroost lib/*.zsh && /bin/bash -n install.sh && for f in scripts/*.sh; do sh -n "$f"; done
+        run: |
+          /bin/bash -n install.sh
+          for f in bin/iroost scripts/*.sh .github/scripts/*.sh tests/*.sh; do sh -n "$f" || exit 1; done
 
-      - name: Shell tests
+      - name: Every package (the commands, the panel, the setup, the remote's gateway)
+        run: go vet ./... && go test -race ./...
+
+      - name: The installer, the old link's shim, and what a release holds
         run: |
           sh tests/next-version.sh
+          sh tests/shim.sh
+          bash tests/bootstrap.sh
+          sh tests/release-build.sh
+
+      - name: The command line, the session scan, stale machines and orphan panels
+        run: |
           sh tests/cli.sh
-          bash tests/migrate.sh
           sh tests/collector.sh
           sh tests/refresh-state.sh
           sh tests/freeze.sh
-
-      - name: The panel
-        run: go vet ./... && go test -race ./...
 
       - name: The panel under a terminal (keys, wheel, click, menus, new, rename, end, resize, pictures)
         run: python3 tests/panel-go.py

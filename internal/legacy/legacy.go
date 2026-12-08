@@ -19,8 +19,10 @@ import (
 	"time"
 
 	"github.com/victorlazari/iroost/internal/alert"
+	"github.com/victorlazari/iroost/internal/cli"
 	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/machine"
+	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
@@ -37,18 +39,21 @@ type Bridge struct {
 	Self  string // bin/iroost
 
 	Runner   collect.Runner
-	Fetch    func(ctx context.Context) (prs.List, error) // ask GitHub
-	Args     func(pid int) string                        // a process's command line; empty when there is none
-	SetView  func(id, key, state string)                 // a browser layout's title
-	Browsers func(uuid string) int                       // how many browsers have the remote open
+	Fetch    func(ctx context.Context) (prs.List, error)  // ask GitHub
+	PRState  func(ctx context.Context, url string) string // what became of a pull request: OPEN, CLOSED, MERGED; "": unknown
+	Args     func(pid int) string                         // a process's command line; empty when there is none
+	SetView  func(id, key, state string)                  // a browser layout's title
+	Browsers func(uuid string) int                        // how many browsers have the remote open
 	Getenv   func(string) string
 	Has      func(program string) bool // it is on PATH
 	Player   spotify.Player            // the zero Player: no Spotify on this computer
 
-	pets  sync.Mutex // one Pets at a time: two would give two new sessions the same Pokémon
-	files viewer.Files
-	seen  alert.Store
-	prs   prs.Store
+	packOnce sync.Once
+	packs    *mascots.Registry
+	pets     sync.Mutex // one Pets at a time: two would give two new sessions the same Pokémon
+	files    viewer.Files
+	seen     alert.Store
+	prs      prs.Store
 }
 
 var _ panel.World = (*Bridge)(nil)
@@ -56,15 +61,10 @@ var _ panel.World = (*Bridge)(nil)
 // New is the bridge for panel id on this computer.
 func New(paths profile.Paths, home, id, self string) *Bridge {
 	return &Bridge{Paths: paths, Home: home, ID: id, Self: self,
-		Runner: machine.Host{Home: home}, Fetch: prs.System().Fetch, Args: processArgs, SetView: tmuxctl.System().SetView,
-		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv, Has: onPath, Player: player(runtime.GOOS, os.Getenv("IROOST_SPOTIFY"), paths.State),
+		Runner: machine.Host{Home: home}, Fetch: prs.System().Fetch, PRState: prs.System().State, Args: processArgs, SetView: tmuxctl.System().SetView,
+		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv, Has: cli.OnPath, Player: player(runtime.GOOS, os.Getenv("IROOST_SPOTIFY"), paths.State),
 		files: viewer.Files{State: paths.State, ID: id}, seen: alert.Store{Dir: paths.State},
 		prs: prs.Store{Path: filepath.Join(paths.State, "prs")}}
-}
-
-func onPath(program string) bool {
-	_, err := exec.LookPath(program)
-	return err == nil
 }
 
 // player is Spotify on a Mac whose shell does not say IROOST_SPOTIFY=off.
@@ -101,6 +101,7 @@ func exists(path string) bool {
 
 // replace writes a file whole: a reader sees the old text or the new, never half.
 func replace(path, text string) {
+	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	tmp := fmt.Sprintf("%s.%d", path, os.Getpid())
 	if err := os.WriteFile(tmp, []byte(text), 0o644); err != nil || os.Rename(tmp, path) != nil {
 		os.Remove(tmp)
@@ -128,7 +129,7 @@ func (b *Bridge) profile(name string) (profile.Profile, error) {
 }
 
 // web reports whether the panel is published to a browser: the remote's session file names a gateway, and that
-// process is still this session's gateway (zsh: _remote_read && _ours gwpid gw uuid).
+// process is still this session's gateway (`iroost remote serve`, internal/remote).
 func (b *Bridge) web() bool { return b.published(settings(read(b.state("remote/session")))) }
 
 // settings reads KEY=value lines.
@@ -148,7 +149,7 @@ func (b *Bridge) published(rs map[string]string) bool {
 		return false
 	}
 	args := b.Args(pid)
-	return strings.Contains(args, "iroost-remote-gw ") && strings.Contains(args, " --base /"+rs["uuid"]+"/ ")
+	return strings.Contains(args, " remote serve ") && strings.Contains(args, " --base /"+rs["uuid"]+"/ ")
 }
 
 // Seed returns a profile's rows from the last run (raw-PROFILE), stale when its machine was down (down-PROFILE).
@@ -169,6 +170,7 @@ func (b *Bridge) Scan(ctx context.Context, p profile.Profile) (string, error) {
 // it and marks the machine down.
 func (b *Bridge) Keep(name, raw string, failed bool) {
 	if failed {
+		_ = os.MkdirAll(b.Paths.State, 0o755)
 		_ = os.WriteFile(b.state("down-"+name), nil, 0o644)
 		return
 	}

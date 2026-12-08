@@ -7,7 +7,7 @@
   copy its Remote Control link|
   open its pull request #9|
   open its repository on GitHub|
-  choose its Pokémon|
+  choose its theme|
   copy the attach command|
   open its folder|
   + new terminal in this folder (no agent)|

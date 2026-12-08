@@ -51,9 +51,13 @@ func (o Overlay) top(width int) []string {
 	return append(out, rule(width, ""))
 }
 
-// bottom is the preview, under a rule.
-func (o Overlay) bottom(width int) []string {
-	if len(o.Preview) == 0 {
+// minChoices is how many lines the choices keep when a preview is drawn.
+const minChoices = 2
+
+// bottom is the preview, under a rule. A preview that would leave the choices fewer than minChoices lines is left
+// out whole: half a picture reads as a broken one.
+func (o Overlay) bottom(width, height int) []string {
+	if len(o.Preview) == 0 || height-len(o.top(width))-len(o.Preview)-1 < minChoices {
 		return nil
 	}
 	out := []string{rule(width, "")}
@@ -73,7 +77,7 @@ func (o Overlay) body(width int) []string {
 
 // room is how many lines the text and the choices get.
 func (o Overlay) room(width, height int) int {
-	return max(height-len(o.top(width))-len(o.bottom(width)), 0)
+	return max(height-len(o.top(width))-len(o.bottom(width, height)), 0)
 }
 
 // MaxScroll is the scroll position that shows the text's last line.
@@ -91,7 +95,7 @@ func (o Overlay) Frame(width, height int) OverlayFrame {
 	for _, l := range o.top(width) {
 		add(l, -1)
 	}
-	bottom := o.bottom(width)
+	bottom := o.bottom(width, height)
 	room := o.room(width, height)
 	body := o.body(width)
 	for _, l := range body[min(max(o.Scroll, 0), len(body)):] {

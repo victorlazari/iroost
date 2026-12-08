@@ -6,8 +6,14 @@ profiles/
 .env*
 .DS_Store
 
-# The remote gateway binary, built by iroost remote and install.sh.
-gateway/iroost-remote-gw
+# iroost, built from this checkout by bin/iroost (the shim for installs that link into a clone).
+bin/iroost.bin
+bin/iroost.bin.new
 
-# The Go panel, built by install.sh.
-bin/iroost-panel
+# What a release build and the tools leave behind.
+dist/
+.metrics/
+target/
+
+# Compiled panel executable left by older source builds.
+/bin/iroost-panel

@@ -1,0 +1,32 @@
+Step 2 of 9
+
+[1mLooking at this computer[0m
+
+  [32m✓ OK[0m        Ubuntu 26.04 LTS, 64-bit Intel or AMD
+  [31m✗ MISSING[0m   tmux                keeps your sessions running
+  [32m✓ OK[0m        git 2.50.1          names the branch each session is on
+  [31m✗ MISSING[0m   Claude Code         the assistant iroost lists (optional)
+  [31m✗ MISSING[0m   gh                  shows your pull requests (optional)
+  [31m✗ MISSING[0m   Tailscale           lets you use iroost from your phone
+                                  (optional)
+
+iroost needs 1 helper program that is not on this computer yet:
+
+    tmux    keeps your sessions running
+
+[1mInstall it now?[0m
+It comes from apt, the usual way to add programs on this system. It may
+ask for your password. This does not change any of your files. Setup
+will run:
+
+    sudo apt-get install -y tmux
+
+  1) Yes, install it                    (suggested)
+  2) No, show me how to do it myself
+
+  [31m✗ PROBLEM[0m   That did not work. What it printed says why.
+
+Your answer [1]:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

@@ -389,7 +389,7 @@ func TestPullRequestsThatArriveAreListedForTheVerbs(t *testing.T) {
 	three(w)
 	h := start(t, w, nil)
 	n := len(w.listed)
-	h.send(prsMsg{threePRs()})
+	h.send(prsMsg{list: threePRs()})
 	if len(w.listed) != n+1 || !strings.Contains(strings.Join(w.listed[n], " "), "+pr/https://github.com/o/api/pull/1") {
 		t.Fatalf("listed = %v", w.listed[n:])
 	}

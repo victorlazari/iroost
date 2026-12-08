@@ -178,3 +178,29 @@ func TestAtReadsALinesRecord(t *testing.T) {
 		}
 	}
 }
+
+func TestOverlayATallPreviewNeverTakesTheChoicesAway(t *testing.T) {
+	art := []string{"a1", "a2", "a3", "a4", "a5", "a6"}
+	o := Overlay{Input: true, Prompt: "theme › ", Selected: 1, Preview: art,
+		Choices: []Choice{{ID: "x", Line: Line{{"one", Plain}}}, {ID: "y", Line: Line{{"two", Plain}}}, {ID: "z", Line: Line{{"three", Plain}}}}}
+	f := o.Frame(40, 8)
+	text := otext(f)
+	if len(f.Lines) != 8 || !strings.Contains(text, "two") {
+		t.Fatalf("the highlighted choice must stay in sight in a short window:\n%s", text)
+	}
+	if !strings.Contains(otext(o.Frame(40, 20)), "a6") {
+		t.Fatal("a tall window shows the whole preview")
+	}
+}
+
+func TestOverlayAPreviewIsDrawnWhenTheChoicesKeepTwoLinesAndDroppedWhenOne(t *testing.T) {
+	o := Overlay{Selected: 0, Preview: []string{"p1", "p2"},
+		Choices: []Choice{{ID: "x", Line: Line{{"one", Plain}}}, {ID: "y", Line: Line{{"two", Plain}}}, {ID: "z", Line: Line{{"three", Plain}}}}}
+	// rule on top, 2 choices, rule, p1, p2: the smallest window that keeps both.
+	if text := otext(o.Frame(20, 6)); !strings.Contains(text, "p2") || !strings.Contains(text, "two") {
+		t.Fatalf("two choice lines and the whole preview:\n%s", text)
+	}
+	if text := otext(o.Frame(20, 5)); strings.Contains(text, "p1") || strings.Contains(text, "p2") || !strings.Contains(text, "two") {
+		t.Fatalf("one line short: no preview at all, the choices stay:\n%s", text)
+	}
+}

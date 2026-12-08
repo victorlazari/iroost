@@ -1,0 +1,14 @@
+Step 5 of 9
+
+  [31m✗ PROBLEM[0m   tmux is not installed here
+  [32m✓ OK[0m        Claude Code is installed here
+  [31m✗ PROBLEM[0m   There is no folder called /Users/ana/Github here
+
+  1) Try again                                (suggested)
+  2) Go back and change the answers
+  3) Save it anyway; I will fix that later
+
+Your answer [1]:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

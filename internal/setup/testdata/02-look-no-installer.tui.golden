@@ -1,0 +1,25 @@
+Step 2 of 9
+
+[1mLooking at this computer[0m
+
+  [32m✓ OK[0m        Ubuntu 26.04 LTS, 64-bit Intel or AMD
+  [31m✗ MISSING[0m   tmux                keeps your sessions running
+  [32m✓ OK[0m        git 2.50.1          names the branch each session is on
+  [31m✗ MISSING[0m   Claude Code         the assistant iroost lists (optional)
+  [31m✗ MISSING[0m   gh                  shows your pull requests (optional)
+  [31m✗ MISSING[0m   Tailscale           lets you use iroost from your phone
+                                  (optional)
+
+iroost needs 1 helper program that is not on this computer yet:
+
+    tmux    keeps your sessions running
+
+Setup does not know how programs are installed on this system, so this
+is one for you: install it the way you usually install programs.
+
+  1) I have installed it: check again    (suggested)
+
+Your answer [1]:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

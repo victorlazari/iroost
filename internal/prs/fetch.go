@@ -54,15 +54,34 @@ func (f Fetcher) Fetch(ctx context.Context) (List, error) {
 // GITHUB_TOKEN or GH_TOKEN (a tmux server keeps the one it started with) outranks the login gh keeps in the keyring:
 // when gh fails with one set, it gets a second try without them.
 func (f Fetcher) gh(ctx context.Context) (List, bool) {
-	args := []string{"api", "graphql", "-f", "query=" + ghQuery, "--jq", ghJQ}
-	out, err := f.Run(ctx, nil, "gh", args...)
-	if err != nil && f.Getenv("GITHUB_TOKEN")+f.Getenv("GH_TOKEN") != "" {
-		out, err = f.Run(ctx, []string{"GITHUB_TOKEN", "GH_TOKEN"}, "gh", args...)
-	}
+	out, err := f.runGh(ctx, "api", "graphql", "-f", "query="+ghQuery, "--jq", ghJQ)
 	if err != nil {
 		return List{}, false
 	}
 	return Parse(out)
+}
+
+// runGh is gh with the second try without the tokens.
+func (f Fetcher) runGh(ctx context.Context, args ...string) (string, error) {
+	out, err := f.Run(ctx, nil, "gh", args...)
+	if err != nil && f.Getenv("GITHUB_TOKEN")+f.Getenv("GH_TOKEN") != "" {
+		out, err = f.Run(ctx, []string{"GITHUB_TOKEN", "GH_TOKEN"}, "gh", args...)
+	}
+	return out, err
+}
+
+// State is what became of a pull request: OPEN, CLOSED or MERGED. Empty when gh is missing or cannot say (offline,
+// signed out, no access): the caller asks again later.
+func (f Fetcher) State(ctx context.Context, url string) string {
+	if _, err := f.LookPath("gh"); err != nil {
+		return ""
+	}
+	out, err := f.runGh(ctx, "pr", "view", url, "--json", "state", "--jq", ".state")
+	state := strings.TrimSpace(out)
+	if err != nil || (state != "OPEN" && state != "CLOSED" && state != "MERGED") {
+		return ""
+	}
+	return state
 }
 
 // GitHub greets an SSH key with its account: "Hi LOGIN! You've successfully authenticated, ..."

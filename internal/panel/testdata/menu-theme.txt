@@ -1,4 +1,4 @@
-   Pokémon theme (IROOST_POKEMON=text in your shell wins|
+   Enable / disable theme (IROOST_POKEMON=text in your s|
 ────────────────────────────────────────────────────────|
 ▌   on, with sprites                                    |
   ● on, text tags only|

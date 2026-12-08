@@ -1,0 +1,14 @@
+Step 7 of 9
+
+[1mWhere is the key file?[0m
+
+Type its full path, for example
+    /Users/ana/.ssh/id_ed25519
+iroost only remembers where the file is. It never reads or copies it.
+
+  [31m✗ PROBLEM[0m   There is no file called /Users/ana/.ssh/nope
+
+Key file:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

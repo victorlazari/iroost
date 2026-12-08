@@ -299,7 +299,7 @@ func TestTheLayoutMenuResetsTheSectionsScroll(t *testing.T) {
 func TestTheThemeMenu(t *testing.T) {
 	h, w := open(t, func(w *fakeWorld) { w.theme = Theme{Mode: "text", Forced: "text"} })
 	h.send(tea.MouseClickMsg{X: 5, Y: 29, Button: tea.MouseLeft})
-	if !strings.Contains(h.screen(), "◐ Pokémon theme (text)") {
+	if !strings.Contains(h.screen(), "◐ Enable / disable theme") {
 		t.Fatalf("%s", h.screen())
 	}
 	h.choose("theme")

@@ -45,7 +45,7 @@ func TestSetViewStopsWhenThereIsNoLayout(t *testing.T) {
 }
 
 func TestSystemTalksToTheLayoutServerOnly(t *testing.T) {
-	if got := strings.Join(argv("set", "x"), " "); got != "tmux -L iroost set x" {
+	if got := strings.Join(Argv(func(string) string { return "" }, "set", "x"), " "); got != "tmux -L iroost set x" {
 		t.Fatalf("%q", got)
 	}
 }

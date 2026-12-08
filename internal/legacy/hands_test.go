@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/victorlazari/iroost/internal/clip"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/scripts"
@@ -267,7 +268,7 @@ func TestRemoteReadsTheSessionFileAndCountsTheBrowsers(t *testing.T) {
 		t.Fatalf("off: %+v", got)
 	}
 	f.put(t, "remote/session", "uuid=abc-1\ngwpid=4242\nurl=https://m.ts.net/abc-1/\npassword=pw\nexpires=1767375000\n")
-	f.Args = func(int) string { return "/x/iroost-remote-gw --ttl 8h --base /abc-1/ --listen x" }
+	f.Args = func(int) string { return "/x/iroost remote serve --ttl 8h --base /abc-1/ --listen x" }
 	got := f.Remote()
 	if !got.On || got.URL != "https://m.ts.net/abc-1/" || got.Password != "pw" || got.Browsers != 5 || !got.Expires.Equal(time.Unix(1767375000, 0)) || got.Allow != "me@example.com" {
 		t.Fatalf("on: %+v", got)
@@ -334,7 +335,7 @@ func TestClipboardProgramsByDesktop(t *testing.T) {
 		{has("xclip"), env("WAYLAND_DISPLAY", "w"), ""},
 		{has(), env(), ""},
 	} {
-		if got := strings.Join(clipboard(c.has, c.env), " "); got != c.want {
+		if got := strings.Join(clip.Program(c.has, c.env), " "); got != c.want {
 			t.Errorf("got %q want %q", got, c.want)
 		}
 	}

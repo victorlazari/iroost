@@ -1,0 +1,16 @@
+Step 7 of 9
+
+Trying to reach ubuntu@server.example ...
+
+  ✗ PROBLEM   iroost could not save it: disk full
+
+Check the address, that the other computer is switched on, and the key
+file.
+
+  1) Try again                         (suggested)
+  2) Go back and change the address
+  3) Skip this computer for now
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Your answer [1]: 

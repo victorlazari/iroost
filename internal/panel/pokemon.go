@@ -3,6 +3,8 @@ package panel
 import (
 	"context"
 	"fmt"
+	"github.com/victorlazari/iroost/internal/mascots"
+	"math/rand/v2"
 	"slices"
 	"strconv"
 	"strings"
@@ -69,36 +71,12 @@ func (m *Model) sentPictures(msg sentMsg) tea.Cmd {
 	}
 	for _, id := range msg.ids {
 		m.sent[id] = msg.at
+		delete(m.sending, id)
 	}
 	return m.rebuild()
 }
 
-var petModes = map[string]render.PetMode{"text": render.PetsText, "sprite": render.PetsSprite}
-
-// petsData is the theme as the list draws it: a picture the terminal has, else the half blocks.
-func (m *Model) petsData() render.Pets {
-	p := render.Pets{Mode: petModes[m.pets.Mode], SleepAfter: m.pets.SleepAfter, Of: map[string]render.Pet{}}
-	for key, n := range m.pets.Of {
-		pet := render.Pet{Number: n, Awake: m.pets.Blocks[n].Awake, Asleep: m.pets.Blocks[n].Asleep}
-		if m.has(n) {
-			pet.Awake = pokemon.Placeholder(n)
-			pet.Asleep = pet.Awake
-		}
-		if m.has(n + pokemon.SleepIDs) {
-			pet.Asleep = pokemon.Placeholder(n + pokemon.SleepIDs)
-		}
-		p.Of[key] = pet
-	}
-	return p
-}
-
-// has reports whether the terminal has picture id, and the theme still draws pictures.
-func (m *Model) has(id int) bool {
-	_, sent := m.sent[id]
-	return sent && m.pets.Pictures[id] != nil
-}
-
-// choosePokemon is p: the session's Pokémon from the 151. Typing a name or a number narrows them.
+// choosePokemon is p: the session's theme (Pokémon, or a mascot pack), then its character. Typing narrows each list.
 func (m *Model) choosePokemon(key string) tea.Cmd {
 	prof, name, ok := viewer.SplitKey(key)
 	if !ok {
@@ -106,9 +84,107 @@ func (m *Model) choosePokemon(key string) tea.Cmd {
 	}
 	w := m.world
 	return func() tea.Msg {
-		sprites := w.Sprites()
-		return doMsg(func(m *Model) tea.Cmd { m.pokemonMenu(prof, name, sprites); return nil })
+		reg := w.MascotPacks()
+		return doMsg(func(m *Model) tea.Cmd { return m.themePicker(prof, name, reg) })
 	}
+}
+
+// themePicker is the first menu of p: Pokémon, then each pack.
+func (m *Model) themePicker(prof, name string, reg *mascots.Registry) tea.Cmd {
+	w := m.world
+	choices := []render.Choice{plain("pokemon", "Pokémon")}
+	for _, id := range reg.IDs() {
+		choices = append(choices, plain(id, reg.Pack(id).Title))
+	}
+	m.open(overlay{Overlay: render.Overlay{Input: true, Prompt: "Theme for " + name + " › ", Choices: choices}, done: func(m *Model, id string) tea.Cmd {
+		if id != "pokemon" {
+			return m.characterPicker(prof, name, reg.Pack(id))
+		}
+		return func() tea.Msg {
+			sprites := w.Sprites()
+			return doMsg(func(m *Model) tea.Cmd { m.pokemonMenu(prof, name, sprites); return nil })
+		}
+	}})
+	return nil
+}
+
+// previewEvery is how often a mascot's preview moves on to its next look.
+const previewEvery = 700 * time.Millisecond
+
+type previewMsg struct{ seq int }
+
+// on moves the preview of the overlay that asked (a newer overlay has another number) to its next look.
+func (e previewMsg) on(m *Model) tea.Cmd {
+	if m.ov == nil || m.ovSeq != e.seq || m.ov.preview == nil {
+		return nil
+	}
+	m.ov.step++
+	m.ov.show()
+	return m.opts.After(previewEvery, e)
+}
+
+// characterPicker is the second menu: Shuffle, then the pack's characters, each previewed walking through the
+// states a mascot has (work, waiting, asleep, the reactions). With motion off the preview holds its first look.
+func (m *Model) characterPicker(prof, name string, p *mascots.Pack) tea.Cmd {
+	key := prof + "/" + name
+	now, here := m.pets.Mascots[key]
+	here = here && now.Pack.ID == p.ID
+	choices := []render.Choice{plain("shuffle", "Shuffle")}
+	for _, c := range p.Characters {
+		choices = append(choices, plain(strconv.Itoa(c.ID), c.Name))
+	}
+	var title []string
+	if here {
+		title = []string{" now " + now.Char.Tag()}
+	}
+	ov := overlay{Overlay: render.Overlay{Title: title, Input: true, Prompt: p.Title + " › ", Choices: choices},
+		preview: func(id string, step int) []string { return characterPreview(p, id, step) },
+		done: func(m *Model, id string) tea.Cmd {
+			n, _ := strconv.Atoi(id)
+			if id == "shuffle" {
+				n = shuffled(p, now.ID, here)
+			}
+			w := m.world
+			return tea.Sequence(func() tea.Msg { w.SetMascot(prof, name, p.ID, n); return nil }, m.retheme())
+		}}
+	m.open(ov)
+	if here {
+		m.ov.highlight(strconv.Itoa(now.ID))
+	}
+	if !m.opts.Motion {
+		return nil
+	}
+	return m.opts.After(previewEvery, previewMsg{m.ovSeq})
+}
+
+// shuffled is a random character of p, never the one the session has (a shuffle that lands on it shows nothing).
+func shuffled(p *mascots.Pack, current int, has bool) int {
+	pool := make([]int, 0, len(p.Characters))
+	for _, c := range p.Characters {
+		if !has || c.ID != current || len(p.Characters) == 1 {
+			pool = append(pool, c.ID)
+		}
+	}
+	return pool[rand.IntN(len(pool))]
+}
+
+// characterPreview is the highlighted choice's preview: the character at its step of the tour, in words under it.
+func characterPreview(p *mascots.Pack, id string, step int) []string {
+	if id == "shuffle" {
+		return []string{"Choose a random " + p.Title + " mascot"}
+	}
+	n, _ := strconv.Atoi(id)
+	c, ok := p.CharacterByID(n)
+	if !ok {
+		return nil
+	}
+	tour := mascots.Tour()
+	look := tour[step%len(tour)]
+	caption := mascots.Caption(look)
+	if look.State == mascots.StateReact {
+		caption += " · " + c.Name + " " + p.ReactionVerb
+	}
+	return append(mascots.BlocksFull(mascots.Render(p, c, look)), "\x1b[90m"+caption+"\x1b[m")
 }
 
 func (m *Model) pokemonMenu(prof, name string, sprites map[int][]string) {
@@ -123,7 +199,7 @@ func (m *Model) pokemonMenu(prof, name string, sprites map[int][]string) {
 	}
 	m.open(overlay{
 		Overlay: render.Overlay{Title: title, Input: true, Prompt: "Pokémon for " + name + " › ", Choices: choices},
-		preview: func(id string) []string {
+		preview: func(id string, _ int) []string {
 			n, _ := strconv.Atoi(id)
 			if art := sprites[n]; len(art) == pokemon.Lines {
 				return art

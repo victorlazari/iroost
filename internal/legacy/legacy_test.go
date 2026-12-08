@@ -117,12 +117,12 @@ func TestWebIsOnOnlyWhileTheRecordedGatewayRuns(t *testing.T) {
 		if pid != 4242 {
 			t.Fatalf("asked about pid %d", pid)
 		}
-		return "/x/iroost-remote-gw --listen 1 --base /abc-1/ --more"
+		return "/x/iroost remote serve --listen 1 --base /abc-1/ --more"
 	}
 	if !f.Load().Web {
 		t.Fatal("the gateway of this session runs: web is on")
 	}
-	f.Args = func(int) string { return "/x/iroost-remote-gw --listen 1 --base /other/ --more" }
+	f.Args = func(int) string { return "/x/iroost remote serve --listen 1 --base /other/ --more" }
 	if f.Load().Web {
 		t.Fatal("that pid is another session's gateway now")
 	}
@@ -286,7 +286,7 @@ func TestABrowsersPickIsKeptForAReconnect(t *testing.T) {
 
 func TestWebNeedsBothAGatewayPidAndTheSessionsUUID(t *testing.T) {
 	f := newFixture(t)
-	f.Args = func(int) string { return "/x/iroost-remote-gw --listen 1 --base // --base /abc-1/ --more" }
+	f.Args = func(int) string { return "/x/iroost remote serve --listen 1 --base // --base /abc-1/ --more" }
 	for name, session := range map[string]string{
 		"no uuid":   "gwpid=4242\n",
 		"no pid":    "uuid=abc-1\n",

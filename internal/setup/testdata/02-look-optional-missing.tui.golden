@@ -1,0 +1,17 @@
+Step 2 of 9
+
+[1mLooking at this computer[0m
+
+  [32m✓ OK[0m        macOS 27, Apple chip
+  [32m✓ OK[0m        tmux 3.8            keeps your sessions running
+  [32m✓ OK[0m        git 2.50.1          names the branch each session is on
+  [31m✗ MISSING[0m   Claude Code         the assistant iroost lists (optional)
+  [31m✗ MISSING[0m   gh                  shows your pull requests (optional)
+  [31m✗ MISSING[0m   Tailscale           lets you use iroost from your phone
+                                  (optional)
+
+Everything iroost needs is here. Three optional things are missing;
+setup comes back to them later.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

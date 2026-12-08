@@ -65,3 +65,49 @@ var (
 //
 //go:embed keys.txt
 var Keys string
+
+// Clip runs on a machine before a viewer attaches. With tmux's mouse on, a drag selects in tmux, out of the
+// terminal's reach: releasing the mouse copies the selection and keeps it shown, Ctrl+C copies it and leaves copy
+// mode, and the copy reaches the clipboard of the computer in front of you: through pbcopy on a Mac, and through
+// the terminal (OSC 52) from any machine, SSH included. window-size smallest keeps a session's height inside the
+// viewer pane even when another client is taller. It ends its line, so a script can follow.
+//
+//go:embed clip.sh
+var Clip string
+
+// What the viewer and `iroost attach` run on a session's machine.
+var (
+	// Has succeeds when session $1 is there.
+	//go:embed has.sh
+	Has string
+
+	//go:embed attach.sh
+	attachFile string
+	//go:embed viewer-attach.sh
+	viewerAttachFile string
+	//go:embed viewer-exec.sh
+	viewerExecFile string
+
+	// Attach puts this terminal into session $1 (Ctrl-b d leaves it), after Clip.
+	Attach = Clip + attachFile
+	// ViewerAttach is Attach for panel $1's viewer and session $2: it exits 3 when the session is gone, and notes the
+	// viewer's terminal where Switch and Detach find its tmux client.
+	ViewerAttach = viewerAttachFile + Clip + viewerExecFile
+)
+
+// What the session and profile commands run on a machine.
+var (
+	// Start (after Exp) starts session $1 running command $2 (empty: the machine's shell) in the profile's root $3
+	// or, when $1 names a folder of the repositories folder $4, in that folder; $7 is a folder asked for. $5 is the
+	// model and $6 the agent (claude, agy, opencode or term). It says where it started and waits until the agent is
+	// up: it trusts the repository folder on a first run and reads Claude's Remote Control link.
+	//go:embed start.sh
+	Start string
+	// ProfileTest (after Exp) reports, as key=value lines, whether the machine has tmux, claude $1, agy $5 and
+	// opencode $4, and the folders repos $2 and root $3. A required thing that is not there reads "missing".
+	//go:embed profile-test.sh
+	ProfileTest string
+	// FindAgents prints claude=, agy= and opencode= with the path of each where it is installed.
+	//go:embed find-agents.sh
+	FindAgents string
+)

@@ -14,6 +14,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
+	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
 	"github.com/victorlazari/iroost/internal/render"
@@ -90,6 +91,17 @@ type Hands interface {
 	// written and missing art is cut.
 	Pets(rows []collect.Rows, unread map[string]alert.Kind, fresh bool) Pets
 	SetPokemon(profile, session string, n int)
+	// MascotPacks are the mascot packs: the built-in ones and the person's own. SetMascot gives a session the
+	// character id of a pack.
+	MascotPacks() *mascots.Registry
+	SetMascot(profile, session, theme string, id int)
+	// Pet counts a pet on a session's mascot and returns its counts.
+	Pet(profile, session string) mascots.Stats
+	// Count counts finished tasks, once each however many times or panels saw them end, and returns the ones that were
+	// new. Watch compares the open pull requests with the ones last seen and returns what happened to the sessions
+	// working on them: a merge, a check that started to fail.
+	Count(events []mascots.Event) []mascots.Event
+	Watch(l *prs.List, rows []collect.Rows) []mascots.Event
 	// Sprites are the half-block sprites cut so far, by number: the picker's previews.
 	Sprites() map[int][]string
 	// Music is what Spotify plays, nil when nothing; Play is a button of its block: prev, playpause, next, or seek
@@ -100,10 +112,12 @@ type Hands interface {
 
 // Pets is the Pokémon theme as the files, the tools and the terminal allow it.
 type Pets struct {
-	Mode       string         // off, text or sprite
-	SleepAfter int            // seconds idle before a Pokémon sleeps
-	Of         map[string]int // each session's Pokémon, by its key
-	Blocks     map[int]Sprite // their sprites in half blocks, by number
+	Mascots    map[string]mascots.Seat  // the sessions whose mascot is a pack's, by key; the rest have a Pokémon in Of
+	Stats      map[string]mascots.Stats // each session's pets and finished tasks
+	Mode       string                   // off, text or sprite
+	SleepAfter int                      // seconds idle before a Pokémon sleeps
+	Of         map[string]int           // each session's Pokémon, by its key
+	Blocks     map[int]Sprite           // their sprites in half blocks, by number
 	// Pictures are their sprites as PNGs by image id (the number, plus 200 asleep), when the terminal draws
 	// pictures (Kitty graphics); nil when it does not.
 	Pictures map[int][]byte
@@ -140,7 +154,8 @@ type Remote struct {
 // Options are the panel's settings.
 type Options struct {
 	ID         string // the panel's ID: the zsh verbs and the viewer's files are named after it
-	Motion     bool   // the status glyphs move
+	Motion     bool   // the status glyphs and the mascots move
+	Pointer    bool   // ask the terminal for the pointer's every move: a mascot perks up under it (IROOST_POINTER=on)
 	PRs        bool   // list pull requests
 	MenuLeft   bool   // the left button opens a row's menu (IROOST_MENU_BUTTON=left)
 	Music      bool   // ask Spotify what plays (a Mac, and IROOST_SPOTIFY is not off)

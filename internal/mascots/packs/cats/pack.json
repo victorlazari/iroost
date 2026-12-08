@@ -1,0 +1,711 @@
+{
+  "id": "cats",
+  "title": "Cats",
+  "reaction_name": "purrs",
+  "reaction_verb": "purrs",
+  "templates": {
+    "body": [
+      "....",
+      "....",
+      ".......p...p",
+      ".......pp.pp",
+      ".......pepep",
+      ".......ppapp",
+      "......ppsspp..p",
+      "......ppssppppp",
+      "......pp..pp"
+    ],
+    "Tabby": [
+      "",
+      "......h",
+      "",
+      "",
+      "",
+      "........a"
+    ],
+    "Calico": [
+      "",
+      ".......h",
+      "",
+      "",
+      "",
+      ".......aa"
+    ],
+    "Bobtail": [
+      "",
+      "........h",
+      "",
+      "",
+      "",
+      "......asa"
+    ],
+    "Siamese": [
+      "",
+      ".........h",
+      "",
+      "",
+      "",
+      ".........ss"
+    ],
+    "Rex": [
+      "",
+      "..........h",
+      "",
+      "",
+      "",
+      ".......s.s"
+    ]
+  },
+  "characters": [
+    {
+      "id": 1,
+      "name": "Coral Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 2,
+      "name": "Amber Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 3,
+      "name": "Honey Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 4,
+      "name": "Moss Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 5,
+      "name": "Tide Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 6,
+      "name": "Azure Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 7,
+      "name": "Dusk Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 8,
+      "name": "Lilac Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 9,
+      "name": "Rose Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 10,
+      "name": "Hazel Tabby",
+      "species": "Tabby",
+      "body": "body",
+      "pattern": "Tabby",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 11,
+      "name": "Coral Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 12,
+      "name": "Amber Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 13,
+      "name": "Honey Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 14,
+      "name": "Moss Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 15,
+      "name": "Tide Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 16,
+      "name": "Azure Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 17,
+      "name": "Dusk Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 18,
+      "name": "Lilac Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 19,
+      "name": "Rose Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 20,
+      "name": "Hazel Calico",
+      "species": "Calico",
+      "body": "body",
+      "pattern": "Calico",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 21,
+      "name": "Coral Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 22,
+      "name": "Amber Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 23,
+      "name": "Honey Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 24,
+      "name": "Moss Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 25,
+      "name": "Tide Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 26,
+      "name": "Azure Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 27,
+      "name": "Dusk Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 28,
+      "name": "Lilac Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 29,
+      "name": "Rose Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 30,
+      "name": "Hazel Bobtail",
+      "species": "Bobtail",
+      "body": "body",
+      "pattern": "Bobtail",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 31,
+      "name": "Coral Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 32,
+      "name": "Amber Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 33,
+      "name": "Honey Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 34,
+      "name": "Moss Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 35,
+      "name": "Tide Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 36,
+      "name": "Azure Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 37,
+      "name": "Dusk Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 38,
+      "name": "Lilac Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 39,
+      "name": "Rose Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 40,
+      "name": "Hazel Siamese",
+      "species": "Siamese",
+      "body": "body",
+      "pattern": "Siamese",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 41,
+      "name": "Coral Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#ef776f",
+        "s": "#85bc79",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 42,
+      "name": "Amber Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#ecae57",
+        "s": "#5ac2ac",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 43,
+      "name": "Honey Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#dad265",
+        "s": "#6eaada",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 44,
+      "name": "Moss Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#85bc79",
+        "s": "#8387cf",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 45,
+      "name": "Tide Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#5ac2ac",
+        "s": "#b882c4",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 46,
+      "name": "Azure Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#6eaada",
+        "s": "#db8eae",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 47,
+      "name": "Dusk Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#8387cf",
+        "s": "#b69676",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 48,
+      "name": "Lilac Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#b882c4",
+        "s": "#ef776f",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 49,
+      "name": "Rose Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#db8eae",
+        "s": "#ecae57",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    },
+    {
+      "id": 50,
+      "name": "Hazel Rex",
+      "species": "Rex",
+      "body": "body",
+      "pattern": "Rex",
+      "palette": {
+        "p": "#b69676",
+        "s": "#dad265",
+        "a": "#ffd166",
+        "e": "#231f34"
+      }
+    }
+  ]
+}

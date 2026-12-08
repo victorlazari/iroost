@@ -1,0 +1,15 @@
+Step 7 of 9
+
+[1mWhat is the other computer's address?[0m
+
+It looks like a name and a machine, with an @ in the middle:
+    ubuntu@203.0.113.10
+The first part is your user name there.
+
+  [31m✗ PROBLEM[0m   An address has one @ in the middle, like
+              ubuntu@203.0.113.10.
+
+Address:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

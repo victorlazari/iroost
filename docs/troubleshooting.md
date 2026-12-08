@@ -493,6 +493,17 @@ box-drawing characters (Ghostty's default does).
 
 **Fix:** `export IROOST_PANEL_WIDTH=64` (the default is 56).
 
+### A Claude session shows working, waiting or idle wrongly
+
+Sessions that `iroost start` and `iroost run` begin carry Claude Code hooks (`--settings`): a prompt sent or a tool run
+sets the tmux session option `@iroost_state` to `work`, a permission or question dialog sets `wait`, the end of a turn
+sets `idle`. The session scan prefers `wait` and `idle` from it over what it reads on the screen, and still reads the
+screen for `work` (Esc interrupts Claude without a Stop hook), for "Claude exited", and for every session without the
+option: older ones, agy, opencode and plain terminals. `tmux show-options -t =NAME @iroost_state` shows it.
+
+**Fix:** end the session and start it again with iroost (a Claude started by hand in tmux has no hooks and is read from
+its screen).
+
 ### No Remote Control link
 
 The link appears once Claude prints it, a few seconds after the session starts. Remote Control needs Claude Code
@@ -508,7 +519,30 @@ The panel in a browser over Tailscale (`w`, `[web]`, `iroost remote`) is describ
 `iroost doctor` checks its pieces in its "remote" section. Each heading below is the exact text you see: in the
 terminal, in `doctor`, in an alert, or on the page in the browser.
 
+### `the gateway did not start: … go to: https://login.tailscale.com/…`, or doctor's `the node is not signed in yet`
+
+By default the gateway is a Tailscale node of its own and must be signed in once. `remote on` waits 60 seconds for it,
+then turns everything off and shows the last lines of `~/.cache/iroost/remote/remote.log`, which hold the login link
+(or the reason: HTTPS certificates off, no network).
+
+**Fix:** open the link and approve the node, then `iroost remote on` again; or create an auth key in the admin console
+and run `TS_AUTHKEY=tskey-... iroost remote on` (the key is only read by the node; iroost never writes it down). The
+node's key is then kept in `~/.cache/iroost/remote/node/`, which must stay 0700 (doctor says "the node's folder ... is
+0755" when it is not: `chmod 700` it).
+
+### `could not verify your Tailscale identity`, or a 403 for someone who should be allowed
+
+The gateway asks Tailscale who is at the other end of each connection. When it cannot tell (the node's Tailscale lost
+its connection), or the device is tagged (it has no user), it refuses: failing closed is deliberate, and a header
+claiming to be an allowed login is ignored. The log (`~/.cache/iroost/remote/remote.log`) says which: "cannot tell who it
+is" with the reason, or "not allowlisted" with the login.
+
+**Fix:** open the page from a device signed in as an allowed user (not tagged), or add the login with
+`iroost remote off`, then `iroost remote on --allow you@example.com,other@example.com`.
+
 ### `remote needs Tailscale (tailscale.com/download)`, or doctor's `no Tailscale`
+
+(Only with `IROOST_REMOTE_LISTENER=serve`; the default node does not use this computer's Tailscale.)
 
 Neither `tailscale` is on your PATH nor, on macOS, the app is in `/Applications/Tailscale.app`. The installer never
 installs Tailscale: it is a system VPN app.

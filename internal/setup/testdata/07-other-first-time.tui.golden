@@ -1,0 +1,19 @@
+Step 7 of 9
+
+[1mThis is the first time this computer talks to 203.0.113.10.[0m
+
+It identifies itself with this fingerprint:
+    SHA256:5OgP3/+kA9ZPj3HFO632aZ8uqcg1m7fXKgdqIXmc+bk
+If someone gave you a fingerprint for it, compare them.
+
+If you say yes, setup adds 1 line to this file, so the two computers
+know each other next time:
+    /Users/ana/.ssh/known_hosts
+
+  1) It is the right computer: remember it
+  2) I am not sure: stop here                 (suggested)
+
+Your answer [2]:
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)

@@ -16,3 +16,17 @@ func TestSystemRunsTmux(t *testing.T) {
 		t.Fatalf("out %q, err %v", out, err)
 	}
 }
+
+func TestTheLayoutServerIsIroostUnlessTheEnvironmentNamesAnother(t *testing.T) {
+	none := func(string) string { return "" }
+	if got := Socket(none); got != "iroost" {
+		t.Fatalf("default socket %q", got)
+	}
+	named := func(k string) string { return map[string]string{"IROOST_TMUX_SOCKET": "mine"}[k] }
+	if got := Socket(named); got != "mine" {
+		t.Fatalf("named socket %q", got)
+	}
+	if got := strings.Join(Argv(named, "ls"), " "); got != "tmux -L mine ls" {
+		t.Fatalf("argv %q", got)
+	}
+}

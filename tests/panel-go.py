@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""The panel (cmd/iroost-panel) under a real terminal: `iroost _panel` starts it in a pane of this test's own tmux
+"""The panel under a real terminal: `iroost _panel` (the Go binary) runs it in a pane of this test's own tmux
 server, which is the terminal that draws it. The sessions it lists live on a second server of this test, under a
 temporary HOME. An osascript stand-in takes 2 seconds, as the focus call a click ends with can. An fzf stand-in
 records every call: there must be none.
 It checks that:
 
-- `iroost _panel` runs the panel; without a binary it says in one sentence how to get it, and closes on a key;
+- `iroost _panel` runs the panel in its own process;
 - the sessions are listed, the first one goes to the viewer, and the arrow keys move the highlight and the viewer;
 - thirty wheel events scroll the list and leave the highlight, and so the viewer, where it is;
 - a click on a session points the viewer at it, and keys still answer while the slow focus call runs;
@@ -15,26 +15,28 @@ It checks that:
   the menu; x asks, and y ends the session;
 - a resize redraws to the new size; q ends the panel and closes the viewer;
 - nothing ever started fzf;
-- with pictures on (Kitty graphics), a sprite is sent to the terminal before the cells that show it, in true color.
+- with pictures on (Kitty graphics), a sprite is sent to the terminal before the cells that show it, in true color;
+- with a mascot pack as the theme, its pictures go under image ids above 255, and h pets the highlighted session's
+  mascot: one small file, the picture drawn again.
 
-Run: python3 tests/panel-go.py. Needs tmux, zsh and Go; skips otherwise.
+Run: python3 tests/panel-go.py. Needs tmux, and Go to build iroost (or IROOST_BIN, a built one); skips otherwise.
 """
-import fcntl, os, pty, select, shutil, struct, subprocess, sys, tempfile, termios, time
+import fcntl, os, pty, re, select, shutil, struct, subprocess, sys, tempfile, termios, time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 N = 14  # sessions, three lines each: more than the 40-line terminal shows
 fails = []
 
-for c in ('tmux', 'zsh', 'go'):
+for c in ('tmux',) + (() if os.environ.get('IROOST_BIN') else ('go',)):
     if not shutil.which(c):
         print(f'skip: needs {c}'); sys.exit(0)
 
 T = Path(tempfile.mkdtemp(prefix='iroost-go-')).resolve()
 HOME, BIN, W, SOCK, TERM_SOCK = T / 'home', T / 'bin', T / 'w', T / 'tmux.sock', T / 'term.sock'
 STATE = HOME / '.cache/iroost'
-PANEL = T / 'iroost-panel'
-for d in (HOME, BIN, W, STATE):
+IROOST = T / 'app' / 'iroost'  # a path of this test's own: `_quit` and `close` never match another iroost
+for d in (HOME, BIN, W, STATE, IROOST.parent):
     d.mkdir(parents=True)
 RT = shutil.which('tmux')
 
@@ -61,11 +63,14 @@ stub('fzf', f'echo "fzf $*" >>{T}/fzf-calls; exit 1')
 env = {k: v for k, v in os.environ.items() if not k.startswith(('TMUX', 'XDG_', 'IROOST_', 'FZF_'))}
 env.update(HOME=str(HOME), PATH=f'{BIN}:{env["PATH"]}', LC_ALL='C.UTF-8', TMPDIR=str(T), SHELL='/bin/sh',
            IROOST_PRS='0', IROOST_POKEMON='off', IROOST_SPOTIFY='off', IROOST_PANEL_WIDTH='56',
-           IROOST_NOTIFY='off', IROOST_SOUND='off', IROOST_PANEL_BIN=str(PANEL))
+           IROOST_NOTIFY='off', IROOST_SOUND='off')
 
-build = subprocess.run(['go', 'build', '-o', str(PANEL), './cmd/iroost-panel'], cwd=REPO, capture_output=True, text=True)
-if build.returncode:
-    print('FAIL: go build ./cmd/iroost-panel\n' + build.stderr); sys.exit(1)
+if os.environ.get('IROOST_BIN'):
+    shutil.copy(os.environ['IROOST_BIN'], IROOST)
+else:
+    build = subprocess.run(['go', 'build', '-o', str(IROOST), './cmd/iroost'], cwd=REPO, capture_output=True, text=True)
+    if build.returncode:
+        print('FAIL: go build ./cmd/iroost\n' + build.stderr); sys.exit(1)
 
 prof = HOME / '.config/iroost/profiles'
 prof.mkdir(parents=True)
@@ -92,7 +97,7 @@ viewer = subprocess.Popen(['sleep', '300'])
 
 def start(extra=''):
     exports = ''.join(f"export {k}='{v}'\n" for k, v in env.items() if k.isidentifier() and "'" not in v)
-    (T / 'start').write_text(f'#!/bin/sh\nunset TMUX TMUX_PANE\n{exports}{extra}\nexec {REPO}/bin/iroost _panel 1\n')
+    (T / 'start').write_text(f'#!/bin/sh\nunset TMUX TMUX_PANE\n{exports}{extra}\nexec {IROOST} _panel 1\n')
     (T / 'start').chmod(0o755)
     term('-f', '/dev/null', 'new-session', '-d', '-s', 'term', '-x', '56', '-y', '40', str(T / 'start'))
 
@@ -153,7 +158,7 @@ def run():
     start()
     if not check(wait(lambda: shows('loc01') and shows('[≡ menu]'), 20), 'the panel never listed its sessions'):
         return
-    check(running(f'{PANEL} --id 1'), 'switch: iroost _panel did not start the Go panel')
+    check(running(f'{IROOST} _panel 1'), 'the panel is not this iroost')
     check(wait(lambda: target() == 'local/loc01', 5), f'start: the first session did not go to the viewer ({target()!r})')
     check(wait(lambda: highlighted() == 'loc01', 3), f'start: the highlight is on {highlighted()}')
 
@@ -246,15 +251,9 @@ def run():
     check(wait(lambda: term('has-session', '-t', 'term').returncode != 0, 10), 'q: the panel did not end')
     check(wait(lambda: viewer.poll() is not None, 5), 'q: the viewer was not closed (_quit)')
 
-    # No binary: one sentence that says how to get it, and a key closes.
-    start("export IROOST_PANEL_BIN=/nonexistent/iroost-panel")
-    check(wait(lambda: shows('IROOST_PANEL_BIN names /nonexistent/iroost-panel') and shows('press a key'), 10),
-          'no binary: the panel did not say how to get one')
-    raw(' ')
-    check(wait(lambda: term('has-session', '-t', 'term').returncode != 0, 10), 'no binary: a key did not close it')
-
     check(not (T / 'fzf-calls').exists(), f'fzf was started: {(T / "fzf-calls").read_text() if (T / "fzf-calls").exists() else ""}')
     pictures()
+    mascots()
 
 
 def click(text):
@@ -283,11 +282,13 @@ def pictures():
     (STATE / 'pokemon/local/loc01').write_text('25')
     for n in ('curl', 'magick'):
         stub(n, 'exit 1')
-    e = dict(env, IROOST_POKEMON='sprite', IROOST_POKEMON_IMAGES='1', IROOST_SELF=f'{REPO}/bin/iroost', TERM='xterm-256color')
+    (STATE / '2.me').write_text('panel-terminal')
+    # As wide as the terminal already: the split is not narrowed (that asks Ghostty, two seconds a call here).
+    e = dict(env, IROOST_POKEMON='sprite', IROOST_POKEMON_IMAGES='1', IROOST_PANEL_WIDTH='70', TERM='xterm-256color')
     e.pop('COLORTERM', None)
     fd, slave = pty.openpty()
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 70, 0, 0))
-    panel = subprocess.Popen([str(PANEL), '--id', '2'], env=e, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+    panel = subprocess.Popen([str(IROOST), '_panel', '2'], env=e, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
     os.close(slave)
     out, end = b'', time.monotonic() + 6
     while time.monotonic() < end and out.count('\U0010EEEE'.encode()) < 30:
@@ -304,6 +305,45 @@ def pictures():
     check(sent >= 0, 'pictures: the sprite was not sent to the terminal')
     check(0 <= sent < cell, 'pictures: the cells that show the sprite were drawn before it was sent')
     check('\x1b[38;2;0;0;25' in text, 'pictures: the cells do not name picture 25 by their color')
+
+
+def mascots():
+    """A mascot pack on a pseudo-terminal that draws pictures: ids above 255, and h pets the highlighted session."""
+    (STATE / '3.me').write_text('panel-terminal')
+    e = dict(env, IROOST_MASCOT_THEME='cats', IROOST_POKEMON='sprite', IROOST_POKEMON_IMAGES='1', IROOST_PANEL_WIDTH='70',
+             TERM='xterm-256color')
+    e.pop('COLORTERM', None)
+    fd, slave = pty.openpty()
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 70, 0, 0))
+    panel = subprocess.Popen([str(IROOST), '_panel', '3'], env=e, stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+    os.close(slave)
+
+    def read_for(secs, until):
+        out, end = b'', time.monotonic() + secs
+        while time.monotonic() < end and not until(out):
+            if select.select([fd], [], [], 0.2)[0]:
+                try:
+                    out += os.read(fd, 65536)
+                except OSError:
+                    break
+        return out
+
+    out = read_for(8, lambda o: o.count('\U0010EEEE'.encode()) >= 30)
+    stats = STATE / 'pet-stats/local/loc01.json'
+    # The panel is in its first screen; h pets the highlighted session (loc01).
+    os.write(fd, b'h')
+    out += read_for(6, lambda o: stats.exists())
+    out += read_for(1, lambda o: False)
+    panel.kill()
+    panel.wait(timeout=5)
+    os.close(fd)
+    text = out.decode('utf-8', 'replace')
+    ids = [int(i) for i in re.findall(r'\x1b_Ga=T,f=100,t=d,i=(\d+),U=1,c=10,r=3,q=2', text)]
+    check(ids and all(i > 255 for i in ids), f'mascots: picture ids {ids[:5]} are not all above 255')
+    check(bool(ids) and any(f'\x1b[38;2;{i >> 16 & 255};{i >> 8 & 255};{i & 255}m' in text for i in ids),
+          'mascots: the cells do not name a picture by its three bytes')
+    check(stats.exists() and '"pets":1' in stats.read_text(), 'mascots: h did not count a pet')
+    check(len(set(ids)) >= 2, 'mascots: the reaction was not drawn as another picture')
 
 
 try:

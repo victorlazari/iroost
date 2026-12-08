@@ -1,0 +1,19 @@
+Step 2 of 9
+
+How to install the helper programs yourself
+
+Open another terminal window and run:
+
+    /bin/bash -c "$(curl -fsSL \
+    https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+Then:
+
+    brew install tmux git
+
+When that is done, come back here and press Enter. Setup will check this
+computer again.
+
+Enter = continue    b = back    ? = what is this
+q = quit (your progress is saved)
+Press Enter to continue: 
