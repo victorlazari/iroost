@@ -183,7 +183,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveLogout(w, r, login)
 		return
 	}
-	tok, ok := s.session(r)
+	tok, ok := s.session(r, !s.passive(r.URL.Path))
 	if !ok {
 		if wantsHTML(r) {
 			http.Redirect(w, r, s.base+"login", http.StatusSeeOther)
@@ -218,4 +218,16 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w = &upgradeWriter{ResponseWriter: w, s: s, tok: tok}
 	}
 	s.proxy.ServeHTTP(w, r)
+}
+
+// passive reports whether path is something the page fetches by itself, every few seconds or on load: the status and
+// the sessions strip, the client script, the manifest, the icons and the Pokémon pictures. It is no sign that a person
+// is there, so it must not postpone the idle logout.
+func (s *server) passive(path string) bool {
+	name := strings.TrimPrefix(path, s.base)
+	switch name {
+	case statusPath, sessionsPath, clientPath, manifestPath:
+		return true
+	}
+	return strings.HasPrefix(name, iconPath) || strings.HasPrefix(name, pokemonPrefix)
 }

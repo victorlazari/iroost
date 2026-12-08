@@ -570,7 +570,7 @@ func TestIdlePastLimitNotRenewed(t *testing.T) {
 				r := httptest.NewRequest("GET", s.base, nil)
 				r.AddCookie(&http.Cookie{Name: cookieName, Value: tok})
 				r.Header.Set("Tailscale-User-Login", "a@x")
-				if _, ok := s.session(r); ok {
+				if _, ok := s.session(r, true); ok {
 					t.Error("a request past --idle was let in")
 				}
 			} else {
@@ -618,4 +618,32 @@ func sessionCount(s *server) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return len(s.sessions)
+}
+
+// The page polls iroost-status and iroost-sessions every few seconds: that is the page, not a person, so a tab left
+// open and unattended still logs out after --idle. Typing, and the sign-in actions, still count.
+func TestIdlePollingDoesNotKeepASessionAlive(t *testing.T) {
+	var mu sync.Mutex
+	var jump time.Duration
+	clock := func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		return time.Now().Add(jump)
+	}
+	dir := sockDir(t)
+	up := filepath.Join(dir, "ttyd.sock")
+	s, c, _ := startGatewayWith(t, dir, up, []string{"you@example.com"}, func(s *server) { s.now = clock; s.idle = 30 * time.Minute })
+	tok := s.newSession("you@example.com")
+	for _, path := range []string{statusPath, sessionsPath, clientPath, manifestPath, iconPath + "192.png", pokemonPrefix + "1.png"} {
+		for range 3 {
+			mu.Lock()
+			jump += 20 * time.Minute
+			mu.Unlock()
+			get(t, s, c, "GET", testBase+path, tok)
+		}
+		if sessionCount(s) != 0 {
+			t.Fatalf("polling %s for 60 minutes kept a 30-minute-idle session alive", path)
+		}
+		tok = s.newSession("you@example.com")
+	}
 }

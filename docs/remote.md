@@ -19,7 +19,7 @@ In the panel, `w` or the `[web]` button does the same: see [From the panel](#fro
 
 | Variable | Default | What it sets |
 |----------|---------|--------------|
-| `IROOST_REMOTE_TTL` | `8h` | How long the remote stays on (`--ttl` wins over it). Hours, minutes or seconds: `8h`, `90m`, `1h30m`. |
+| `IROOST_REMOTE_TTL` | `8h` | How long the remote stays on (`--ttl` wins over it). Hours, minutes or seconds: `8h`, `90m`, `1h30m`. At most `24h`. |
 | `IROOST_REMOTE_IDLE` | `30m` | A browser that sends no input for this long is logged out and its panel ends. |
 | `IROOST_REMOTE_NOTIFY` | `1` | `0` turns off the remote's alerts. `IROOST_NOTIFY=0` (the sessions' alerts) does not, so a wrong-password burst is still seen. |
 | `IROOST_REMOTE_PWLEN` | `16` | The password's length, 12 at least. |

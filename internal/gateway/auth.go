@@ -34,7 +34,7 @@ func (s *server) identity(w http.ResponseWriter, r *http.Request) (string, bool)
 	case login == "":
 		http.Error(w, "no Tailscale identity: open this from a device signed in to Tailscale as an allowed user", http.StatusForbidden)
 	case !slices.Contains(s.allow, login):
-		s.log.Printf("refused %s: not allowlisted", login)
+		s.log.Printf("refused %q: not allowlisted", login)
 		http.Error(w, "signed in to Tailscale as "+login+", not allowed here", http.StatusForbidden)
 	default:
 		return login, true
@@ -73,10 +73,10 @@ func (s *server) newSessionLocked(login string) string {
 	return t
 }
 
-// session returns r's session token when it is live and bound to the request's Tailscale login; the request is
-// activity, so it also marks the session active. A session already past its idle limit ends here rather than being
+// session returns r's session token when it is live and bound to the request's Tailscale login; with touch, the
+// request is activity, so it also marks the session active (the page's own polling is not: see passive). A session already past its idle limit ends here rather than being
 // renewed: the sweeper runs only every so often, and after the machine wakes a browser reconnects at once.
-func (s *server) session(r *http.Request) (string, bool) {
+func (s *server) session(r *http.Request, touch bool) (string, bool) {
 	ck, err := r.Cookie(cookieName)
 	if err != nil || ck.Value == "" {
 		return "", false
@@ -94,7 +94,9 @@ func (s *server) session(r *http.Request) (string, bool) {
 		closeConns(conns)
 		return ck.Value, false
 	}
-	sess.last = now
+	if touch {
+		sess.last = now
+	}
 	s.mu.Unlock()
 	return ck.Value, true
 }
@@ -209,7 +211,7 @@ func (s *server) serveLogout(w http.ResponseWriter, r *http.Request, login strin
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if tok, ok := s.session(r); ok {
+	if tok, ok := s.session(r, true); ok {
 		s.mu.Lock()
 		conns := s.endSessionLocked(tok)
 		s.mu.Unlock()

@@ -293,6 +293,9 @@ func (s *system) askAllow(login string) string {
 	return allow
 }
 
+// maxTTL is the longest a remote may stay open: a day, in seconds.
+const maxTTL = 24 * 3600
+
 // onSettings reads `remote on`'s arguments and variables: nothing is asked or started when one is wrong.
 func onSettings(args []string, getenv func(string) string) (o onOptions, err error) {
 	if o, err = onArgs(args, getenv); err != nil {
@@ -303,6 +306,9 @@ func onSettings(args []string, getenv func(string) string) (o onOptions, err err
 	}
 	if o.secs, err = seconds(o.ttl, o.from); err != nil {
 		return o, err
+	}
+	if o.secs > maxTTL {
+		return o, fmt.Errorf("%s is at most 24h: a shell open to the browser for longer is a shell left behind", o.from)
 	}
 	if _, err = seconds(o.idle, "IROOST_REMOTE_IDLE"); err != nil {
 		return o, err
@@ -353,7 +359,7 @@ func (s *system) on(args []string) error {
 		return err
 	}
 	_ = os.MkdirAll(s.e.Paths.Config, 0o700)
-	_ = os.WriteFile(s.e.Paths.Config+"/remote.conf", []byte("allow="+o.allow+"\n"), 0o644)
+	_ = os.WriteFile(s.e.Paths.Config+"/remote.conf", []byte("allow="+o.allow+"\n"), 0o600)
 	s.clean()
 	pos, err := s.trimAudit()
 	if err != nil {

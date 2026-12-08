@@ -303,6 +303,7 @@ func TestOnRefusesBeforeAnythingStarts(t *testing.T) {
 		{"a short password", func(w *world) { w.env["IROOST_REMOTE_PWLEN"] = "8" }, nil, "IROOST_REMOTE_PWLEN must be 12 or more (got 8)"},
 		{"a bad ttl", nil, []string{"--ttl", "soon"}, "--ttl takes hours, minutes or seconds, like 8h, 90m or 1h30m (got soon)"},
 		{"a bad ttl variable", func(w *world) { w.env["IROOST_REMOTE_TTL"] = "0m" }, nil, "IROOST_REMOTE_TTL must be more than 0"},
+		{"a ttl past a day", func(w *world) { w.env["IROOST_REMOTE_TTL"] = "8760h" }, nil, "IROOST_REMOTE_TTL is at most 24h: a shell open to the browser for longer is a shell left behind"},
 		{"a bad idle", func(w *world) { w.env["IROOST_REMOTE_IDLE"] = "x" }, nil, "IROOST_REMOTE_IDLE takes hours, minutes or seconds, like 8h, 90m or 1h30m (got x)"},
 		{"no Tailscale", func(w *world) { w.tsOK = func() bool { return false } }, nil, "remote needs Tailscale (tailscale.com/download)"},
 		{"Tailscale stopped", func(w *world) { w.status = `{"BackendState":"Stopped"}` }, nil, "Tailscale is not connected (Stopped): open Tailscale, or run tailscale up"},
