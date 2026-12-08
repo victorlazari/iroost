@@ -247,3 +247,36 @@ func TestAFirstFailedFetchLeavesAnEmptyFileThatIsNotAList(t *testing.T) {
 		t.Fatal("it waits a minute before asking again")
 	}
 }
+
+// A panel killed between creating its temp file and renaming it leaves prs.<pid> behind. Any write sweeps what is
+// older than a minute, a failed fetch included, in a state folder whose name holds glob characters too, and leaves a
+// recent one (another panel may be writing it right now).
+func TestStoreSweepsTempFilesLeftByKilledPanels(t *testing.T) {
+	l, _ := Parse(cacheText)
+	for name, fetchErr := range map[string]error{"a fetch that landed": nil, "a fetch that failed": errors.New("rate limit")} {
+		t.Run(name, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "dev [work]*?")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			s := Store{Path: filepath.Join(dir, "prs")}
+			now := time.Unix(2_000_000, 0)
+			stale, recent := s.Path+".111", s.Path+".222"
+			for f, age := range map[string]time.Duration{stale: 2 * time.Minute, recent: 5 * time.Second} {
+				if err := os.WriteFile(f, nil, 0o644); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Chtimes(f, now.Add(-age), now.Add(-age)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s.Keep(l, fetchErr, now)
+			if _, err := os.Stat(stale); err == nil {
+				t.Error("a temp file two minutes old is still there")
+			}
+			if _, err := os.Stat(recent); err != nil {
+				t.Error("a recent temp file was swept: another panel may be writing it")
+			}
+		})
+	}
+}
