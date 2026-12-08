@@ -4,7 +4,6 @@ import (
 	"context"
 	"github.com/victorlazari/iroost/internal/mascots"
 	"path/filepath"
-	"slices"
 	"strconv"
 
 	"github.com/victorlazari/iroost/internal/alert"
@@ -60,44 +59,18 @@ func (b *Bridge) Pets(rows []collect.Rows, unread map[string]alert.Kind, fresh b
 	ms := mascots.Store{ConfigDir: b.Paths.Config, StateDir: b.Paths.State}
 	registry := b.MascotPacks()
 	theme := ms.ActiveTheme(b.Getenv("IROOST_MASCOT_THEME"))
-	p.Themed = map[string]render.Pet{}
+	p.Mascots, p.Stats = map[string]mascots.Seat{}, map[string]mascots.Stats{}
 	var seen []pokemon.Seen
 	var missing []int
 	for _, r := range rows {
 		for _, s := range r.Sessions {
 			key := r.Profile + "/" + s.Name
-			choice := ms.Assign(registry, theme, r.Profile, s.Name)
-			if pack := registry.Pack(choice.Theme); pack != nil {
-				if character, ok := pack.CharacterByID(choice.ID); ok {
-					state := mascots.State(s.State)
-					if r.Health == collect.Stale {
-						state = mascots.StateIdle
-					}
-					frame := 0
-					if b.Getenv("IROOST_MOTION") == "on" {
-						frame = int(b.Now().Unix() % 2)
-					}
-					slot := frame
-					switch state {
-					case mascots.StateWait:
-						slot += 2 + 2*min(2, s.IdleSecs/60)
-					case mascots.StateIdle:
-						slot += 8
-					}
-					id := mascots.ImageID(slices.Index(registry.IDs(), pack.ID), character.ID, slot)
-					pet := render.Pet{Tag: character.Tag(), Number: id}
-					if p.Mode == "sprite" {
-						grid := mascots.Render(pack, character, mascots.RenderOpts{State: state, Frame: frame, WaitLevel: min(3, 1+s.IdleSecs/60)})
-						pet.Awake = mascots.Blocks(grid)
-						pet.Asleep = pet.Awake
-						if p.Pictures != nil {
-							p.Pictures[id] = mascots.PNG(grid)
-						}
-					}
-					p.Themed[key] = pet
-					continue
-				}
+			if seat, ok := ms.Seat(registry, theme, r.Profile, s.Name); ok {
+				p.Mascots[key] = seat
+				p.Stats[key] = ms.StatsOf(r.Profile, s.Name)
+				continue
 			}
+			p.Stats[key] = ms.StatsOf(r.Profile, s.Name)
 			n := store.Number(r.Profile, s.Name)
 			p.Of[key] = n
 			seen = append(seen, pokemon.Seen{Key: key, State: s.State, Idle: s.IdleSecs, Dex: n, Done: finished(s, unread[key])})

@@ -16,6 +16,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
+	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
 	"github.com/victorlazari/iroost/internal/render"
@@ -88,7 +89,9 @@ type fakeWorld struct {
 
 	// The Pokémon theme and Spotify.
 	pets      Pets
-	petAsks   []bool // each Pets call: was it a refresh's
+	mascots   *mascots.Store // the mascot files, in a temporary folder; nil: no pack mascots
+	theme_    string         // the active mascot theme
+	petAsks   []bool         // each Pets call: was it a refresh's
 	chosen    []string
 	sprites   map[int][]string
 	music     *render.Music
@@ -150,9 +153,34 @@ func (w *fakeWorld) Theme() Theme      { return w.theme }
 func (w *fakeWorld) SetTheme(m string) { w.themes = append(w.themes, m); w.theme.Mode = m }
 func (w *fakeWorld) Remote() Remote    { return w.remote }
 
+// Pets is what the bridge does with the mascot files: every session gets its pack's character (or keeps its
+// Pokémon), and its counts. The files are real, in a temporary folder.
 func (w *fakeWorld) Pets(rows []collect.Rows, _ map[string]alert.Kind, fresh bool) Pets {
 	w.petAsks = append(w.petAsks, fresh)
-	return w.pets
+	p := w.pets
+	if w.mascots == nil {
+		return p
+	}
+	p.Mascots, p.Stats, p.Of = map[string]mascots.Seat{}, map[string]mascots.Stats{}, map[string]int{}
+	for _, r := range rows {
+		for _, s := range r.Sessions {
+			key := r.Profile + "/" + s.Name
+			if seat, ok := w.mascots.Seat(mascots.Default(), w.theme_, r.Profile, s.Name); ok {
+				p.Mascots[key] = seat
+			} else if n, ok := w.pets.Of[key]; ok {
+				p.Of[key] = n
+			}
+			p.Stats[key] = w.mascots.StatsOf(r.Profile, s.Name)
+		}
+	}
+	return p
+}
+func (w *fakeWorld) MascotPacks() *mascots.Registry { return mascots.Default() }
+func (w *fakeWorld) SetMascot(profile, session, theme string, id int) {
+	w.chosen = append(w.chosen, fmt.Sprintf("%s/%s=%s:%d", profile, session, theme, id))
+	if w.mascots != nil {
+		w.mascots.Set(profile, session, theme, id)
+	}
 }
 func (w *fakeWorld) SetPokemon(profile, session string, n int) {
 	w.chosen = append(w.chosen, fmt.Sprintf("%s/%s=%d", profile, session, n))
@@ -160,6 +188,9 @@ func (w *fakeWorld) SetPokemon(profile, session string, n int) {
 		w.pets.Of = map[string]int{}
 	}
 	w.pets.Of[profile+"/"+session] = n
+	if w.mascots != nil {
+		w.mascots.Set(profile, session, "pokemon", n)
+	}
 }
 func (w *fakeWorld) Sprites() map[int][]string { return w.sprites }
 func (w *fakeWorld) Music(context.Context) *render.Music {

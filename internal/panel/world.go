@@ -14,6 +14,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/alert"
 	"github.com/victorlazari/iroost/internal/collect"
+	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
 	"github.com/victorlazari/iroost/internal/render"
@@ -90,6 +91,10 @@ type Hands interface {
 	// written and missing art is cut.
 	Pets(rows []collect.Rows, unread map[string]alert.Kind, fresh bool) Pets
 	SetPokemon(profile, session string, n int)
+	// MascotPacks are the mascot packs: the built-in ones and the person's own. SetMascot gives a session the
+	// character id of a pack.
+	MascotPacks() *mascots.Registry
+	SetMascot(profile, session, theme string, id int)
 	// Sprites are the half-block sprites cut so far, by number: the picker's previews.
 	Sprites() map[int][]string
 	// Music is what Spotify plays, nil when nothing; Play is a button of its block: prev, playpause, next, or seek
@@ -100,11 +105,12 @@ type Hands interface {
 
 // Pets is the Pokémon theme as the files, the tools and the terminal allow it.
 type Pets struct {
-	Themed     map[string]render.Pet
-	Mode       string         // off, text or sprite
-	SleepAfter int            // seconds idle before a Pokémon sleeps
-	Of         map[string]int // each session's Pokémon, by its key
-	Blocks     map[int]Sprite // their sprites in half blocks, by number
+	Mascots    map[string]mascots.Seat  // the sessions whose mascot is a pack's, by key; the rest have a Pokémon in Of
+	Stats      map[string]mascots.Stats // each session's pets and finished tasks
+	Mode       string                   // off, text or sprite
+	SleepAfter int                      // seconds idle before a Pokémon sleeps
+	Of         map[string]int           // each session's Pokémon, by its key
+	Blocks     map[int]Sprite           // their sprites in half blocks, by number
 	// Pictures are their sprites as PNGs by image id (the number, plus 200 asleep), when the terminal draws
 	// pictures (Kitty graphics); nil when it does not.
 	Pictures map[int][]byte

@@ -71,40 +71,9 @@ func (m *Model) sentPictures(msg sentMsg) tea.Cmd {
 	}
 	for _, id := range msg.ids {
 		m.sent[id] = msg.at
+		delete(m.sending, id)
 	}
 	return m.rebuild()
-}
-
-var petModes = map[string]render.PetMode{"text": render.PetsText, "sprite": render.PetsSprite}
-
-// petsData is the theme as the list draws it: a picture the terminal has, else the half blocks.
-func (m *Model) petsData() render.Pets {
-	p := render.Pets{Mode: petModes[m.pets.Mode], SleepAfter: m.pets.SleepAfter, Of: map[string]render.Pet{}}
-	for key, n := range m.pets.Of {
-		pet := render.Pet{Number: n, Awake: m.pets.Blocks[n].Awake, Asleep: m.pets.Blocks[n].Asleep}
-		if m.has(n) {
-			pet.Awake = pokemon.Placeholder(n)
-			pet.Asleep = pet.Awake
-		}
-		if m.has(n + pokemon.SleepIDs) {
-			pet.Asleep = pokemon.Placeholder(n + pokemon.SleepIDs)
-		}
-		p.Of[key] = pet
-	}
-	for key, pet := range m.pets.Themed {
-		if m.has(pet.Number) {
-			pet.Awake = pokemon.Placeholder(pet.Number)
-			pet.Asleep = pet.Awake
-		}
-		p.Of[key] = pet
-	}
-	return p
-}
-
-// has reports whether the terminal has picture id, and the theme still draws pictures.
-func (m *Model) has(id int) bool {
-	_, sent := m.sent[id]
-	return sent && m.pets.Pictures[id] != nil
 }
 
 // choosePokemon is p: the session's Pokémon from the 151. Typing a name or a number narrows them.

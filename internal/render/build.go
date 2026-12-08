@@ -80,6 +80,9 @@ type Pet struct {
 	Tag           string
 	Number        int
 	Awake, Asleep []string // its sprite's three lines; nil: not cut yet, a ball stands in
+	Offline       bool     // its machine does not answer: it sleeps
+	Cue           string   // what it reacts with, in place of its mood, for a moment
+	Badge         string   // the milestone it has earned, before its mood
 }
 
 // Pets is the Pokémon theme for a list.
@@ -326,10 +329,17 @@ func (b *sessions) card(profile string, s collect.Session, mark alert.Kind, w in
 	it := Item{Key: profile + "/" + s.Name}
 	pet, has := b.d.Pets.Of[it.Key]
 	mood := pokemon.MoodOf(s.State, s.IdleSecs, mark == alert.Done, b.d.Pets.SleepAfter)
+	if has && pet.Offline {
+		mood = pokemon.Sleeps
+	}
 	second := Line{{indent, Plain}, task(s, w-6)}
 	tag := ""
 	if b.mode != PetsOff {
-		second = Line{{indent, Plain}, task(s, w-6-5), {" ", Plain}, {fmt.Sprintf("%4s", mood), moodStyle[mood]}}
+		style := moodStyle[mood]
+		if pet.Cue != "" {
+			style = BoldYellow
+		}
+		second = Line{{indent, Plain}, task(s, w-6-5), {" ", Plain}, {fmt.Sprintf("%4s", pet.Badge+moodText(mood, pet.Cue)), style}}
 		if has && b.mode == PetsText {
 			tag = pet.Tag
 			if tag == "" {
@@ -351,6 +361,14 @@ func (b *sessions) card(profile string, s collect.Session, mark alert.Kind, w in
 	}
 	it.Lines = []Line{cardHead(s, mark, b.d.Tick, w), second, third}
 	return it
+}
+
+// moodText is what shows of the mood: the reaction in its place, for as long as it lasts.
+func moodText(mood pokemon.Mood, cue string) string {
+	if cue != "" {
+		return cue
+	}
+	return string(mood)
 }
 
 var moodStyle = map[pokemon.Mood]Style{pokemon.Asks: BoldYellow, pokemon.Done: Green, pokemon.Sleeps: Dim}

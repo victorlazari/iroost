@@ -55,6 +55,14 @@ type Model struct {
 	pets  Pets              // the Pokémon theme
 	sent  map[int]time.Time // the pictures the terminal has, by image id, and since when
 	music *render.Music     // what Spotify plays; nil: nothing
+
+	// The mascots.
+	react    map[string]reaction // a mascot's reaction in progress, by session key
+	reactSeq int                 // counts reactions, so the timer that ends one finds its own
+	hover    string              // the session whose mascot the pointer is over (where the terminal reports it)
+	png      map[int][]byte      // the pictures made so far, by image id
+	shown    map[int]bool        // the image ids the cards draw now
+	sending  map[int]bool        // the pictures on their way to the terminal
 }
 
 // doMsg is work that came back with something to do on the model.
@@ -191,10 +199,10 @@ func (m *Model) rebuild() tea.Cmd {
 	}
 	m.list = render.Build(render.Data{Width: m.width, Rows: rows, NoProfiles: m.loaded && len(m.names) == 0, Layout: m.layout,
 		PRs: list, Unread: m.unread, Tick: tick, Now: m.world.Now(), Web: m.web, SessScroll: m.sessScroll, PRScroll: m.prScroll,
-		Pets: m.petsData()})
+		Pets: m.petsData(rows)})
 	m.sessScroll, m.prScroll = m.list.SessScroll, m.list.PRScroll
 
-	cmds := []tea.Cmd{m.firstPick(rows), m.listed(), m.animation(rows)}
+	cmds := []tea.Cmd{m.firstPick(rows), m.listed(), m.animation(rows), m.transmit()}
 	_, landed := m.find(m.input.wanted)
 	if landed {
 		m.selKey, m.input.wanted = m.input.wanted, ""
@@ -278,7 +286,11 @@ func (m *Model) listed() tea.Cmd {
 	return func() tea.Msg { w.Listed(keys); return nil }
 }
 
-func moving(rows []collect.Rows) bool {
+// moving: a session works or asks (its glyph and its mascot move), or a mascot is reacting.
+func (m *Model) moving(rows []collect.Rows) bool {
+	if len(m.react) > 0 {
+		return true
+	}
 	for _, r := range rows {
 		for _, s := range r.Sessions {
 			if s.State == collect.Work || (s.State == collect.Wait && !s.Exited()) {
@@ -291,7 +303,7 @@ func moving(rows []collect.Rows) bool {
 
 // animation starts the glyphs' clock when a session works or asks, if it is not running. Nothing ticks otherwise.
 func (m *Model) animation(rows []collect.Rows) tea.Cmd {
-	if !m.opts.Motion || m.input.animating || !moving(rows) {
+	if !m.opts.Motion || m.input.animating || !m.moving(rows) {
 		return nil
 	}
 	m.input.animating = true
@@ -300,7 +312,7 @@ func (m *Model) animation(rows []collect.Rows) tea.Cmd {
 
 func (m *Model) animate() tea.Cmd {
 	m.input.animating = false
-	if !moving(m.rows()) {
+	if !m.moving(m.rows()) {
 		return nil
 	}
 	m.tick++

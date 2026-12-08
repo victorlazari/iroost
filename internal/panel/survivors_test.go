@@ -119,6 +119,7 @@ func TestAnAnswerForAnEarlierWaitIsDropped(t *testing.T) {
 func TestAPickerNarrowedToNothingKeepsItsLastPreview(t *testing.T) {
 	h, _ := open(t, themed("text"))
 	h.key("p")
+	h.choose("pokemon")
 	h.typed("zzzz")
 	if len(h.choices()) != 0 || !strings.Contains(h.screen(), "Pokémon for api › zzzz") {
 		t.Fatalf("%v\n%s", h.choices(), h.screen())
@@ -201,6 +202,7 @@ func TestThePickerNamesBulbasaurAsTheOneASessionHas(t *testing.T) {
 		w.pets.Of["fx/api"] = 1
 	})
 	h.key("p")
+	h.choose("pokemon")
 	if !strings.Contains(h.screen(), "now #001 bulbasaur") {
 		t.Fatalf("%s", h.screen())
 	}
