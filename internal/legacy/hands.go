@@ -15,6 +15,7 @@ import (
 	"github.com/victorlazari/iroost/internal/clip"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/profile"
+	"github.com/victorlazari/iroost/internal/theme"
 	"github.com/victorlazari/iroost/scripts"
 )
 
@@ -183,6 +184,30 @@ func (b *Bridge) SetTheme(mode string) {
 	if themes[mode] {
 		_ = os.MkdirAll(b.Paths.Config, 0o755)
 		_ = os.WriteFile(b.themeFile(), []byte(mode+"\n"), 0o644)
+	}
+}
+
+func (b *Bridge) colorsFile() string { return filepath.Join(b.Paths.Config, "colors") }
+
+// Colors is the color theme: the shell's IROOST_COLORS, else what the menu saved, else the terminal's own. A value
+// that names no theme is the terminal's own colors.
+func (b *Bridge) Colors() panel.Colors {
+	c := panel.Colors{Forced: b.Getenv("IROOST_COLORS"), Name: theme.Terminal.Name}
+	name := c.Forced
+	if name == "" {
+		name = strings.TrimSpace(read(b.colorsFile()))
+	}
+	if _, ok := theme.Named(name); ok {
+		c.Name = name
+	}
+	return c
+}
+
+// SetColors keeps the menu's choice of color theme.
+func (b *Bridge) SetColors(name string) {
+	if _, ok := theme.Named(name); ok {
+		_ = os.MkdirAll(b.Paths.Config, 0o755)
+		_ = os.WriteFile(b.colorsFile(), []byte(name+"\n"), 0o644)
 	}
 }
 

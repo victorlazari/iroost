@@ -74,8 +74,8 @@ func TestANewGhosttySurfaceGetsTheVariablesABareShellLacks(t *testing.T) {
 	if got := genv(env()); got != "" {
 		t.Fatalf("nothing set: %q", got)
 	}
-	got := genv(env("GH_TOKEN", `a"b\c`, "IROOST_PRS", "0", "HOME", "/h", "IROOST_SPOTIFY", "off"))
-	want := `set environment variables of cfg to {"GH_TOKEN=a\"b\\c", "IROOST_PRS=0", "IROOST_SPOTIFY=off"}`
+	got := genv(env("GH_TOKEN", `a"b\c`, "IROOST_PRS", "0", "HOME", "/h", "IROOST_SPOTIFY", "off", "IROOST_COLORS", "nord"))
+	want := `set environment variables of cfg to {"GH_TOKEN=a\"b\\c", "IROOST_PRS=0", "IROOST_SPOTIFY=off", "IROOST_COLORS=nord"}`
 	if got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}

@@ -1,0 +1,30 @@
+   Color theme|
+────────────────────────────────────────────────────────|
+▌ ● Terminal's own (follows Ghostty's theme)            |
+    Tokyo Night|
+    Tokyo Night Day (light)|
+    Monokai|
+    Monokai Pro|
+    Monokai Pro Light|
+    Catppuccin Mocha|
+    Catppuccin Latte (light)|
+    Gruvbox Dark|
+    Gruvbox Light|
+    Nord|
+    Dracula|
+  cancel|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|
+|

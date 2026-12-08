@@ -88,7 +88,7 @@ type Theme struct {
 }
 
 // Terminal is the terminal's own colors: the default.
-var Terminal = Theme{Name: "terminal", Title: "terminal's own colors (follows Ghostty's theme)",
+var Terminal = Theme{Name: "terminal", Title: "Terminal's own (follows Ghostty's theme)",
 	Dim: ANSI(8), Cyan: ANSI(6), Yellow: ANSI(3), Green: ANSI(2), Red: ANSI(1), White: ANSI(7), Rule: ANSI(8), Track: ANSI(8)}
 
 // named builds a theme with every color exact, in the order of Theme's fields.

@@ -406,3 +406,31 @@ func TestSpotifyIsAskedOnlyOnAMacThatDidNotTurnItOff(t *testing.T) {
 		}
 	}
 }
+
+func TestTheColorsAreTheShellsThenTheMenusThenTheTerminals(t *testing.T) {
+	f, _ := stubbed(t)
+	env := map[string]string{}
+	f.Getenv = func(k string) string { return env[k] }
+	if got := f.Colors(); got != (panel.Colors{Name: "terminal"}) {
+		t.Fatalf("%+v", got)
+	}
+	f.SetColors("tokyo-night")
+	if got := f.Colors(); got != (panel.Colors{Name: "tokyo-night"}) {
+		t.Fatalf("the menu's choice is kept: %+v", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(f.Paths.Config, "colors")); string(b) != "tokyo-night\n" {
+		t.Fatalf("%q", b)
+	}
+	f.SetColors("nonsense")
+	if got := f.Colors(); got.Name != "tokyo-night" {
+		t.Fatalf("a name that is no theme is not saved: %+v", got)
+	}
+	env["IROOST_COLORS"] = "monokai-light"
+	if got := f.Colors(); got != (panel.Colors{Name: "monokai-light", Forced: "monokai-light"}) {
+		t.Fatalf("the shell's wins: %+v", got)
+	}
+	env["IROOST_COLORS"] = "nonsense"
+	if got := f.Colors(); got != (panel.Colors{Name: "terminal", Forced: "nonsense"}) {
+		t.Fatalf("a shell value that is no theme is the terminal's colors: %+v", got)
+	}
+}

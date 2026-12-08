@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"image/color"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/victorlazari/iroost/internal/profile"
 	"github.com/victorlazari/iroost/internal/prs"
 	"github.com/victorlazari/iroost/internal/render"
+	"github.com/victorlazari/iroost/internal/theme"
 	"github.com/victorlazari/iroost/internal/viewer"
 )
 
@@ -57,6 +59,9 @@ type Model struct {
 	sent  map[int]time.Time // the pictures the terminal has, by image id, and since when
 	music *render.Music     // what Spotify plays; nil: nothing
 
+	colors theme.Theme // the color theme chosen
+	termBg color.Color // the terminal's background, when it said; nil: not known
+
 	// The mascots.
 	react    map[string]reaction // a mascot's reaction in progress, by session key
 	reactSeq int                 // counts reactions, so the timer that ends one finds its own
@@ -71,7 +76,7 @@ type doMsg func(*Model) tea.Cmd
 
 // New makes a panel.
 func New(w World, o Options) Model {
-	return Model{world: w, opts: o.withDefaults(), board: collect.NewBoard(), status: idleStatus}
+	return Model{world: w, opts: o.withDefaults(), board: collect.NewBoard(), status: idleStatus, colors: pick(w.Colors().Name)}
 }
 
 type (
@@ -103,7 +108,7 @@ const (
 
 // Init shows the last run's rows at once, and starts the clock.
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(seedCmd(m.world), m.opts.After(pollEvery, tickMsg{}))
+	return tea.Batch(seedCmd(m.world), m.opts.After(pollEvery, tickMsg{}), tea.RequestBackgroundColor)
 }
 
 // Update is the model's one writer.
@@ -136,6 +141,8 @@ func (m *Model) person(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		return m.wheel(msg.Button)
+	case tea.BackgroundColorMsg:
+		m.background(msg.Color)
 	case wheelMsg:
 		m.flushWheel()
 	case pickMsg:
@@ -178,9 +185,13 @@ func (e shownMsg) on(m *Model) tea.Cmd {
 func (m Model) View() tea.View {
 	lines := m.frame().Lines
 	if m.ov != nil {
-		lines = m.ov.Frame(m.width, m.height).Lines
+		ov := m.ov.Overlay
+		ov.Theme = m.palette()
+		lines = ov.Frame(m.width, m.height).Lines
 	}
 	v := tea.NewView(strings.Join(lines, "\n"))
+	// A named theme brings its own background and text; nil leaves the terminal's (and gives them back).
+	v.BackgroundColor, v.ForegroundColor = m.colors.Bg.RGBA(), m.colors.Fg.RGBA()
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
 	if m.opts.Pointer {
@@ -192,7 +203,7 @@ func (m Model) View() tea.View {
 
 func (m Model) frame() render.Frame {
 	return m.list.Frame(render.View{Width: m.width, Height: m.height, Selected: m.selIdx, Offset: m.offset,
-		Status: m.status, Locked: m.locked, Music: m.music})
+		Status: m.status, Locked: m.locked, Music: m.music, Theme: m.palette()})
 }
 
 func (m Model) rows() []collect.Rows { return m.board.Rows(m.names) }
