@@ -247,3 +247,30 @@ func TestAFirstFailedFetchLeavesAnEmptyFileThatIsNotAList(t *testing.T) {
 		t.Fatal("it waits a minute before asking again")
 	}
 }
+
+// A panel killed between creating its temp file and renaming it leaves prs.<pid> behind. The next write sweeps what is
+// older than a minute, and leaves a recent one (another panel may be writing it right now).
+func TestStoreSweepsTempFilesLeftByKilledPanels(t *testing.T) {
+	dir := t.TempDir()
+	s := Store{Path: filepath.Join(dir, "prs")}
+	now := time.Unix(2_000_000, 0)
+	stale, recent := s.Path+".111", s.Path+".222"
+	for _, f := range []string{stale, recent} {
+		if err := os.WriteFile(f, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.Chtimes(stale, now.Add(-2*time.Minute), now.Add(-2*time.Minute))
+	os.Chtimes(recent, now.Add(-5*time.Second), now.Add(-5*time.Second))
+	l, _ := Parse(cacheText)
+	s.Keep(l, nil, now)
+	if _, err := os.Stat(stale); err == nil {
+		t.Error("a temp file two minutes old is still there")
+	}
+	if _, err := os.Stat(recent); err != nil {
+		t.Error("a recent temp file was swept: another panel may be writing it")
+	}
+	if got, ok := s.Load(); !ok || got.Encode() != cacheText {
+		t.Errorf("the list itself: %+v", got)
+	}
+}
