@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -53,18 +54,23 @@ func (s Store) Keep(l List, fetchErr error, now time.Time) {
 			os.Remove(tmp)
 			return
 		}
-		s.sweep(now)
 	}
+	s.sweep(now)
 	_ = os.Chtimes(s.Path, now, now)
 }
 
 // sweep removes the temp files of panels that were killed before they renamed theirs: older than Every, since a
-// newer one may be another panel's write in progress.
+// newer one may be another panel's write in progress. It lists the folder and matches names, so a folder whose name
+// holds [, * or ? is no pattern. now is the real clock, as the files' times are.
 func (s Store) sweep(now time.Time) {
-	left, _ := filepath.Glob(s.Path + ".*")
-	for _, f := range left {
-		if st, err := os.Stat(f); err == nil && now.Sub(st.ModTime()) >= Every {
-			os.Remove(f)
+	entries, _ := os.ReadDir(filepath.Dir(s.Path))
+	prefix := filepath.Base(s.Path) + "."
+	for _, e := range entries {
+		if !strings.HasPrefix(e.Name(), prefix) {
+			continue
+		}
+		if fi, err := e.Info(); err == nil && now.Sub(fi.ModTime()) >= Every {
+			os.Remove(filepath.Join(filepath.Dir(s.Path), e.Name()))
 		}
 	}
 }
