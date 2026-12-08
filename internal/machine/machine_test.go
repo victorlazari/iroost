@@ -122,7 +122,12 @@ func TestAScriptFindsTmuxWhereHomebrewPutsItEvenWhenThePanelStartedWithoutIt(t *
 	old := ExtraDirs
 	ExtraDirs = []string{fakeTmux(t, "extra")}
 	defer func() { ExtraDirs = old }()
-	t.Setenv("PATH", "/usr/bin:/bin")
+	// A PATH with sh and nothing else: a computer that has tmux in /usr/bin (CI does) must not find it first.
+	shOnly := t.TempDir()
+	if err := os.Symlink("/bin/sh", filepath.Join(shOnly, "sh")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", shOnly)
 	out, err := Host{Home: t.TempDir()}.Run(context.Background(), profile.Profile{Type: profile.Local}, "tmux")
 	if err != nil || strings.TrimSpace(out) != "extra" {
 		t.Fatalf("%q %v", out, err)
