@@ -63,6 +63,9 @@ type Item struct {
 	Art   []string // a session's Pokémon: one string of ArtWidth cells for each line, drawn before it as it is
 }
 
+// ArtGutter is the columns before a card's art: the pointer and a blank cell.
+const ArtGutter = 2
+
 // ArtWidth is the room a card's art takes: the sprite and a blank cell.
 const ArtWidth = pokemon.Cells + 1
 

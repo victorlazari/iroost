@@ -139,6 +139,12 @@ func (b *Bridge) MascotPacks() *mascots.Registry {
 	})
 	return b.packs
 }
+
+// Pet counts a pet on a session's mascot.
+func (b *Bridge) Pet(profile, session string) mascots.Stats {
+	return mascots.Store{StateDir: b.Paths.State}.RecordPet(profile, session)
+}
+
 func (b *Bridge) SetMascot(profile, session, theme string, id int) {
 	mascots.Store{StateDir: b.Paths.State}.Set(profile, session, theme, id)
 }

@@ -95,6 +95,8 @@ type Hands interface {
 	// character id of a pack.
 	MascotPacks() *mascots.Registry
 	SetMascot(profile, session, theme string, id int)
+	// Pet counts a pet on a session's mascot and returns its counts.
+	Pet(profile, session string) mascots.Stats
 	// Sprites are the half-block sprites cut so far, by number: the picker's previews.
 	Sprites() map[int][]string
 	// Music is what Spotify plays, nil when nothing; Play is a button of its block: prev, playpause, next, or seek
@@ -147,7 +149,8 @@ type Remote struct {
 // Options are the panel's settings.
 type Options struct {
 	ID         string // the panel's ID: the zsh verbs and the viewer's files are named after it
-	Motion     bool   // the status glyphs move
+	Motion     bool   // the status glyphs and the mascots move
+	Pointer    bool   // ask the terminal for the pointer's every move: a mascot perks up under it (IROOST_POINTER=on)
 	PRs        bool   // list pull requests
 	MenuLeft   bool   // the left button opens a row's menu (IROOST_MENU_BUTTON=left)
 	Music      bool   // ask Spotify what plays (a Mac, and IROOST_SPOTIFY is not off)

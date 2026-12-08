@@ -41,6 +41,15 @@ func TestSettingsFollowTheZshToolsVariables(t *testing.T) {
 	}
 }
 
+func TestThePointerIsTrackedOnlyWhenAskedFor(t *testing.T) {
+	for v, want := range map[string]bool{"": false, "off": false, "on": true} {
+		s, err := settings([]string{"--id", "7"}, env("HOME", "/h", "IROOST_SELF", "/x/iroost", "IROOST_POINTER", v))
+		if err != nil || s.options.Pointer != want {
+			t.Errorf("IROOST_POINTER=%q: %v, %+v", v, err, s.options)
+		}
+	}
+}
+
 func TestSettingsIgnoreABadWheelValue(t *testing.T) {
 	for _, v := range []string{"0", "-2", "many"} {
 		s, err := settings([]string{"--id", "7"}, env("HOME", "/h", "IROOST_SELF", "/x/iroost", "IROOST_WHEEL_LINES", v))

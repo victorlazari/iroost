@@ -12,6 +12,7 @@ import (
 	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/pokemon"
 	"github.com/victorlazari/iroost/internal/render"
+	"github.com/victorlazari/iroost/internal/viewer"
 )
 
 // reaction is what a mascot does for a moment after something happened to it: a pet, a finished task.
@@ -174,4 +175,57 @@ func (m *Model) transmit() tea.Cmd {
 func (m *Model) has(id int) bool {
 	_, sent := m.sent[id]
 	return sent && m.pets.Pictures != nil && (m.pets.Pictures[id] != nil || m.png[id] != nil)
+}
+
+type petMsg struct {
+	key   string
+	stats mascots.Stats
+}
+
+func (e petMsg) on(m *Model) tea.Cmd {
+	if m.pets.Stats == nil {
+		m.pets.Stats = map[string]mascots.Stats{}
+	}
+	m.pets.Stats[e.key] = e.stats
+	return m.rebuild()
+}
+
+// pet is a pet on a session's mascot: it reacts at once, and the count is kept by one small write off the event
+// loop. A heading, a pull request, or a theme that shows no mascot has nothing to pet.
+func (m *Model) pet(key string) tea.Cmd {
+	prof, name, ok := viewer.SplitKey(key)
+	if !ok || m.pets.Mode == "off" || !m.mascotKey(key) {
+		return nil
+	}
+	w := m.world
+	return tea.Batch(m.reacts(key, mascots.StateReact), func() tea.Msg { return petMsg{key, w.Pet(prof, name)} })
+}
+
+// mascotKey: the session has a mascot (a pack's, or a Pokémon).
+func (m *Model) mascotKey(key string) bool {
+	_, pack := m.pets.Mascots[key]
+	_, pokemon := m.pets.Of[key]
+	return pack || pokemon
+}
+
+// onMascot: column x of a click on item i is over the mascot's picture (only drawn in the sprite theme).
+func (m *Model) onMascot(x, i int) bool {
+	return len(m.list.Items[i].Art) > 0 && x >= render.ArtGutter && x < render.ArtGutter+pokemon.Cells
+}
+
+// pointer follows the pointer, where the terminal reports it: the mascot under it perks up. It redraws only when the
+// pointer moves from one mascot to another.
+func (m *Model) pointer(x, y int) tea.Cmd {
+	if m.ov != nil {
+		return nil
+	}
+	over := ""
+	if i, ok := m.frame().ItemAt(y); ok && m.onMascot(x, i) {
+		over = m.list.Items[i].Key
+	}
+	if over == m.hover {
+		return nil
+	}
+	m.hover = over
+	return m.rebuild()
 }

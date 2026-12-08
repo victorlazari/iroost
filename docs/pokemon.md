@@ -82,3 +82,25 @@ switch back. The existing text and sprite display settings also apply to the
 other themes.
 
 [Browse all 350 mascots in the interactive gallery](mascots.html).
+
+## Petting
+
+Press `h` on a session, or click its mascot's picture (the first ten columns of its card, in the sprite theme), and the
+mascot reacts for three seconds: a bird chirps `♪`, a cat purrs `♥`, a plant sways `✿`, the weather glows `☼`, a monster
+grins `☻`, the ocean bubbles `°`, space sends a comet `✦`, and a Pokémon shows a Poké Ball `◓`. The mark takes the place
+of the mood at the end of the card's second line, and in the sprite theme the picture reacts too. Petting never moves
+the keyboard to the viewer and starts no process: the count is one small file, `~/.cache/iroost/pet-stats/PROFILE/NAME.json`.
+
+With `IROOST_POINTER=on`, and a terminal that reports the pointer's moves, a mascot perks up while the pointer is over it.
+`IROOST_MOTION=off` keeps the mascots still (a reaction still shows, without moving).
+
+## What a mascot shows
+
+| Session | Mascot |
+|---|---|
+| working | at work, two frames, moving every 600 ms |
+| waiting on you | a yellow `?`, an orange `?!` after a minute, a red `?!` after two; it asks no harder than that |
+| finished, not looked at yet | celebrating |
+| the agent exited | sad |
+| idle past `IROOST_POKEMON_SLEEP` | asleep, `zZz` |
+| its machine does not answer | asleep, whatever the last rows said |

@@ -176,6 +176,9 @@ func (w *fakeWorld) Pets(rows []collect.Rows, _ map[string]alert.Kind, fresh boo
 	return p
 }
 func (w *fakeWorld) MascotPacks() *mascots.Registry { return mascots.Default() }
+func (w *fakeWorld) Pet(profile, session string) mascots.Stats {
+	return w.mascots.RecordPet(profile, session)
+}
 func (w *fakeWorld) SetMascot(profile, session, theme string, id int) {
 	w.chosen = append(w.chosen, fmt.Sprintf("%s/%s=%s:%d", profile, session, theme, id))
 	if w.mascots != nil {

@@ -62,7 +62,7 @@ func settings(args []string, getenv func(string) string) (config, error) {
 		return config{}, errors.New("IROOST_SELF must name iroost (iroost open starts the panel)")
 	}
 	lines, _ := strconv.Atoi(getenv("IROOST_WHEEL_LINES")) // not a number: 0
-	c.options = panel.Options{ID: *id, Motion: getenv("IROOST_MOTION") != "off", PRs: prs,
+	c.options = panel.Options{ID: *id, Motion: getenv("IROOST_MOTION") != "off", Pointer: getenv("IROOST_POINTER") == "on", PRs: prs,
 		MenuLeft: getenv("IROOST_MENU_BUTTON") == "left", WheelLines: max(lines, 1),
 		Music: music(runtime.GOOS, getenv("IROOST_SPOTIFY"))}
 	return c, nil

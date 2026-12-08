@@ -124,6 +124,8 @@ func (m *Model) person(msg tea.Msg) tea.Cmd {
 			return m.overlayClick(msg.Y, msg.Button)
 		}
 		return m.click(msg.X, msg.Y, msg.Button)
+	case tea.MouseMotionMsg:
+		return m.pointer(msg.X, msg.Y)
 	case tea.MouseWheelMsg:
 		if m.ov != nil {
 			m.overlayWheel(msg.Button)
@@ -174,6 +176,9 @@ func (m Model) View() tea.View {
 	v := tea.NewView(strings.Join(lines, "\n"))
 	v.AltScreen = true
 	v.MouseMode = tea.MouseModeCellMotion
+	if m.opts.Pointer {
+		v.MouseMode = tea.MouseModeAllMotion
+	}
 	v.WindowTitle = "iroost"
 	return v
 }
