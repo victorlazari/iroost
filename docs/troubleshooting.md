@@ -485,6 +485,16 @@ Dracula, light and dark). It changes at once and is kept in `~/.config/iroost/co
 theme paints the panel's own background (OSC 11): if it stays your terminal's, check `tmux -V` and update tmux
 (tested with 3.8).
 
+### The panel has a theme, but Claude Code in the viewer does not
+
+A named theme also colors each session's tmux pane: its background, its text and its sixteen terminal colors.
+Claude Code draws its own colors unless its theme uses the terminal's.
+
+**Fix:** in each Claude Code session run `/theme` and pick **Dark mode (ANSI colors only)**, or **Light mode (ANSI
+colors only)** for a light iroost theme. A session that still has its old colors gets the theme at the panel's next
+refresh (`r`); picking the theme again in the menu recolors every session at once. To give the sessions their own
+colors back, pick **Terminal's own**.
+
 ### Clicks do nothing at all
 
 **Fix:** make sure your terminal sends mouse events to programs (in most terminals this is on by default; in

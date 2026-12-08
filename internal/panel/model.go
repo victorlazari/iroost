@@ -59,9 +59,10 @@ type Model struct {
 	sent  map[int]time.Time // the pictures the terminal has, by image id, and since when
 	music *render.Music     // what Spotify plays; nil: nothing
 
-	clickFocus bool        // a click on a session moves the keyboard to its terminal
-	colors     theme.Theme // the color theme chosen
-	termBg     color.Color // the terminal's background, when it said; nil: not known
+	clickFocus bool              // a click on a session moves the keyboard to its terminal
+	colors     theme.Theme       // the color theme chosen
+	painted    map[string]string // the theme each session's panes were given, by key
+	termBg     color.Color       // the terminal's background, when it said; nil: not known
 
 	// The mascots.
 	react    map[string]reaction // a mascot's reaction in progress, by session key

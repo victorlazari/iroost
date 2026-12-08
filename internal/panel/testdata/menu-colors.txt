@@ -1,5 +1,6 @@
    Color theme|
    ↑ ↓ previews · enter keeps · esc goes back|
+   Claude: /theme → ANSI colors only, to follow|
 ────────────────────────────────────────────────────────|
 ▌ ● Terminal's own (follows Ghostty's theme)            |
     Tokyo Night|
@@ -14,7 +15,6 @@
     Nord|
     Dracula|
   cancel|
-|
 |
 |
 |

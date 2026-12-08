@@ -187,12 +187,14 @@ func (m *Model) scan(msg loadedMsg) tea.Cmd {
 
 // landed shows one machine's answer as soon as it is in: a slow machine holds up only its own rows.
 func (m *Model) landed(msg scanMsg) tea.Cmd {
+	cmds := []tea.Cmd{}
 	if msg.err != nil {
 		m.board.Failed(msg.name, m.world.Now())
 	} else {
 		m.board.Landed(msg.name, msg.kind, collect.ParseSessions(msg.raw))
+		cmds = append(cmds, m.paint(msg.name, false)) // a session new to the panel gets its theme
 	}
-	cmds := []tea.Cmd{m.rebuild()}
+	cmds = append(cmds, m.rebuild())
 	if m.refresh.inflight > 0 {
 		m.refresh.inflight--
 	}

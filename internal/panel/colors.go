@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"image/color"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/victorlazari/iroost/internal/render"
 	"github.com/victorlazari/iroost/internal/theme"
+	"github.com/victorlazari/iroost/scripts"
 )
 
 // Colors is the panel's color theme.
@@ -56,16 +58,67 @@ func (m *Model) background(c color.Color) {
 	}
 }
 
-// recolor switches to the theme c names. Back on the terminal's own colors, its background is asked again, once the
-// named theme's is gone.
+// recolor switches to the theme c names, picked in the menu, and gives it to every session. Back on the terminal's
+// own colors, its background is asked again, once the named theme's is gone.
 func (m *Model) recolor(c Colors) tea.Cmd {
 	was := m.colors.Name
 	m.colors = pick(c.Name)
-	if m.colors.Name == was || m.colors.Name != theme.Terminal.Name {
+	m.painted = nil // a theme picked in the menu goes to every session, the one they have included
+	cmds := []tea.Cmd{m.paintAll()}
+	if m.colors.Name == theme.Terminal.Name && was != theme.Terminal.Name {
+		m.termBg = nil
+		cmds = append(cmds, m.opts.After(askBgAfter, askBgMsg{}))
+	}
+	return tea.Batch(cmds...)
+}
+
+// paintAll colors every listed session's panes with the chosen theme.
+func (m *Model) paintAll() tea.Cmd {
+	var cmds []tea.Cmd
+	for _, name := range m.names {
+		cmds = append(cmds, m.paint(name, true))
+	}
+	return tea.Batch(cmds...)
+}
+
+// paint colors the panes of a machine's sessions that do not have the chosen theme yet, in one run, so Claude Code
+// and the rest draw in it too. The terminal's own theme gives them their own colors back only when picked (picked):
+// a panel that never had a theme touches no session. A run that fails leaves them to the machine's next scan.
+func (m *Model) paint(profileName string, picked bool) tea.Cmd {
+	p, ok := m.profiles[profileName]
+	if !ok || (m.colors.Bg.IsZero() && !picked) {
 		return nil
 	}
-	m.termBg = nil
-	return m.opts.After(askBgAfter, askBgMsg{})
+	if m.painted == nil {
+		m.painted = map[string]string{}
+	}
+	t := m.colors.Name
+	var names []string
+	for _, r := range m.rows() {
+		for _, s := range r.Sessions {
+			if key := r.Profile + "/" + s.Name; r.Profile == profileName && m.painted[key] != t {
+				names, m.painted[key] = append(names, s.Name), t
+			}
+		}
+	}
+	if len(names) == 0 {
+		return nil
+	}
+	style, palette := m.colors.Pane()
+	w := m.world
+	return func() tea.Msg {
+		if _, err := w.Run(context.Background(), p, scripts.PaneTheme, append([]string{style, palette}, names...)...); err == nil {
+			return nil
+		}
+		return doMsg(func(m *Model) tea.Cmd {
+			for _, n := range names {
+				if key := profileName + "/" + n; m.painted[key] == t {
+					delete(m.painted, key)
+				}
+			}
+			return nil
+		})
+	}
 }
 
 // colorsMenu picks the panel's color theme, for good: it changes at once.
@@ -84,7 +137,8 @@ func (m *Model) colorsMenu() tea.Cmd {
 		choices = append(choices, render.Choice{ID: t.Name, Line: render.Line{mark, {Text: t.Title}}})
 	}
 	width := m.width
-	m.open(overlay{Overlay: render.Overlay{Title: []string{" " + title, " ↑ ↓ previews · enter keeps · esc goes back"},
+	m.open(overlay{Overlay: render.Overlay{Title: []string{" " + title, " ↑ ↓ previews · enter keeps · esc goes back",
+		" Claude: /theme → ANSI colors only, to follow"},
 		Choices: append(choices, cancelChoice)}, themes: true,
 		preview: func(id string, _ int) []string {
 			if t, ok := theme.Named(id); ok {

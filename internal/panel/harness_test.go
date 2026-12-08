@@ -106,7 +106,7 @@ type fakeWorld struct {
 }
 
 var scriptNames = map[string]string{scripts.Exp + scripts.Repos: "repos", scripts.Rename: "rename", scripts.Interrupt: "interrupt",
-	scripts.Origin: "origin"}
+	scripts.Origin: "origin", scripts.PaneTheme: "panetheme"}
 
 func (w *fakeWorld) Mode() string  { return w.mode }
 func (w *fakeWorld) Browser() bool { return w.browser }
