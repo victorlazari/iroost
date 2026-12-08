@@ -128,7 +128,7 @@ func TestAddFindsTheAgentsOnTheMachineInOneRoundTrip(t *testing.T) {
 	if n := strings.Count(string(log), "\n"); n != 2 {
 		t.Fatalf("%d ssh calls, want 2 (the lookup, then the test):\n%s", n, log)
 	}
-	if !strings.Contains(string(log), "-i "+w.home+"/key -p 2200 u@h ") {
+	if !strings.Contains(string(log), "-i "+w.home+"/key -p 2200 -- u@h ") {
 		t.Fatalf("ssh was not given the key and the port:\n%s", log)
 	}
 }

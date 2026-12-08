@@ -46,6 +46,9 @@ func Extend(path string) string {
 // withPath makes script run with Extend's PATH. The script ends the assignment itself: the shell reads the value
 // of $PATH on the machine that runs it, which over SSH is not this one.
 func withPath(script string) string {
+	if len(extraDirs) == 0 {
+		return script
+	}
 	return `PATH="${PATH:-` + defaultPath + `}:` + strings.Join(extraDirs, ":") + `"; export PATH; ` + script
 }
 
@@ -68,7 +71,8 @@ func Argv(p profile.Profile, home, script string, args ...string) []string {
 	for _, a := range args {
 		remote += " " + quote(a)
 	}
-	return append(argv, p.Host, remote)
+	// "--" ends the options: a host the profile spells "-oProxyCommand=..." is a host name, never an ssh option.
+	return append(argv, "--", p.Host, remote)
 }
 
 // TTYArgv is Argv for a script that needs a terminal (tmux attach): over SSH it asks for one.
@@ -77,7 +81,7 @@ func TTYArgv(p profile.Profile, home, script string, args ...string) []string {
 	if p.Type == profile.Local {
 		return argv
 	}
-	n := len(argv) - 2
+	n := len(argv) - 3
 	return append(append(append([]string{}, argv[:n]...), "-t"), argv[n:]...)
 }
 

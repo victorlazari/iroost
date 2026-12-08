@@ -23,7 +23,7 @@ func TestSSHSharesOneConnectionAndQuotesForTheRemoteShell(t *testing.T) {
 	p := profile.Profile{Type: profile.SSH, Host: "u@h", Key: "/h/.ssh/k", Port: "2222"}
 	got := Argv(p, "/h", "echo 'it''s' $1", "a'b", "")
 	want := []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ControlMaster=auto",
-		"-o", "ControlPath=/h/.ssh/cm/iroost-%C", "-o", "ControlPersist=10m", "-i", "/h/.ssh/k", "-p", "2222", "u@h",
+		"-o", "ControlPath=/h/.ssh/cm/iroost-%C", "-o", "ControlPersist=10m", "-i", "/h/.ssh/k", "-p", "2222", "--", "u@h",
 		"sh -c " + quote(homebrewPath+"echo 'it''s' $1") + ` sh 'a'\''b' ''`}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got  %q\nwant %q", got, want)
@@ -68,7 +68,7 @@ func TestATerminalScriptAsksSSHForATerminalBeforeTheHost(t *testing.T) {
 	got := TTYArgv(p, "/h", "exec tmux attach", "a b")
 	plain := Argv(p, "/h", "exec tmux attach", "a b")
 	n := len(got)
-	if n != len(plain)+1 || got[n-3] != "-t" || got[n-2] != "u@h" || got[n-1] != plain[len(plain)-1] {
+	if n != len(plain)+1 || got[n-4] != "-t" || got[n-3] != "--" || got[n-2] != "u@h" || got[n-1] != plain[len(plain)-1] {
 		t.Fatalf("%q", got)
 	}
 	local := profile.Profile{Type: profile.Local}
@@ -150,5 +150,13 @@ func TestExtendPutsHomebrewAfterThePathTheProgramHasAndNeverAddsTheCurrentFolder
 	}
 	if got := Extend(""); strings.HasPrefix(got, ":") || !strings.HasPrefix(got, "/usr/bin:/bin:") {
 		t.Fatalf("an empty PATH is the default one, not '.': %q", got)
+	}
+}
+
+func TestAHostThatLooksLikeAnSSHOptionStaysAHost(t *testing.T) {
+	got := Argv(profile.Profile{Type: profile.SSH, Host: "-oProxyCommand=touch /tmp/x"}, "/h", "true")
+	n := len(got)
+	if got[n-3] != "--" || got[n-2] != "-oProxyCommand=touch /tmp/x" {
+		t.Fatalf("%q", got)
 	}
 }

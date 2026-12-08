@@ -34,8 +34,8 @@ func TestATerminalScriptAsksSSHForATerminal(t *testing.T) {
 	ssh := TTYArgv(profile.Profile{Type: profile.SSH, Host: "u@h", Port: "2200"}, "/h", "exec tmux attach", "it's")
 	want := Argv(profile.Profile{Type: profile.SSH, Host: "u@h", Port: "2200"}, "/h", "exec tmux attach", "it's")
 	n := len(ssh)
-	if n != len(want)+1 || ssh[n-3] != "-t" || ssh[n-2] != "u@h" || ssh[n-1] != want[len(want)-1] ||
-		!reflect.DeepEqual(ssh[:n-3], want[:len(want)-2]) {
+	if n != len(want)+1 || ssh[n-4] != "-t" || ssh[n-3] != "--" || ssh[n-2] != "u@h" || ssh[n-1] != want[len(want)-1] ||
+		!reflect.DeepEqual(ssh[:n-4], want[:len(want)-3]) {
 		t.Fatalf("ssh: %q\nwant -t before the host of %q", ssh, want)
 	}
 }
