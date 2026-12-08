@@ -159,38 +159,50 @@ func (s Store) WatchPRs(open []PR, sessions []Ref, state func(url string) string
 	prev, known := s.loadWatch()
 	next := map[string]seenPR{}
 	var events []Event
-	on := func(p seenPR, kind Kind) {
-		for _, r := range sessions {
-			if r.Repo == p.Repo && r.Branch == p.Branch && p.Branch != "" {
-				events = append(events, Event{Kind: kind, Profile: r.Profile, Session: r.Session})
-			}
-		}
-	}
 	for _, p := range open {
 		now := seenPR{Repo: p.Repo, Branch: p.Branch, Checks: p.Checks}
 		if was, ok := prev[p.URL]; known && ok && !failing(was.Checks) && failing(p.Checks) {
-			on(now, Failed)
+			events = append(events, reach(sessions, now, Failed)...)
 		}
 		next[p.URL] = now
 	}
 	if known {
-		for _, url := range sortedKeys(prev) {
-			if _, stillOpen := next[url]; stillOpen {
-				continue
-			}
-			was := prev[url]
-			switch state(url) {
-			case "MERGED":
-				on(was, Merged)
-			case "CLOSED":
-			default:
-				if was.Asked++; was.Asked < maxAsked {
-					next[url] = was
-				}
+		events = append(events, resolve(prev, next, sessions, state)...)
+	}
+	s.saveWatch(next)
+	return events
+}
+
+// reach is the kind of event for every session on the pull request's folder and branch.
+func reach(sessions []Ref, p seenPR, kind Kind) []Event {
+	var events []Event
+	for _, r := range sessions {
+		if r.Repo == p.Repo && r.Branch == p.Branch && p.Branch != "" {
+			events = append(events, Event{Kind: kind, Profile: r.Profile, Session: r.Session})
+		}
+	}
+	return events
+}
+
+// resolve asks what became of each pull request that was open and is not: a merge is an event, a close is nothing,
+// and no answer keeps it (in next) to be asked again, until it has been asked maxAsked times.
+func resolve(prev, next map[string]seenPR, sessions []Ref, state func(url string) string) []Event {
+	var events []Event
+	for _, url := range sortedKeys(prev) {
+		if _, stillOpen := next[url]; stillOpen {
+			continue
+		}
+		was := prev[url]
+		switch state(url) {
+		case "MERGED":
+			events = append(events, reach(sessions, was, Merged)...)
+		case "CLOSED":
+		default:
+			if was.Asked++; was.Asked < maxAsked {
+				next[url] = was
 			}
 		}
 	}
-	s.saveWatch(next)
 	return events
 }
 

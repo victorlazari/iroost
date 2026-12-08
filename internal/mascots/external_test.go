@@ -27,7 +27,7 @@ const blob = `{"id":"blobs","title":"Blobs","reaction_name":"jiggles","reaction_
 func TestAPackInTheConfigFolderJoinsTheBuiltInOnesAndDrawsInEveryState(t *testing.T) {
 	dir := t.TempDir()
 	writePack(t, dir, "blobs", blob)
-	writePack(t, dir, "broken", `{"id":"broken"}`)    // no characters: left out
+	writePack(t, dir, "broken", `{"id":"broken"}`)   // no characters: left out
 	writePack(t, dir, "garbage", `this is not json`) // left out
 	if err := os.MkdirAll(filepath.Join(dir, "empty"), 0o755); err != nil {
 		t.Fatal(err)
