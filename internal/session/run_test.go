@@ -113,11 +113,11 @@ func TestTheSessionsCommandOfEachAgent(t *testing.T) {
 		o    options
 		want string
 	}{
-		{options{}, keep("Claude", "/b/x --dangerously-skip-permissions --effort medium --remote-control web 'fix it'",
-			"/b/x --dangerously-skip-permissions --effort medium --remote-control web --continue")},
+		{options{}, keep("Claude", "/b/x --dangerously-skip-permissions --effort medium --remote-control web"+claudeHooks+" 'fix it'",
+			"/b/x --dangerously-skip-permissions --effort medium --remote-control web"+claudeHooks+" --continue")},
 		{options{model: "claude-opus-4-5", effort: "high"},
-			keep("Claude", "/b/x --model claude-opus-4-5 --dangerously-skip-permissions --effort high --remote-control web 'fix it'",
-				"/b/x --model claude-opus-4-5 --dangerously-skip-permissions --effort high --remote-control web --continue")},
+			keep("Claude", "/b/x --model claude-opus-4-5 --dangerously-skip-permissions --effort high --remote-control web"+claudeHooks+" 'fix it'",
+				"/b/x --model claude-opus-4-5 --dangerously-skip-permissions --effort high --remote-control web"+claudeHooks+" --continue")},
 		{options{agy: true}, keep("agy", "/b/x --dangerously-skip-permissions 'fix it'", "/b/x --dangerously-skip-permissions --continue")},
 		{options{opencode: true}, keep("opencode", "/b/x --auto 'fix it'", "/b/x --auto --continue")},
 	} {

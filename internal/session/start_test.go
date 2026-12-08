@@ -22,11 +22,11 @@ func TestStartBuildsEachAgentsCommand(t *testing.T) {
 		first, resume string
 	}{
 		{"opus", "", nil, "claude",
-			"/b/claude --model opus --dangerously-skip-permissions --effort medium --remote-control web",
-			"/b/claude --model opus --dangerously-skip-permissions --effort medium --remote-control web --continue"},
+			"/b/claude --model opus --dangerously-skip-permissions --effort medium --remote-control web" + claudeHooks,
+			"/b/claude --model opus --dangerously-skip-permissions --effort medium --remote-control web" + claudeHooks + " --continue"},
 		{"sonnet", "fix the bug", []string{"--verbose", "a b"}, "claude",
-			"/b/claude --model sonnet --dangerously-skip-permissions --effort medium --remote-control web --verbose 'a b' 'fix the bug'",
-			"/b/claude --model sonnet --dangerously-skip-permissions --effort medium --remote-control web --verbose 'a b' --continue"},
+			"/b/claude --model sonnet --dangerously-skip-permissions --effort medium --remote-control web" + claudeHooks + " --verbose 'a b' 'fix the bug'",
+			"/b/claude --model sonnet --dangerously-skip-permissions --effort medium --remote-control web" + claudeHooks + " --verbose 'a b' --continue"},
 		{"agy", "", nil, "agy", "'/b/my agy' --dangerously-skip-permissions", "'/b/my agy' --dangerously-skip-permissions --continue"},
 		{"agy", "do it", []string{"-x"}, "agy", "'/b/my agy' --dangerously-skip-permissions -x --prompt-interactive 'do it'",
 			"'/b/my agy' --dangerously-skip-permissions --continue"},

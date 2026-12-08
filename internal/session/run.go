@@ -130,7 +130,7 @@ func (o options) command(program, name string, rest []string) string {
 	if o.model != "" {
 		p += " --model " + quote(o.model)
 	}
-	p += " --dangerously-skip-permissions --effort " + quote(cli.First(o.effort, "medium")) + " --remote-control " + quote(name)
+	p += " --dangerously-skip-permissions --effort " + quote(cli.First(o.effort, "medium")) + " --remote-control " + quote(name) + claudeHooks
 	return keep("Claude", p+with(rest...), p+" --continue")
 }
 
