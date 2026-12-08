@@ -370,7 +370,14 @@ func drawReaction(g *Grid, packID string, f int) {
 		setPx(g, 18, y, bub)
 		setPx(g, 17, y+1, bub)
 		setPx(g, 18, y+1, bub)
-	default: // space, pokemon, custom
+	case "space":
+		// A comet crossing the corner
+		head, tail := color.NRGBA{255, 255, 255, 255}, color.NRGBA{140, 200, 255, 255}
+		setPx(g, 19-f, 0, tail)
+		setPx(g, 18-f, 1, tail)
+		setPx(g, 17-f, 2, tail)
+		setPx(g, 16-f, 3, head)
+	default: // custom packs
 		star := color.NRGBA{255, 235, 110, 255}
 		y := 1 - f
 		setPx(g, 17, y, star)
@@ -523,8 +530,9 @@ func PNG(g Grid) []byte {
 	return buf.Bytes()
 }
 
-// ImageID returns a unique 24-bit Kitty graphics image ID for a theme pack character and state slot,
-// keeping well clear of Pokémon's 1..351 range.
+// ImageID returns a unique 24-bit Kitty graphics image ID for a theme pack character and look slot (RenderOpts.Slot).
+// Bit 23 is set, which keeps every ID clear of Pokémon's (1..551): theme 6 bits, character 9 bits, slot 8 bits.
+// The three bytes are what a card's placeholder cells carry as their colour, so an ID never needs a fourth.
 func ImageID(themeIdx, charID, slot int) int {
-	return 0x010000 + (themeIdx&0x3F)*4096 + (charID&0xFF)*16 + (slot & 0x0F)
+	return 0x800000 | (themeIdx&0x3F)<<17 | (charID&0x1FF)<<8 | slot&0xFF
 }
