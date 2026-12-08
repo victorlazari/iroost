@@ -85,7 +85,7 @@ func TestTheBootLogChecksEachMachine(t *testing.T) {
 	if !strings.Contains(scr[6], "\x1b[1;38;5;46m[ OK ]") {
 		t.Errorf("OK is not green: %q", scr[6])
 	}
-	if !strings.HasPrefix(scr[2], "  \x1b[1;97mIROOST BIOS") {
+	if !strings.HasPrefix(scr[2], "  \x1b[1mIROOST BIOS") {
 		t.Errorf("the heading is not bold white: %q", scr[2])
 	}
 }
@@ -509,7 +509,7 @@ func TestTheEdgesOfTheBootLog(t *testing.T) {
 	}
 	v = at(2.39)
 	scr, _ = v.screen()
-	if !strings.HasPrefix(scr[7], "  \x1b[38;5;250m  srv ") || !strings.HasSuffix(scr[7], "[ ⠙⠦ ]\x1b[0m") || strings.Contains(scr[7], "196m") {
+	if !strings.HasPrefix(scr[7], "  \x1b[39m  srv ") || !strings.HasSuffix(scr[7], "[ ⠙⠦ ]\x1b[0m") || strings.Contains(scr[7], "196m") {
 		t.Errorf("a machine still asked is plain: %q", scr[7])
 	}
 }
@@ -519,11 +519,11 @@ func TestPaintAndShort(t *testing.T) {
 		e    entry
 		want string
 	}{
-		{entry{"[ OK ]", "ok"}, "\x1b[38;5;250m\x1b[1;38;5;46m[ OK ]\x1b[0m"},
-		{entry{"[SKIP]", "fail"}, "\x1b[38;5;250m\x1b[1;38;5;196m[SKIP]\x1b[0m"},
-		{entry{"cut before its ma…", "ok"}, "\x1b[38;5;250mcut before its ma…\x1b[0m"},
-		{entry{"cut before its ma…", "fail"}, "\x1b[38;5;250mcut before its ma…\x1b[0m"},
-		{entry{"a [b]", "240"}, "\x1b[38;5;240ma [b]\x1b[0m"},
+		{entry{"[ OK ]", "ok"}, "\x1b[39m\x1b[1;38;5;46m[ OK ]\x1b[0m"},
+		{entry{"[SKIP]", "fail"}, "\x1b[39m\x1b[1;38;5;196m[SKIP]\x1b[0m"},
+		{entry{"cut before its ma…", "ok"}, "\x1b[39mcut before its ma…\x1b[0m"},
+		{entry{"cut before its ma…", "fail"}, "\x1b[39mcut before its ma…\x1b[0m"},
+		{entry{"a [b]", dimText}, "\x1b[90ma [b]\x1b[0m"},
 	} {
 		if got := paint(c.e); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.e, got, c.want)
@@ -695,5 +695,19 @@ func TestAFrameStartsAtTheFirstRow(t *testing.T) {
 	s.run(at(0))
 	if !strings.Contains(s.out.String(), "\x1b[?2026h\x1b[0m\x1b[1;1H") {
 		t.Fatal("a frame's first line is row 1")
+	}
+}
+
+// The splash's text is drawn in the terminal's own colors, so it reads on a light theme as well as a dark one: no
+// fixed grey (232-255 on the 256-color cube) and no fixed bright white, at any moment of the animation.
+func TestTheSplashsTextUsesTheTerminalsOwnColors(t *testing.T) {
+	fixed := regexp.MustCompile(`\x1b\[[0-9;]*(38;5;(23[2-9]|24[0-9]|25[0-5])|1;97)m`)
+	for _, s := range []float64{0.3, 0.6, 1.2, 2.39, 3.5, 4.9} {
+		scr, _ := at(s).screen()
+		for y, line := range scr {
+			if m := fixed.FindString(line); m != "" {
+				t.Errorf("%.2f s, line %d: %q in %q", s, y, m, line)
+			}
+		}
 	}
 }

@@ -162,9 +162,9 @@ func (v view) status(frac float64) string {
 type entry struct{ text, color string }
 
 func (v view) log(width int) []entry {
-	plain := func(label, value string) entry { return entry{dots(label, value, width), "250"} }
+	plain := func(label, value string) entry { return entry{dots(label, value, width), plainText} }
 	log := []entry{{"IROOST BIOS v" + v.version + "  (c) iroost", "head"},
-		{"CPU: " + v.arch + " · host: " + v.host + " · " + v.runtime, "250"}}
+		{"CPU: " + v.arch + " · host: " + v.host + " · " + v.runtime, plainText}}
 	mem, tested := 640, " OK"
 	if v.t < 0.6 {
 		mem, tested = int(v.t/0.6*640), ""
@@ -181,7 +181,7 @@ func (v view) log(width int) []entry {
 			log = append(log, entry{dots("Installing "+what, "[ OK ]", width), "ok"})
 		}
 	}
-	return append(log, plain("Starting tmux", "ok"), entry{"Press any key to skip", "240"})
+	return append(log, plain("Starting tmux", "ok"), entry{"Press any key to skip", dimText})
 }
 
 // machine is a profile's line: spinning until it answers, then its sessions and repositories, or skipped.
@@ -189,27 +189,34 @@ func (v view) machine(name string, width int) entry {
 	r, answered := v.res[name]
 	switch {
 	case !answered:
-		return entry{dots("  "+name, "[ "+string(spin[v.frame%10])+string(spin[(v.frame+5)%10])+" ]", width), "250"}
+		return entry{dots("  "+name, "[ "+string(spin[v.frame%10])+string(spin[(v.frame+5)%10])+" ]", width), plainText}
 	case r.ok:
 		return entry{dots("  "+name, fmt.Sprintf("%d session%s · %d repos  [ OK ]", r.sessions, plural(r.sessions), r.repos), width), "ok"}
 	}
 	return entry{dots("  "+name, "offline, skipped  [SKIP]", width), "fail"}
 }
 
+// The text is in the terminal's own colors, so it reads on a light theme as on a dark one: its text color, and its
+// dim one (palette 8). Only the logo, the marks and the bar have colors of their own.
+const (
+	plainText = "39"
+	dimText   = "90"
+)
+
 // paint colors a log line: its heading bold, its [ OK ] green, its [SKIP] red.
 func paint(e entry) string {
 	mark := strings.LastIndex(e.text, "[")
 	switch {
 	case e.color == "head":
-		return "\x1b[1;97m" + e.text + "\x1b[0m"
+		return "\x1b[1m" + e.text + "\x1b[0m"
 	case e.color == "ok" && mark >= 0:
-		return "\x1b[38;5;250m" + e.text[:mark] + "\x1b[1;38;5;46m" + e.text[mark:] + "\x1b[0m"
+		return "\x1b[" + plainText + "m" + e.text[:mark] + "\x1b[1;38;5;46m" + e.text[mark:] + "\x1b[0m"
 	case e.color == "fail" && mark >= 0:
-		return "\x1b[38;5;250m" + e.text[:mark] + "\x1b[1;38;5;196m" + e.text[mark:] + "\x1b[0m"
+		return "\x1b[" + plainText + "m" + e.text[:mark] + "\x1b[1;38;5;196m" + e.text[mark:] + "\x1b[0m"
 	case e.color == "ok" || e.color == "fail": // cut before its mark
-		return "\x1b[38;5;250m" + e.text + "\x1b[0m"
+		return "\x1b[" + plainText + "m" + e.text + "\x1b[0m"
 	}
-	return "\x1b[38;5;" + e.color + "m" + e.text + "\x1b[0m"
+	return "\x1b[" + e.color + "m" + e.text + "\x1b[0m"
 }
 
 // bootLog draws the log: its lines appear one by one, only as many as fit above the status area.
@@ -222,7 +229,7 @@ func (v view) bootLog(scr map[int]string) {
 		e.text = short(e.text, v.cols-4)
 		cursor := ""
 		if i == shown && v.frame%6 < 3 {
-			cursor = " \x1b[97m█\x1b[0m"
+			cursor = " \x1b[" + plainText + "m█\x1b[0m"
 		}
 		scr[2+i-first] = "  " + paint(e) + cursor
 	}
@@ -250,7 +257,7 @@ func (v view) logo(scr map[int]string) {
 		scr[top+8+r] = pad + colored(line, 6+r, flash) + "\x1b[0m"
 	}
 	n := min(int(float64(length(tag))*s/0.8), length(tag))
-	scr[top+15] = spaces((v.cols-length(tag))/2) + "\x1b[38;5;245m" + string([]rune(tag)[:n]) + "\x1b[0m"
+	scr[top+15] = spaces((v.cols-length(tag))/2) + "\x1b[" + dimText + "m" + string([]rune(tag)[:n]) + "\x1b[0m"
 }
 
 // colored is one row of the logo: its blocks in the gradient's color for the row, its ╔═╝ edges dark (the 3D
@@ -296,16 +303,16 @@ func (v view) footer(scr map[int]string, frac float64) {
 	bw := max(min(v.cols-16, 56), 10)
 	x0 := max((v.cols-bw-6)/2, 0)
 	msg := short(string(spin[v.frame%10])+" "+v.status(frac), v.cols-x0-1)
-	scr[v.rows-3] = spaces(x0) + "\x1b[38;5;252m" + msg + "\x1b[0m"
+	scr[v.rows-3] = spaces(x0) + "\x1b[" + plainText + "m" + msg + "\x1b[0m"
 	fill := int(float64(bw) * frac)
-	scr[v.rows-2] = spaces(x0) + "\x1b[38;5;51m" + strings.Repeat("━", fill) + "\x1b[38;5;201m╸\x1b[38;5;238m" +
+	scr[v.rows-2] = spaces(x0) + "\x1b[38;5;51m" + strings.Repeat("━", fill) + "\x1b[38;5;201m╸\x1b[" + dimText + "m" +
 		strings.Repeat("─", bw-fill) + "\x1b[0m" + fmt.Sprintf(" \x1b[1m%3d%%\x1b[0m", int(frac*100))
 	_, sessions, repos := v.totals()
 	line := fmt.Sprintf("0x%04x · %d profiles · %d sessions · %d repos · any key skips", v.random(32768), len(v.names), sessions, repos)
 	if length(line) > v.cols-2 {
 		line = "any key skips"
 	}
-	scr[v.rows-1] = spaces((v.cols-length(line))/2) + "\x1b[38;5;240m" + line + "\x1b[0m"
+	scr[v.rows-1] = spaces((v.cols-length(line))/2) + "\x1b[" + dimText + "m" + line + "\x1b[0m"
 }
 
 // screen is the frame: its lines by row, from 1, and how far the splash is (1 and more: over, and no frame).
