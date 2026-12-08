@@ -493,6 +493,17 @@ box-drawing characters (Ghostty's default does).
 
 **Fix:** `export IROOST_PANEL_WIDTH=64` (the default is 56).
 
+### A Claude session shows working, waiting or idle wrongly
+
+Sessions that `iroost start` and `iroost run` begin carry Claude Code hooks (`--settings`): a prompt sent or a tool run
+sets the tmux session option `@iroost_state` to `work`, a permission or question dialog sets `wait`, the end of a turn
+sets `idle`. The session scan prefers `wait` and `idle` from it over what it reads on the screen, and still reads the
+screen for `work` (Esc interrupts Claude without a Stop hook), for "Claude exited", and for every session without the
+option: older ones, agy, opencode and plain terminals. `tmux show-options -t =NAME @iroost_state` shows it.
+
+**Fix:** end the session and start it again with iroost (a Claude started by hand in tmux has no hooks and is read from
+its screen).
+
 ### No Remote Control link
 
 The link appears once Claude prints it, a few seconds after the session starts. Remote Control needs Claude Code
