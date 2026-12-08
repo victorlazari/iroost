@@ -79,6 +79,9 @@ func TestTheColorsMenuSwitchesThemeAtOnceAndKeepsIt(t *testing.T) {
 	if strings.Join(w.colorSets, ",") != "monokai-light" || h.m.View().BackgroundColor != ml.Bg.RGBA() {
 		t.Fatalf("saved %v, bg %v", w.colorSets, h.m.View().BackgroundColor)
 	}
+	if h.fire(askBgMsg{}) != 0 {
+		t.Fatal("a named theme has its own background: the terminal is not asked for one")
+	}
 	asks := h.bgAsks
 	h.click("≡ menu", tea.MouseLeft)
 	h.choose("colors")
