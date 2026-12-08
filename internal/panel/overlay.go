@@ -23,11 +23,12 @@ const (
 type overlay struct {
 	render.Overlay
 	kind    overlayKind
-	all     []render.Choice              // every choice; Choices holds the ones the typed text keeps
-	free    bool                         // enter with text typed answers that text, not the highlighted choice
-	empty   string                       // the answer when nothing is typed and nothing is listed; "": a cancel
-	preview func(id string) []string     // drawn under the choices, for the highlighted one
-	done    func(*Model, string) tea.Cmd // the answer: a choice's ID, the typed text, or y
+	all     []render.Choice                    // every choice; Choices holds the ones the typed text keeps
+	free    bool                               // enter with text typed answers that text, not the highlighted choice
+	empty   string                             // the answer when nothing is typed and nothing is listed; "": a cancel
+	preview func(id string, step int) []string // drawn under the choices, for the highlighted one; step counts its animation
+	done    func(*Model, string) tea.Cmd       // the answer: a choice's ID, the typed text, or y
+	step    int                                // how far the preview's animation has gone
 }
 
 // doneMsg brings back what a wait was for; then runs on the model unless the person left the wait meanwhile.
@@ -112,7 +113,7 @@ func (ov *overlay) filter() {
 // show draws the highlighted choice's preview.
 func (ov *overlay) show() {
 	if ov.preview != nil && ov.Selected < len(ov.Choices) {
-		ov.Preview = ov.preview(ov.Choices[ov.Selected].ID)
+		ov.Preview = ov.preview(ov.Choices[ov.Selected].ID, ov.step)
 	}
 }
 

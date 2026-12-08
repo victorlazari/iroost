@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/victorlazari/iroost/internal/mascots"
 	"github.com/victorlazari/iroost/internal/pokemon"
 )
@@ -189,5 +191,159 @@ func TestWithoutPicturesMascotsAreHalfBlocksAndNothingIsSent(t *testing.T) {
 	h, _ := open(t, mascotWorld("space", "sprite", threeStates))
 	if len(h.raw) != 0 {
 		t.Fatalf("%q", h.raw)
+	}
+}
+
+// previewShows reports whether the open picker draws the character's look (all six lines, at native resolution) and
+// its caption.
+func (h *harness) previewShows(g mascots.Grid, caption string) bool {
+	view := h.m.View().Content
+	for _, l := range mascots.BlocksFull(g) {
+		if !strings.Contains(view, l) {
+			return false
+		}
+	}
+	return strings.Contains(h.screen(), caption)
+}
+
+// themes opens p on fx/api and picks the pack.
+func (h *harness) pack(id string) {
+	h.t.Helper()
+	h.key("p")
+	h.choose(id)
+}
+
+func TestThePickerAnimatesAMascotThroughEveryStateItHas(t *testing.T) {
+	h, _ := open(t, mascotWorld("ocean", "text", threeStates))
+	h.pack("cats")
+	if h.title() != "Cats › " {
+		t.Fatalf("%q", h.title())
+	}
+	h.key("down") // Shuffle, then Coral Tabby
+	cats := mascots.Default().Pack("cats")
+	tour := mascots.Tour()
+	for step, look := range tour {
+		caption := mascots.Caption(look)
+		if !h.previewShows(mascots.Render(cats, cats.Characters[0], look), caption) {
+			t.Fatalf("step %d, %+v: the preview is not that look:\n%s", step, look, h.screen())
+		}
+		if look.State == mascots.StateReact && !strings.Contains(h.screen(), "Coral Tabby purrs") {
+			t.Fatalf("the reaction is named in the pack's own words:\n%s", h.screen())
+		}
+		if h.fire(previewMsg{}) != 1 {
+			t.Fatalf("step %d: the preview does not go on", step)
+		}
+	}
+	if !h.previewShows(mascots.Render(cats, cats.Characters[0], tour[0]), "working") {
+		t.Fatal("after the last look it starts again")
+	}
+	h.key("esc")
+	if h.fire(previewMsg{}) != 1 || h.waiting(previewMsg{}) != 0 {
+		t.Fatal("closing the picker ends its clock")
+	}
+}
+
+func TestWithMotionOffThePickersPreviewHoldsItsFirstLook(t *testing.T) {
+	w := newWorld(t)
+	rich(w)
+	mascotWorld("ocean", "text", threeStates)(w)
+	h := start(t, w, func(o *Options) { o.Motion = false })
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 30})
+	h.settle()
+	h.pack("cats")
+	h.key("down")
+	if h.waiting(previewMsg{}) != 0 {
+		t.Fatal("no clock")
+	}
+	cats := mascots.Default().Pack("cats")
+	if !h.previewShows(mascots.Render(cats, cats.Characters[0], mascots.Tour()[0]), "working") {
+		t.Fatal(h.screen())
+	}
+}
+
+func TestAPreviewThatDoesNotFitIsDroppedWholeNotHalfDrawn(t *testing.T) {
+	h, _ := open(t, mascotWorld("ocean", "text", threeStates))
+	h.pack("cats")
+	h.key("down")
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 11})
+	for _, l := range mascots.BlocksFull(mascots.Render(mascots.Default().Pack("cats"), mascots.Default().Pack("cats").Characters[0], mascots.Tour()[0])) {
+		if strings.Contains(h.m.View().Content, l) {
+			t.Fatalf("a line of the preview is drawn in a window too short for all of it:\n%s", h.screen())
+		}
+	}
+	if strings.Contains(h.screen(), "working") {
+		t.Fatal("nor its caption")
+	}
+}
+
+func TestShuffleGivesAnotherMascotOfThePackAndTheSessionKeepsIt(t *testing.T) {
+	h, w := open(t, mascotWorld("ocean", "text", threeStates))
+	h.pack("cats")
+	h.choose("5")
+	if got := w.seat(t, "api"); got.Pack.ID != "cats" || got.ID != 5 {
+		t.Fatalf("%+v", got.Choice)
+	}
+	if !strings.Contains(h.screen(), w.seat(t, "api").Char.Tag()) {
+		t.Fatalf("the card shows it at once:\n%s", h.screen())
+	}
+	for i := 0; i < 25; i++ {
+		before := w.seat(t, "api").ID
+		h.pack("cats") // it opens on the one it has: Shuffle is the first line
+		h.key("home")
+		h.key("enter")
+		after := w.seat(t, "api")
+		if after.Pack.ID != "cats" || after.ID < 1 || after.ID > 50 || after.ID == before {
+			t.Fatalf("shuffle %d: %d then %+v", i, before, after.Choice)
+		}
+	}
+	if !strings.Contains(h.screen(), w.seat(t, "api").Char.Tag()) {
+		t.Fatalf("the card shows the last shuffle:\n%s", h.screen())
+	}
+}
+
+func TestThePickerOpensOnTheMascotTheSessionHas(t *testing.T) {
+	h, w := open(t, mascotWorld("cats", "text", threeStates))
+	has := w.seat(t, "api")
+	h.pack("cats")
+	if !strings.Contains(h.screen(), "now "+has.Char.Tag()) || !strings.Contains(h.highlighted(), has.Char.Name) {
+		t.Fatalf("%s\n%s", has.Char.Tag(), h.screen())
+	}
+}
+
+func TestAChosenMascotSurvivesARestartOfThePanel(t *testing.T) {
+	h, w := open(t, mascotWorld("ocean", "text", threeStates))
+	h.pack("monsters")
+	h.choose("7")
+	h.key("q")
+	again := start(t, w, nil) // a new panel, the same files
+	again.send(tea.WindowSizeMsg{Width: 56, Height: 30})
+	again.settle()
+	if tag := w.seat(t, "api").Char.Tag(); !strings.Contains(again.screen(), tag) || !strings.Contains(tag, "#07") {
+		t.Fatalf("%q\n%s", tag, again.screen())
+	}
+}
+
+func TestSwitchingBackToPokemonThroughThePicker(t *testing.T) {
+	h, w := open(t, mascotWorld("ocean", "text", func(w *fakeWorld) {
+		threeStates(w)
+		w.pets.Of = map[string]int{"fx/api": 25}
+	}))
+	if strings.Contains(h.screen(), "#025 pikachu") {
+		t.Fatal("its mascot is an ocean one")
+	}
+	h.pack("pokemon")
+	h.typed("pika")
+	h.key("enter")
+	if !strings.Contains(h.screen(), "#025 pikachu") {
+		t.Fatalf("the card shows the Pokémon at once:\n%s", h.screen())
+	}
+	if _, ok := w.mascots.Seat(mascots.Default(), "ocean", "fx", "api"); ok {
+		t.Fatal("the saved choice is a Pokémon now: no mascot seat")
+	}
+	again := start(t, w, nil)
+	again.send(tea.WindowSizeMsg{Width: 56, Height: 30})
+	again.settle()
+	if !strings.Contains(again.screen(), "#025 pikachu") {
+		t.Fatalf("and a restart keeps it:\n%s", again.screen())
 	}
 }
