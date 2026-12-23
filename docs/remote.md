@@ -184,7 +184,8 @@ shutdown  reason=ttl|signal|killswitch
 ```
 
 The watcher reads the new lines every second and raises an OS notification (titled "iroost remote", through
-terminal-notifier, `osascript` or `notify-send`, as the sessions' alerts; none when there is no notifier) for:
+iroost's notification app once a click on it has been seen, terminal-notifier, `osascript` or `notify-send`, as the
+sessions' alerts; none when there is no notifier) for:
 
 | Event | Notification |
 |-------|--------------|

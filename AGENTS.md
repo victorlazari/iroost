@@ -25,6 +25,9 @@
   checks (`internal/check`) and `iroost doctor --fix` the same fixes.
 - The tmux titles `_fit` sets (`iroost|list|id=N`, `iroost|view|KEY|STATE|id=N`, `iroost|wide|KEY|STATE|id=N`) are
   parsed by `internal/gateway/client.js`: change both or neither.
+- The notification app is `internal/notify/applet.applescript`, built by `iroost doctor --fix` only. It reads one
+  JSON object on stdin and runs only the `argv` a notification carries; session text never becomes script text.
+  Changing the script or the icon changes `stamp()`, and the doctor offers the rebuild.
 - Tests never touch a person's tmux, home or profiles: a temporary `HOME` first, `TMUX` unset, and a server of their
   own (a `tmux` stand-in first on PATH, or `IROOST_TMUX_SOCKET`). Never the default server, never the socket named
   `iroost`.

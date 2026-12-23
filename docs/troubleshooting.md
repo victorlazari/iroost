@@ -401,18 +401,63 @@ this computer (its **alerts** section).
 - **The volume.** The system's output, not muted. On Linux the default tone is
   `/usr/share/sounds/freedesktop/stereo/complete.oga` (the `sound-theme-freedesktop` package).
 
-### No notification on macOS
+### A click on a notification opens Script Editor
 
-Without `terminal-notifier`, notifications come from **Script Editor** (through `osascript`).
+Without iroost's own app, notifications come from **Script Editor** (through `osascript`), and so does the click. With
+`terminal-notifier` installed, a click does nothing.
+
+**Fix:** run `iroost doctor --fix`. It shows what it will run, makes a small app named iroost on this computer and
+sends a test. Choose **Allow** when macOS asks, then click the notification.
+
+### No notification on macOS
 
 **Fix:**
 
-- Open **System Settings → Notifications** and allow **Script Editor** (or **terminal-notifier**, if you installed
-  it). Then run `iroost notify`.
+- Open **System Settings → Notifications** and allow **iroost** (before the app is made: **Script Editor** or
+  **terminal-notifier**). Then run `iroost notify`.
 - A **Focus** mode (Do Not Disturb, Work, …) hides them: allow the app there, or turn Focus off.
-- `brew install terminal-notifier` is optional: it groups notifications per session, so a new one replaces the
-  session's last.
 - `IROOST_NOTIFY=0` turns them off.
+
+### The app is made, but alerts still come from Script Editor
+
+Alerts go through the app only once a click on one of its notifications has been seen. `iroost doctor` says
+`iroost.app is made, not clicked yet`.
+
+**Fix:** run `iroost notify`, allow it if macOS asks, and click the notification. If `iroost doctor` says the app is
+damaged or from another iroost, run `iroost doctor --fix`.
+
+### A click brings the terminal forward but not the session's tab, or brings nothing forward
+
+Two reasons:
+
+- The panel was started by the iroost you had before the update. **Fix:** press `q` in the panel, then run
+  `iroost open`.
+- The panel runs in a tmux layout in iTerm, WezTerm or Ghostty. There the click brings the app forward, and iroost
+  cannot choose its window or tab: go to it by hand. The viewer already shows the session.
+
+If you ran `iroost open` inside tmux, or in another terminal, a click may bring no app forward. The session still
+shows in the panel.
+
+### A click says "iroost is not open"
+
+A click shows the session in a panel that is already open. It does not open a window for you.
+
+**Fix:** run `iroost open`.
+
+### A click leaves the keyboard in the list
+
+The keyboard moves into the session only once the viewer shows it. When the machine is slow or unreachable the
+keyboard stays in the list: press Enter on the row to move it.
+
+### The notification still shows the old icon
+
+macOS keeps the icons it has already seen.
+
+**Fix:** log out and in again.
+
+### Removing the notification app
+
+**Fix:** delete `~/.config/iroost/notifier`. Alerts go back to how they came before.
 
 ### No notification on Linux
 

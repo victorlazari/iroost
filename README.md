@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/icon/iroost.svg" width="96" alt="iroost">
+
 <pre>
 ██████████  ████████      ██████      ██████      ████████  ██████████
     ██      ██      ██  ██      ██  ██      ██  ██              ██
@@ -215,7 +217,7 @@ so every open panel runs the new program. Your profiles, layout and cache are un
 | 🖥 **All your machines** | This computer and any server over SSH, each one a *profile*. A machine that does not answer is left out until it does. |
 | 📋 **Every session, at a glance** | Three lines each: its state (a chevron `▸▹▹` while it works, `❯` when it waits on you, `✓` answered, `✕` exited, `·` idle; `IROOST_MOTION=on` makes the chevron run and the `❯` blink, at the cost of some missed keys and clicks while a session works; `✱` finished or asking since you last looked), name, model and age; what Claude is doing, or the question it is waiting on; its git branch and folder. |
 | 🤖 **agy and opencode too** | New `agy` (`--dangerously-skip-permissions`) and `opencode` (`--auto`) sessions start from the same keys, menus and shortcuts, and are listed and alerted like Claude's (models `agy` and `opencode`). |
-| 🔔 **Told when it's your turn** | When a session finishes its reply or asks you something, its row gets `✱`, a tone plays and your system shows a detailed notification with the tmux session name, profile, repo/branch, and the exact agent request or completion summary (macOS and Linux). Looking at it in the viewer clears the mark. |
+| 🔔 **Told when it's your turn** | When a session finishes its reply or asks you something, its row gets `✱`, a tone plays and your system shows a detailed notification with the tmux session name, profile, repo/branch, and the exact agent request or completion summary (macOS and Linux). On a Mac, once `iroost doctor --fix` has made iroost's notification app and you have clicked its test, a click on a notification opens that session in the open iroost. Looking at it in the viewer clears the mark. |
 | 🔀 **Your pull requests** | Below the sessions, the open PRs of the GitHub account on this computer, found by itself. `✓` checks passed · `✗` failed or changes requested · `⧗` running or waiting for review · `◌` draft. |
 | 👆 **Click to view** | Click a session and the viewer on the right shows it, live, with your keyboard in it. The arrow keys only show it; Enter moves the keyboard there. |
 | 🖱 **Right-click menus** | On a session: links, copy, rename, end. On a PR: open it, ask Claude to review it or fix its checks, merge. |
@@ -482,7 +484,8 @@ internal/                       one package per part:
   session, profilecmd, profile  start, run, attach; `iroost profile`; the profile files and layout.conf
   setup, doctor, check          the guided setup, the doctor, and the shape of one check with its fix
   remote, gateway               `iroost remote`, and its login gateway (`iroost remote serve`, standard library only)
-  notify, splash, art, pokemon  alerts, the opening animation, the Pokémon theme and its art cutter
+  notify, splash, art, pokemon  alerts (and the app a Mac's notifications come from), the opening animation, the
+                                Pokémon theme and its art cutter
   collect, machine, prs, alert, viewer, tmuxctl, spotify, legacy
                                 the session scan, running sh on a machine, pull requests, alert-once, the viewer's
                                 pick rules, the browser title, Spotify, and the panel's bridge to the state files
@@ -493,6 +496,7 @@ install.sh                      the bootstrap: download, check, install, `iroost
 tests/                          the bootstrap and a stand-in release server, the shim, the release's files, the
                                 command line, orphaned panels, the session scan, the version rules, and the panel
                                 under a terminal (panel-go.py)
+docs/icon/                      the icon: the drawing and the picture the app's icon is made from
 docs/troubleshooting.md         problems and their fixes
 docs/remote.md                  iroost in a browser, over Tailscale: setup, safety, turning it off
 docs/profiles.md                how to create a profile (for people and AI assistants)

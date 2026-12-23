@@ -73,7 +73,7 @@ func own() map[string]cli.Verb {
 
 func all() map[string]cli.Verb {
 	lv := layout.Verbs()
-	return cli.Merge(own(), lv, session.Verbs(), profilecmd.Verbs(), notify.Verbs(), splash.Verbs(),
+	return cli.Merge(own(), lv, session.Verbs(), profilecmd.Verbs(), notify.Verbs(lv["_goto"]), splash.Verbs(),
 		art.Verbs(), remote.Verbs(),
 		setup.Verbs(setup.Deps{
 			Profiles: func(e *cli.Env) setup.Profiles { return setupProfiles{e} },

@@ -78,7 +78,7 @@ func TestACommandGetsTheWordsAfterItsNameAndItsCodeIsTheExitCode(t *testing.T) {
 func TestEveryCommandOfTheHelpExists(t *testing.T) {
 	verbs := all()
 	for _, name := range []string{"open", "_viewer", "_respawn", "_focus", "_fit", "_back", "_full", "_tab", "_attach", "_quit",
-		"_panel", "start", "run", "attach", "list", "prs", "profile", "remote", "doctor", "setup", "notify", "_notify", "_art",
+		"_panel", "start", "run", "attach", "list", "prs", "profile", "remote", "doctor", "setup", "notify", "_notify", "_clicked", "_art",
 		"_sweep", "_reap", "close", "splash", "version", "--version", "keys", "help"} {
 		if _, ok := verbs[name]; !ok {
 			t.Errorf("no command %q", name)
