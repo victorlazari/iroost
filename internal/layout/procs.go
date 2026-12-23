@@ -8,6 +8,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/victorlazari/iroost/internal/viewer"
 )
 
 // sweep: `open` clears the files earlier panels left two days ago or more (ID.cache, ID.target, ...). Only those:
@@ -76,6 +78,15 @@ func (b *box) endChildren(pid int) {
 			_ = b.signal(p.pid, syscall.SIGTERM)
 		}
 	}
+}
+
+// release is viewer.Files.Release for panel ID, over this box's processes.
+func (b *box) release(id string) {
+	var list []viewer.Process
+	for _, p := range b.procs() {
+		list = append(list, viewer.Process{PID: p.pid, Parent: p.ppid, Command: p.cmd})
+	}
+	viewer.Files{State: b.e.Paths.State, ID: id}.Release(list, b.signal)
 }
 
 // close ends every open iroost (panels, viewers, layouts); the machines' tmux sessions stay.

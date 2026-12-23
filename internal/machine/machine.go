@@ -5,6 +5,8 @@ package machine
 import (
 	"bytes"
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -59,20 +61,76 @@ func Argv(p profile.Profile, home, script string, args ...string) []string {
 		return append([]string{"sh", "-c", script, "sh"}, args...)
 	}
 	// One shared connection per machine keeps refreshes and switches fast.
-	argv := []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ControlMaster=auto",
-		"-o", "ControlPath=" + filepath.Join(home, ".ssh", "cm", "iroost-%C"), "-o", "ControlPersist=10m"}
-	if p.Key != "" {
-		argv = append(argv, "-i", p.Key)
-	}
-	if p.Port != "" {
-		argv = append(argv, "-p", p.Port)
-	}
+	// ConnectTimeout covers only connecting: the keepalives are what end a connection whose link died, and every
+	// command waiting on it.
+	argv := []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=5",
+		"-o", "ServerAliveCountMax=3", "-o", "ControlMaster=auto", "-o", controlPath(home), "-o", "ControlPersist=10m"}
+	argv = append(argv, identity(p)...)
 	remote := "sh -c " + quote(script) + " sh"
 	for _, a := range args {
 		remote += " " + quote(a)
 	}
 	// "--" ends the options: a host the profile spells "-oProxyCommand=..." is a host name, never an ssh option.
 	return append(argv, "--", p.Host, remote)
+}
+
+// controlPath is the option that names the shared connection to a machine.
+func controlPath(home string) string {
+	return "ControlPath=" + filepath.Join(home, ".ssh", "cm", "iroost-%C")
+}
+
+// identity is the profile's key and port as ssh takes them.
+func identity(p profile.Profile) (argv []string) {
+	if p.Key != "" {
+		argv = append(argv, "-i", p.Key)
+	}
+	if p.Port != "" {
+		argv = append(argv, "-p", p.Port)
+	}
+	return argv
+}
+
+// controlArgv asks the shared connection to the profile's machine to do op (ssh -O).
+func controlArgv(p profile.Profile, home, op string) []string {
+	argv := append([]string{"ssh", "-o", controlPath(home)}, identity(p)...)
+	return append(argv, "-O", op, "--", p.Host)
+}
+
+// UnstickWithin is how long a machine has to answer Unstick's question.
+var UnstickWithin = 4 * time.Second
+
+// Unstick closes the shared connection to the profile's machine when nothing comes back through it: a connection
+// made without keepalives never ends by itself. It is for after a command that ran out of time; a machine that
+// answers anything now, a failure included, keeps its connection. It reports whether it closed it.
+func (h Host) Unstick(ctx context.Context, p profile.Profile) (closed bool) {
+	if p.Type != profile.SSH {
+		return false
+	}
+	asked, cancel := context.WithTimeout(ctx, UnstickWithin)
+	defer cancel()
+	if _, err := h.Run(asked, p, "true"); !errors.Is(err, context.DeadlineExceeded) {
+		return false
+	}
+	told, stop := context.WithTimeout(ctx, 2*time.Second)
+	defer stop()
+	argv := controlArgv(p, h.Home, "exit")
+	_ = exec.CommandContext(told, argv[0], argv[1:]...).Run()
+	return true
+}
+
+type startedKey struct{}
+
+// WhenStarted has a Run under the returned context call started once its command runs: from then on the process is
+// there to be found and ended.
+func WhenStarted(ctx context.Context, started func()) context.Context {
+	return context.WithValue(ctx, startedKey{}, started)
+}
+
+// Started calls what WhenStarted left in ctx. A stand-in for Run calls it as Run does.
+func Started(ctx context.Context) {
+	if started, ok := ctx.Value(startedKey{}).(func()); ok {
+		started()
+	}
 }
 
 // TTYArgv is Argv for a script that needs a terminal (tmux attach): over SSH it asks for one.
@@ -117,6 +175,7 @@ func (h Host) Both(ctx context.Context, p profile.Profile, script string, args .
 }
 
 // Exec is Run that writes what the script says as it says it: a script that takes seconds is read while it works.
+// When ctx ended first, the error is ctx's too (errors.Is).
 func (h Host) Exec(ctx context.Context, p profile.Profile, stdout, stderr io.Writer, script string, args ...string) error {
 	argv := Argv(p, h.Home, script, args...)
 	h.shared(p)
@@ -127,7 +186,15 @@ func (h Host) Exec(ctx context.Context, p profile.Profile, stdout, stderr io.Wri
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = time.Second
-	return cmd.Run()
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	Started(ctx)
+	err := cmd.Wait()
+	if err != nil && ctx.Err() != nil {
+		return fmt.Errorf("%w: %w", ctx.Err(), err)
+	}
+	return err
 }
 
 // shared makes the folder the shared SSH connections live in.

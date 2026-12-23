@@ -3,16 +3,21 @@ package legacy
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/victorlazari/iroost/internal/clip"
+	"github.com/victorlazari/iroost/internal/collect"
 	"github.com/victorlazari/iroost/internal/panel"
 	"github.com/victorlazari/iroost/internal/profile"
+	"github.com/victorlazari/iroost/internal/viewer"
 	"github.com/victorlazari/iroost/scripts"
 )
 
@@ -23,7 +28,7 @@ type machineStub struct {
 	fail map[string]bool
 }
 
-var names = map[string]string{scripts.FreeName: "free-name", scripts.Started: "started", scripts.End: "end", scripts.Detach: "detach",
+var names = map[string]string{scripts.FreeName: "free-name", scripts.Started: "started", scripts.End: "end",
 	scripts.Switch: "switch"}
 
 func (m *machineStub) Run(_ context.Context, p profile.Profile, script string, args ...string) (string, error) {
@@ -143,13 +148,10 @@ func TestClearLeavesTheViewerOnNothing(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.profiles, "mac.conf"), []byte("type=local\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	released := f.viewing(t)
 	f.Clear("mac/api")
-	if f.get(t, "7.target") != "" || strings.Join(m.ran, ",") != "mac detach 7" {
-		t.Fatalf("%q %v", f.get(t, "7.target"), m.ran)
-	}
-	f.Clear("gone/api")
-	if len(m.ran) != 1 {
-		t.Fatal("a profile that does not load has no machine to ask")
+	if f.get(t, "7.target") != "" || len(m.ran) != 0 || len(f.called(t)) != 0 || strings.Join(*released, ",") != "41" {
+		t.Fatalf("%q %v %q %v", f.get(t, "7.target"), m.ran, f.called(t), *released)
 	}
 }
 
@@ -462,4 +464,93 @@ func TestClickFocusIsTheShellsThenTheMenusThenOn(t *testing.T) {
 	if got := f.ClickFocus(); got != (panel.Toggle{On: true}) {
 		t.Fatalf("%+v", got)
 	}
+}
+
+func TestAnotherMachinesPickIsReleasedAndTheOldOneIsAskedNothing(t *testing.T) {
+	f, m := stubbed(t)
+	f.profile(t, "mac", "type=local\n")
+	f.profile(t, "box", "type=ssh\nhost=u@h\n")
+	f.put(t, "7.target", "box/api")
+	released := f.viewing(t)
+	// The program's folder is gone, as after an upgrade: the release is this process's own.
+	f.Self = filepath.Join(f.state, "gone", "iroost")
+	f.Select(viewer.Pick{Key: "mac/one", State: collect.Idle, Force: true})
+	if len(m.ran) != 0 || strings.Join(*released, ",") != "41" || f.get(t, "7.target") != "mac/one" {
+		t.Fatalf("ran %v, released %v", m.ran, *released)
+	}
+}
+
+func TestOnlyAScanThatRanOutOfTimeClosesAStalledConnection(t *testing.T) {
+	box := profile.Profile{Name: "box", Type: profile.SSH}
+	for name, c := range map[string]struct {
+		p    profile.Profile
+		err  error
+		want int
+	}{
+		"timed out":     {box, fmt.Errorf("%w: signal: killed", context.DeadlineExceeded), 1},
+		"refused":       {box, errors.New("exit status 255"), 0},
+		"answered":      {box, nil, 0},
+		"this computer": {mac, context.DeadlineExceeded, 0},
+	} {
+		f, _ := stubbed(t)
+		f.Runner = failing{c.err}
+		var closed []string
+		f.Unstick = func(_ context.Context, p profile.Profile) bool { closed = append(closed, p.Name); return true }
+		if _, err := f.Scan(context.Background(), c.p); !errors.Is(err, c.err) {
+			t.Errorf("%s: the scan's own error: %v", name, err)
+		}
+		if len(closed) != c.want {
+			t.Errorf("%s: closed %v", name, closed)
+		}
+	}
+	if newFixture(t).Unstick == nil {
+		t.Error("a new bridge closes stalled connections")
+	}
+}
+
+type failing struct{ err error }
+
+func (f failing) Run(context.Context, profile.Profile, string, ...string) (string, error) {
+	return "", f.err
+}
+
+// limits is a machine that records how long each script is given.
+type limits map[string]time.Duration
+
+func (l limits) Run(ctx context.Context, _ profile.Profile, script string, _ ...string) (string, error) {
+	if at, ok := ctx.Deadline(); ok {
+		l[names[script]] = time.Until(at)
+	} else {
+		l[names[script]] = -1
+	}
+	return "", nil
+}
+
+func TestNothingAMenuRunsOnAMachineRunsForEver(t *testing.T) {
+	f := newFixture(t)
+	l := limits{}
+	f.Runner = l
+	ctx := context.Background()
+	_, _ = f.Run(ctx, mac, scripts.Switch)
+	f.End(ctx, mac, "api")
+	_, _, _ = f.Start(ctx, panel.Start{Profile: mac, Model: "opus", Name: "api"})
+	for _, script := range []string{"switch", "end", "free-name", "started"} {
+		if got := l[script]; got <= 0 || got > 20*time.Second {
+			t.Errorf("%s: given %v", script, got)
+		}
+	}
+	waitCalls(t, f, 1)
+}
+
+// viewing gives the panel a viewer, this process standing for it, with one child; it returns what gets signalled.
+func (f fixture) viewing(t *testing.T) *[]string {
+	t.Helper()
+	me := os.Getpid()
+	f.put(t, "7.vpid", strconv.Itoa(me))
+	f.Processes = func() []viewer.Process {
+		return []viewer.Process{{PID: me, Parent: 1, Command: "/old/iroost _viewer 7"}, {PID: 41, Parent: me, Command: "ssh"}}
+	}
+	signalled := &[]string{}
+	f.Signal = func(pid int, _ syscall.Signal) error { *signalled = append(*signalled, strconv.Itoa(pid)); return nil }
+	return signalled
 }

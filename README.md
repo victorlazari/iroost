@@ -214,7 +214,7 @@ so every open panel runs the new program. Your profiles, layout and cache are un
 
 | | |
 |---|---|
-| 🖥 **All your machines** | This computer and any server over SSH, each one a *profile*. A machine that does not answer is left out until it does. |
+| 🖥 **All your machines** | This computer and any server over SSH, each one a *profile*. A machine that does not answer is marked, and holds nothing else up. |
 | 📋 **Every session, at a glance** | Three lines each: its state (a chevron `▸▹▹` while it works, `❯` when it waits on you, `✓` answered, `✕` exited, `·` idle; `IROOST_MOTION=on` makes the chevron run and the `❯` blink, at the cost of some missed keys and clicks while a session works; `✱` finished or asking since you last looked), name, model and age; what Claude is doing, or the question it is waiting on; its git branch and folder. |
 | 🤖 **agy and opencode too** | New `agy` (`--dangerously-skip-permissions`) and `opencode` (`--auto`) sessions start from the same keys, menus and shortcuts, and are listed and alerted like Claude's (models `agy` and `opencode`). |
 | 🔔 **Told when it's your turn** | When a session finishes its reply or asks you something, its row gets `✱`, a tone plays and your system shows a detailed notification with the tmux session name, profile, repo/branch, and the exact agent request or completion summary (macOS and Linux). On a Mac, once `iroost doctor --fix` has made iroost's notification app and you have clicked its test, a click on a notification opens that session in the open iroost. Looking at it in the viewer clears the mark. |

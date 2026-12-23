@@ -26,7 +26,7 @@ func TestListAsksEveryMachineOnceAndKeepsADownMachinesLastRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := List(context.Background(), w, ListOptions{Width: 56, PRs: true}).Plain()
-	for _, want := range []string{"5 sessions · 2▶ 0⧗ 3· · 1✱", "fx local · online · 4", "srv ssh · stale · 1", "old", "#025 pikachu",
+	for _, want := range []string{"5 sessions · 2▶ 0⧗ 3· · 1✱", "fx local · online · 4", "srv ssh · not answering · 1", "old", "#025 pikachu",
 		"pull requests me · gh · 3 ", "#2 words"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in\n%s", want, text)

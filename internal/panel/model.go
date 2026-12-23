@@ -40,6 +40,7 @@ type Model struct {
 	// What is drawn.
 	list       render.List
 	selKey     string
+	lastPick   string // the session last picked in this panel: the keyboard follows no earlier one
 	selIdx     int
 	offset     int
 	sessScroll int
@@ -95,6 +96,12 @@ type (
 	shownMsg struct {
 		target string
 		unread map[string]alert.Kind
+		focus  focusMsg // the keyboard is to follow this pick; empty: it stays
+	}
+	// focusMsg is a wait for the viewer to be on the session of key, to move the keyboard there.
+	focusMsg struct {
+		key   string
+		until time.Time
 	}
 	prsMsg struct {
 		list   *prs.List
@@ -133,6 +140,7 @@ func (m *Model) person(msg tea.Msg) tea.Cmd {
 	case tea.KeyPressMsg:
 		return m.key(msg)
 	case tea.MouseClickMsg:
+		m.lastPick = "" // as for a key (key): a click on a session asks again
 		if m.ov != nil {
 			return m.overlayClick(msg.Y, msg.Button)
 		}
@@ -182,8 +190,12 @@ func (e prsMsg) on(m *Model) tea.Cmd {
 }
 func (e shownMsg) on(m *Model) tea.Cmd {
 	m.target, m.unread = e.target, e.unread
-	return m.rebuild()
+	if e.focus.key == "" {
+		return m.rebuild()
+	}
+	return tea.Batch(m.rebuild(), m.focus(e.focus))
 }
+func (e focusMsg) on(m *Model) tea.Cmd { return m.focus(e) }
 
 // View draws the frame: the list, or the overlay that is open over it. Bubble Tea is the terminal's only writer.
 func (m Model) View() tea.View {
@@ -347,21 +359,49 @@ func (m *Model) animate() tea.Cmd {
 	return m.rebuild()
 }
 
+const (
+	focusEvery  = 50 * time.Millisecond
+	focusWithin = 3 * time.Second // as `_goto`: later, the person may be typing somewhere else
+)
+
 // show points the viewer at a session. force is a choice the person made (enter, a click, a menu), not the
 // highlight passing by; focus also moves the keyboard there.
-func (m Model) show(key string, force, focus bool) tea.Cmd {
+func (m *Model) show(key string, force, focus bool) tea.Cmd {
 	prof, name, ok := viewer.SplitKey(key)
 	if !ok {
 		return nil
 	}
 	s, _ := m.board.Find(prof, name)
-	w, id, rows := m.world, m.opts.ID, m.rows()
+	m.lastPick = key
+	w, rows := m.world, m.rows()
+	var after focusMsg
+	if focus {
+		after = focusMsg{key, w.Now().Add(focusWithin)}
+	}
 	return func() tea.Msg {
 		w.Select(viewer.Pick{Key: key, State: s.State, Force: force})
-		if focus {
+		return shownMsg{target: w.Target(), unread: w.Unread(rows), focus: after}
+	}
+}
+
+// focus moves the keyboard into the viewer once its pane cannot show another session: ID.target and ID.target.on
+// are both the key that was picked. A pick can be ignored (a second click) or overtaken, and a switch takes a
+// while: the person would be typing to the wrong agent. It gives up on another pick, and after focusWithin.
+func (m *Model) focus(msg focusMsg) tea.Cmd {
+	// An overlay that is open now came after the pick: an action that asks for the keyboard closes its own first.
+	if m.lastPick != msg.key || m.ov != nil {
+		return nil
+	}
+	w, id, after := m.world, m.opts.ID, m.opts.After
+	return func() tea.Msg {
+		switch {
+		case !w.Now().Before(msg.until) || w.Target() != msg.key:
+		case w.On() != msg.key:
+			return after(focusEvery, msg)()
+		default:
 			w.Quiet("_focus", id)
 		}
-		return shownMsg{target: w.Target(), unread: w.Unread(rows)}
+		return nil
 	}
 }
 

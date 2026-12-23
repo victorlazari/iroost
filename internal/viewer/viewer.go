@@ -44,6 +44,9 @@ func (f Files) write(name, content string) { _ = os.WriteFile(f.path(name), []by
 // Target is the session the viewer shows, or is about to.
 func (f Files) Target() string { return f.read("target") }
 
+// On is the session the viewer's client is on, or is attaching; empty when that is not known.
+func (f Files) On() string { return f.read("target.on") }
+
 // Mode is how the panel and the viewer are laid out: ghostty (a split) or tmux (a layout).
 func (f Files) Mode() string { return f.read("mode") }
 
@@ -109,6 +112,8 @@ type Snapshot struct {
 	Target      string
 	Detached    string // the session the person left with Ctrl-b d
 	Hold        string // a session the panel created in the last 3 s
+	On          string // the session the viewer's client is on, as far as is known
+	Settled     bool   // the target was named a while ago: whatever was to bring the viewer there has had its time
 	ViewerAlive bool
 }
 
@@ -119,6 +124,7 @@ const (
 	Ignore  Step = iota
 	Respawn      // the viewer pane was closed: name the target and open a new pane
 	Show         // name the target, and move the viewer's client there
+	Retry        // the target again, and the viewer is not on it: it starts over
 )
 
 // Decide applies the rules. force is enter, a click or a new session; without it the pick is the highlight moving.
@@ -131,6 +137,9 @@ func Decide(s Snapshot, key string, force bool) Step {
 	case (force || s.Target != key) && !s.ViewerAlive:
 		return Respawn
 	case s.Target == key:
+		if force && s.On != key && s.Settled {
+			return Retry
+		}
 		return Ignore
 	case force || s.follows(key):
 		return Show
@@ -156,14 +165,23 @@ type Viewer struct {
 	Respawn func()                             // open a new viewer pane
 	View    func(key string, st collect.State) // a browser's layout: its title names what the viewer shows, and its state
 	Read    func(prof, session string)         // the session is looked at: no longer unread
+	Release func()                             // end what the viewer is running, from this side: it then reads the target
 	Alive   func(pid int) bool
 	Now     func() time.Time
 }
 
-const holdFor = 3 * time.Second
+const (
+	holdFor   = 3 * time.Second
+	settleFor = 2 * time.Second // longer than a double click, and than a switch that works takes
+	// SwitchWithin is how long a switch in place has to answer.
+	SwitchWithin = 10 * time.Second
+)
 
 func (v Viewer) snapshot() Snapshot {
-	s := Snapshot{Target: v.read("target"), Detached: v.read("target.detached")}
+	s := Snapshot{Target: v.read("target"), Detached: v.read("target.detached"), On: v.read("target.on")}
+	if st, err := os.Stat(v.path("target")); err == nil {
+		s.Settled = v.Now().Sub(st.ModTime()) >= settleFor
+	}
 	if st, err := os.Stat(v.path("hold")); err == nil && v.Now().Sub(st.ModTime()) < holdFor {
 		s.Hold = v.read("hold")
 	}
@@ -197,9 +215,18 @@ func (v Viewer) Point(pick Pick) (move func(context.Context)) {
 	if step == Show {
 		_ = os.Remove(v.path("target.detached"))
 	}
-	v.write("target", key)
+	// Trying again names nothing new: the target's age is what tells a second click from a double one.
+	if step != Retry {
+		v.write("target", key)
+	}
 	v.Read(prof, session)
 	v.View(key, pick.State)
+	if step == Retry {
+		return func(context.Context) {
+			v.write("retry", "")
+			v.Release()
+		}
+	}
 	if step == Respawn {
 		v.Respawn()
 		return stay
@@ -222,17 +249,17 @@ func (f Files) Lock(name string) (unlock func()) {
 	return func() { _ = file.Close() }
 }
 
-// move takes a viewer that is on the session was to the one of key.
+// move takes a viewer that is on the session was to the one of key. A machine that does not answer never holds it:
+// the machine left behind is asked nothing, and a switch that does not happen is replaced by the viewer attaching.
 func (v Viewer) move(ctx context.Context, was, key string) {
 	prof, session, _ := SplitKey(key)
 	wasProf, _, _ := strings.Cut(was, "/")
-	p, err := v.Load(wasProf)
-	if err != nil {
+	if wasProf != prof {
+		v.Release() // the viewer then attaches the new target
 		return
 	}
-	if wasProf != prof {
-		// Another machine: let go of the old one; the viewer then attaches the new target.
-		_, _ = v.Runner.Run(ctx, p, scripts.Detach, v.ID)
+	p, err := v.Load(wasProf)
+	if err != nil {
 		return
 	}
 	// Same machine: switch the attached client in place; .on tells the viewer its client is on key now. Not one that
@@ -242,9 +269,19 @@ func (v Viewer) move(ctx context.Context, was, key string) {
 	}
 	// Until the machine says so, what the client is on is not known: a switch may happen and its answer be lost.
 	v.write("target.on", "")
+	ctx, cancel := context.WithTimeout(ctx, SwitchWithin)
+	defer cancel()
 	out, _ := v.Runner.Run(ctx, p, scripts.Switch, v.ID, session)
 	// A later pick while the machine answered: its own switch says what the client is on.
-	if strings.TrimSpace(out) == "switched" && v.read("target") == key {
+	if v.read("target") != key {
+		return
+	}
+	if strings.TrimSpace(out) == "switched" {
 		v.write("target.on", key)
+		return
+	}
+	// .on was emptied above: naming key since, the viewer is attaching the pick by itself.
+	if v.read("target.on") != key {
+		v.Release()
 	}
 }

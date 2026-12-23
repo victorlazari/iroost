@@ -115,7 +115,8 @@ frame cleared all rows before drawing.
 
 ### A machine is missing from the list
 
-The panel leaves out a machine that does not answer, and tries it again once a minute.
+A machine that does not answer is still listed, with a heading that says `not answering`. A profile with no heading
+at all is one the panel has not loaded or not asked yet.
 
 **Fix:** run `iroost profile test NAME`. Then check:
 
@@ -247,6 +248,17 @@ another session ends the wait. A session that ended moves the viewer to the firs
 
 **Fix:** click another session. Still stuck? You are on an older version: quit the panel (`q`), update
 (`git pull` in the iroost folder) and run `iroost open` again.
+
+### The viewer says a machine is not answering
+
+`NAME is not answering. SESSION keeps running there.` The viewer could not reach the machine: the link is down, the
+machine is asleep or off, or SSH refuses. Nothing was ended. The viewer stays on that session, tries again after 3
+seconds and then every 10, and moves at once when you pick another row.
+
+**Fix:** click its row to try now. Still the same? Run `iroost profile test NAME`.
+
+After a dropped link, the machine may keep the viewer's old terminal attached for a while. Another terminal attached
+to that session can then see it at the old viewer's size, until the panel shows it again.
 
 ### I closed the viewer pane
 
@@ -446,8 +458,9 @@ A click shows the session in a panel that is already open. It does not open a wi
 
 ### A click leaves the keyboard in the list
 
-The keyboard moves into the session only once the viewer shows it. When the machine is slow or unreachable the
-keyboard stays in the list: press Enter on the row to move it.
+The keyboard moves into the session only once the viewer shows it, so it never lands in a pane that shows another
+session. A click in the panel or on a notification waits up to 3 seconds for that; a slow or unreachable machine
+leaves the keyboard in the list: press Enter on the row to move it.
 
 ### The notification still shows the old icon
 
@@ -907,9 +920,14 @@ answers, the pull requests refresh on their own (only a panel with no list yet w
 Linux the parent can be your `systemd --user` instead, which takes in orphans there; older versions missed those):
 `kill -9` it. `pkill -f 'iroost _spotpoll'` ends the Spotify pollers.
 
-### A machine's heading says `stale`
+### A machine's heading says `not answering`
 
-Its machine did not answer the last refresh within 8 seconds (down, asleep, a slow SSH or a tmux server that refuses
-you). Its last rows stay, marked stale, rather than vanishing, and they raise no alerts. The other machines' rows keep
-updating. iroost asks it again once a minute, or now with `r`; check it with `iroost profile test PROFILE`. A machine
-whose tmux server is simply not running answers "no sessions": its heading is not stale and it shows no rows.
+Its machine did not answer the last refresh (down, asleep, a slow SSH or a tmux server that refuses you). The rows it
+sent last stay and raise no alerts; a profile that never answered has a heading with no rows. The other machines do
+not wait for it: their rows keep updating, and a slow machine's rows arrive when it answers. The panel's 15-second
+clock asks it again about 15 seconds after it last asked (after an ask of your own, that can be up to 30 seconds),
+and `r` asks it now; check it with `iroost profile test PROFILE`. A machine whose tmux server is simply
+not running answers "no sessions": its heading says `online` and it shows no rows.
+
+The two profiles of one host share one SSH connection. If that connection stalls, it closes itself after about 15
+seconds of silence, and the next command makes a new one.

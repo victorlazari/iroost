@@ -47,6 +47,12 @@ func TestDecide(t *testing.T) {
 		{"right after a new session, a click still wins", with(alive, func(s *Snapshot) { s.Hold = "fx/new" }), "fx/a", true, Show},
 		{"the session it was detached from stays away", with(alive, func(s *Snapshot) { s.Detached = "fx/a" }), "fx/a", false, Ignore},
 		{"enter brings the detached session back", with(alive, func(s *Snapshot) { s.Detached = "fx/a" }), "fx/a", true, Show},
+		{"clicked again, the viewer not on it", Snapshot{ViewerAlive: true, Target: "fx/a", Settled: true}, "fx/a", true, Retry},
+		{"clicked again, the viewer on another", Snapshot{ViewerAlive: true, Target: "fx/a", On: "fx/b", Settled: true}, "fx/a", true, Retry},
+		{"arrowing onto it does not try again", Snapshot{ViewerAlive: true, Target: "fx/a", Settled: true}, "fx/a", false, Ignore},
+		{"a double click leaves the first one its time", Snapshot{ViewerAlive: true, Target: "fx/a"}, "fx/a", true, Ignore},
+		{"clicked again, the viewer on it", Snapshot{ViewerAlive: true, Target: "fx/a", On: "fx/a", Settled: true}, "fx/a", true, Ignore},
+		{"clicked again, the viewer pane closed", Snapshot{Target: "fx/a", Settled: true}, "fx/a", true, Respawn},
 	}
 	for _, c := range cases {
 		if got := Decide(c.snap, c.key, c.force); got != c.want {
@@ -65,6 +71,7 @@ type world struct {
 	respawned int
 	views     []string
 	read      []string
+	released  int
 }
 
 func (w *world) Run(_ context.Context, p profile.Profile, script string, args ...string) (string, error) {
@@ -87,6 +94,7 @@ func newWorld(t *testing.T) *world {
 			return profile.Profile{Name: name, Type: profile.Local}, nil
 		},
 		Respawn: func() { w.respawned++ },
+		Release: func() { w.released++ },
 		View:    func(key string, st collect.State) { w.views = append(w.views, key+"|"+string(st)) },
 		Read:    func(p, s string) { w.read = append(w.read, p+"/"+s) },
 		Alive:   func(pid int) bool { return pid == 4242 },
@@ -134,27 +142,49 @@ func TestSelectOnTheSameMachineSwitchesTheClientInPlace(t *testing.T) {
 	}
 }
 
-func TestSelectDoesNotClaimAClientWhoseSwitchDidNotHappen(t *testing.T) {
+func TestASwitchThatSaysNothingLeavesTheAttachToTheViewer(t *testing.T) {
 	w := newWorld(t)
 	w.put("vpid", "4242")
 	w.put("target", "fx/api")
 	w.put("target.on", "fx/api")
 	w.v.Select(context.Background(), Pick{Key: "fx/web", Force: false})
-	if w.get("target") != "fx/web" || w.get("target.on") != "" {
-		t.Fatalf("what the client is on is not known; the viewer attaches by itself: target %q on %q", w.get("target"), w.get("target.on"))
+	if w.get("target") != "fx/web" || w.get("target.on") != "" || w.released != 1 {
+		t.Fatalf("the viewer is let go to attach the pick: target %q on %q released %d", w.get("target"), w.get("target.on"), w.released)
 	}
 }
 
-func TestSelectOnAnotherMachineLetsGoOfTheOldOne(t *testing.T) {
+// Nothing is asked of the machine left behind: it may not answer.
+func TestSelectOnAnotherMachineEndsTheViewersOwnAttach(t *testing.T) {
+	for _, was := range []string{"old/api", "gone/api"} {
+		w := newWorld(t)
+		w.put("vpid", "4242")
+		w.put("target", was)
+		w.v.Select(context.Background(), Pick{Key: "new/web", Force: false})
+		if len(w.scripts) != 0 || w.released != 1 || w.get("target") != "new/web" {
+			t.Fatalf("%s: scripts %v released %d target %q", was, w.scripts, w.released, w.get("target"))
+		}
+	}
+}
+
+func TestAClickOnTheRowTheViewerIsNotOnTriesAgain(t *testing.T) {
 	w := newWorld(t)
 	w.put("vpid", "4242")
-	w.put("target", "old/api")
-	w.v.Select(context.Background(), Pick{Key: "new/web", Force: false})
-	if len(w.scripts) != 1 || w.scripts[0] != "old:"+scripts.Detach+":7" {
-		t.Fatalf("%v", w.scripts)
+	w.put("target", "fx/api")
+	named, err := os.Stat(filepath.Join(w.v.State, "7.target"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	if w.get("target") != "new/web" {
-		t.Fatal("target")
+	w.v.Now = func() time.Time { return named.ModTime().Add(1900 * time.Millisecond) }
+	w.v.Select(context.Background(), Pick{Key: "fx/api", Force: true})
+	if w.released != 0 {
+		t.Fatal("too soon: its switch may still be on its way")
+	}
+	w.v.Now = func() time.Time { return named.ModTime().Add(2 * time.Second) }
+	w.v.Select(context.Background(), Pick{Key: "fx/api", Force: true})
+	after, _ := os.Stat(filepath.Join(w.v.State, "7.target"))
+	if _, err := os.Stat(filepath.Join(w.v.State, "7.retry")); err != nil || w.released != 1 || len(w.scripts) != 0 ||
+		!after.ModTime().Equal(named.ModTime()) {
+		t.Fatalf("retry %v, released %d, scripts %v", err, w.released, w.scripts)
 	}
 }
 
@@ -329,22 +359,43 @@ func TestAReplyThatComesAfterALaterPickDoesNotSayWhatTheClientIsOn(t *testing.T)
 	w.put("target", "fx/api")
 	w.v.Runner = slowMachine(func(context.Context) { w.put("target", "fx/docs") })
 	w.v.Select(context.Background(), Pick{Key: "fx/web"})
-	if w.get("target.on") != "" {
-		t.Fatalf("on %q", w.get("target.on"))
+	if w.get("target.on") != "" || w.released != 0 {
+		t.Fatalf("the later pick's to say: on %q, released %d", w.get("target.on"), w.released)
 	}
 }
 
-func TestASwitchIsGivenAllTheTimeItTakes(t *testing.T) {
+// A switch that is cut is not lost: the viewer is let go and attaches the pick itself.
+func TestASwitchIsGivenALimitAndThePickStillArrives(t *testing.T) {
 	w := newWorld(t)
 	w.put("vpid", "4242")
 	w.put("target", "fx/api")
 	w.v.Runner = slowMachine(func(ctx context.Context) {
-		if at, limited := ctx.Deadline(); limited {
-			t.Errorf("the switch is cut off at %v", at)
+		if at, limited := ctx.Deadline(); !limited || time.Until(at) > SwitchWithin {
+			t.Errorf("limited %v, until %v", limited, at)
 		}
 	})
 	w.v.Select(context.Background(), Pick{Key: "fx/web"})
-	if w.get("target.on") != "fx/web" {
-		t.Fatalf("on %q", w.get("target.on"))
+	if w.get("target.on") != "fx/web" || w.released != 0 {
+		t.Fatalf("on %q, released %d", w.get("target.on"), w.released)
 	}
+}
+
+// The switch found no client because the viewer is between two turns, and is attaching the pick itself by now.
+func TestAViewerAlreadyAttachingThePickIsNotEnded(t *testing.T) {
+	w := newWorld(t)
+	w.put("vpid", "4242")
+	w.put("target", "fx/api")
+	w.v.Runner = silentMachine(func() { w.put("target.on", "fx/web") })
+	w.v.Select(context.Background(), Pick{Key: "fx/web"})
+	if w.released != 0 || w.get("target.on") != "fx/web" {
+		t.Fatalf("released %d, on %q", w.released, w.get("target.on"))
+	}
+}
+
+// silentMachine runs its function and says nothing.
+type silentMachine func()
+
+func (m silentMachine) Run(context.Context, profile.Profile, string, ...string) (string, error) {
+	m()
+	return "", nil
 }

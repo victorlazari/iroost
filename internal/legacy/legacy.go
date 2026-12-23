@@ -7,6 +7,7 @@ package legacy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -46,7 +47,13 @@ type Bridge struct {
 	Browsers func(uuid string) int                        // how many browsers have the remote open
 	Getenv   func(string) string
 	Has      func(program string) bool // it is on PATH
-	Player   spotify.Player            // the zero Player: no Spotify on this computer
+	// Unstick closes a machine's shared connection when nothing comes back through it (machine.Host.Unstick).
+	Unstick func(ctx context.Context, p profile.Profile) bool
+	// Processes and Signal are what releasing the viewer needs. It happens in this process: an open panel keeps
+	// working when an upgrade removed the folder Self is in.
+	Processes func() []viewer.Process
+	Signal    func(pid int, sig syscall.Signal) error
+	Player    spotify.Player // the zero Player: no Spotify on this computer
 
 	packOnce sync.Once
 	packs    *mascots.Registry
@@ -63,6 +70,7 @@ func New(paths profile.Paths, home, id, self string) *Bridge {
 	return &Bridge{Paths: paths, Home: home, ID: id, Self: self,
 		Runner: machine.Host{Home: home}, Fetch: prs.System().Fetch, PRState: prs.System().State, Args: processArgs, SetView: tmuxctl.System().SetView,
 		Browsers: tmuxctl.System().Browsers, Getenv: os.Getenv, Has: cli.OnPath, Player: player(runtime.GOOS, os.Getenv("IROOST_SPOTIFY"), paths.State),
+		Unstick: machine.Host{Home: home}.Unstick, Processes: viewer.Processes, Signal: syscall.Kill,
 		files: viewer.Files{State: paths.State, ID: id}, seen: alert.Store{Dir: paths.State},
 		prs: prs.Store{Path: filepath.Join(paths.State, "prs")}}
 }
@@ -161,9 +169,14 @@ func (b *Bridge) Seed(name string) (raw string, down, ok bool) {
 	return string(data), exists(b.state("down-" + name)), true
 }
 
-// Scan asks a profile's machine for its sessions.
+// Scan asks a profile's machine for its sessions. A machine that took all its time may be behind a stalled shared
+// connection, which is then closed: the next ask makes a new one.
 func (b *Bridge) Scan(ctx context.Context, p profile.Profile) (string, error) {
-	return collect.Scan(ctx, b.Runner, p)
+	raw, err := collect.Scan(ctx, b.Runner, p)
+	if p.Type == profile.SSH && errors.Is(err, context.DeadlineExceeded) {
+		b.Unstick(ctx, p)
+	}
+	return raw, err
 }
 
 // Keep records a scan where the zsh verbs and other panels read it: an answer replaces raw-PROFILE, a failure keeps
@@ -232,12 +245,16 @@ func (b *Bridge) Notify(alerts []alert.Alert) {
 func (b *Bridge) Select(pick viewer.Pick) {
 	v := viewer.Viewer{Files: b.files, Runner: b.Runner, Load: b.profile,
 		Respawn: func() { b.Quiet("_respawn", b.ID) },
+		Release: b.release,
 		View:    b.view,
 		Read:    b.seen.Read,
 		Alive:   alive,
 		Now:     b.Now}
 	v.Select(context.Background(), pick)
 }
+
+// release ends what this panel's viewer is running (viewer.Files.Release).
+func (b *Bridge) release() { b.files.Release(b.Processes(), b.Signal) }
 
 // alive reports whether a process with that pid runs.
 func alive(pid int) bool { return pid > 0 && syscall.Kill(pid, 0) == nil }
@@ -255,6 +272,9 @@ func (b *Bridge) view(key string, st collect.State) {
 
 // Target is the session in the viewer.
 func (b *Bridge) Target() string { return b.files.Target() }
+
+// On is the session the viewer is on.
+func (b *Bridge) On() string { return b.files.On() }
 
 // Follow is the session the viewer moved to by itself, once.
 func (b *Bridge) Follow() string { return b.files.TakeFollow() }

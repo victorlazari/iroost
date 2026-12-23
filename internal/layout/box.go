@@ -43,9 +43,10 @@ type box struct {
 	// osascript runs an AppleScript, given on stdin, and returns what it printed.
 	osascript func(script string) (string, error)
 	front     func(app string) // bring a Mac app forward
-	// run runs a script on a profile's machine; tty runs one on this terminal and returns when it ends.
-	run      func(p profile.Profile, script string, args ...string) (string, error)
-	tty      func(p profile.Profile, script string, args ...string) error
+	// run runs a script on a profile's machine; tty runs one on this terminal and returns when it ends. overtaken,
+	// when there is one, is asked once the command runs: true ends it.
+	run      func(ctx context.Context, p profile.Profile, script string, args ...string) (string, error)
+	tty      func(p profile.Profile, overtaken func() bool, script string, args ...string) error
 	procs    func() []proc
 	signal   func(pid int, sig syscall.Signal) error
 	sleep    func(d time.Duration)
@@ -73,13 +74,19 @@ func system(e *cli.Env) *box {
 	b.tmux = func(args ...string) (string, error) { return output(nil, tmuxctl.Argv(e.Getenv, args...)...) }
 	b.osascript = func(script string) (string, error) { return output(strings.NewReader(script), "osascript", "-") }
 	b.front = func(app string) { _ = exec.Command("open", "-a", app).Run() }
-	b.run = func(p profile.Profile, script string, args ...string) (string, error) {
-		return host.Run(context.Background(), p, script, args...)
+	b.run = func(ctx context.Context, p profile.Profile, script string, args ...string) (string, error) {
+		return host.Run(ctx, p, script, args...)
 	}
-	b.tty = func(p profile.Profile, script string, args ...string) error {
+	b.tty = func(p profile.Profile, overtaken func() bool, script string, args ...string) error {
 		c := host.TTY(p, script, args...)
 		c.Stdin, c.Stdout, c.Stderr = os.Stdin, os.Stdout, os.Stderr
-		return c.Run()
+		if err := c.Start(); err != nil {
+			return err
+		}
+		if overtaken != nil && overtaken() {
+			_ = c.Process.Signal(syscall.SIGTERM)
+		}
+		return c.Wait()
 	}
 	b.again = func(args ...string) int {
 		c := exec.Command(e.Self, args...)

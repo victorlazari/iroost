@@ -83,13 +83,13 @@ func TestFrameAfterAResizeUsesTheNewWidth(t *testing.T) {
 	golden(t, "frame-narrow.txt", text(l.Frame(View{Width: 44, Height: 16, Selected: index(l, "fx/billing-portal"), Status: "↻"})))
 }
 
-func TestFrameShowsAStaleMachineAndLeavesOutOneNeverHeardFrom(t *testing.T) {
+func TestFrameNamesTheMachinesThatDoNotAnswerOneNeverHeardFromIncluded(t *testing.T) {
 	b := collect.NewBoard()
 	b.Landed("fx", profile.Local, fixture().Rows[0].Sessions[:1])
 	b.Landed("srv", profile.SSH, fixture().Rows[1].Sessions)
-	b.Failed("srv", now)
-	b.Failed("never", now)
-	d := Data{Width: 56, Rows: b.Rows([]string{"never", "fx", "srv"}), Layout: profile.Layout{PRGap: 3, PRMax: 10}, Now: now}
+	b.Failed("srv", profile.SSH, now)
+	b.Failed("never", profile.SSH, now)
+	d := Data{Width: 56, Rows: b.Rows([]string{"never", "fx", "unasked", "srv"}), Layout: profile.Layout{PRGap: 3, PRMax: 10}, Now: now}
 	golden(t, "frame-stale.txt", text(Build(d).Frame(View{Width: 56, Height: 14, Selected: 0, Status: "⠹ refreshing…"})))
 }
 

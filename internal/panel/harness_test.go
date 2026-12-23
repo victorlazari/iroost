@@ -52,6 +52,11 @@ type fakeWorld struct {
 
 	raise, raiseViewer bool // a clicked notification asks the panel forward
 
+	comparisons []trackCall
+
+	on         string // the session the viewer is on (ID.target.on)
+	slowSwitch bool   // a pick does not get the viewer there until the test says so (w.on)
+
 	scans      []string
 	selects    []viewer.Pick
 	quiet      []string
@@ -305,6 +310,7 @@ func (w *fakeWorld) Keep(name, raw string, failed bool) {
 func (w *fakeWorld) Listed(keys []string)                          { w.listed = append(w.listed, keys) }
 func (w *fakeWorld) CachedPullRequests() *prs.List                 { return w.prs }
 func (w *fakeWorld) Target() string                                { return w.target }
+func (w *fakeWorld) On() string                                    { return w.on }
 func (w *fakeWorld) LastShown() string                             { return w.last }
 func (w *fakeWorld) Locked() bool                                  { return w.locked }
 func (w *fakeWorld) SaveLayout(l profile.Layout)                   { w.saved = append(w.saved, l); w.layout = l }
@@ -316,13 +322,28 @@ func (w *fakeWorld) PullRequests(_ context.Context, expire bool) *prs.List {
 	return w.prs
 }
 
+// trackCall is one call of Track.
+type trackCall struct {
+	machines string // the profiles it was given, joined by a space
+	snap     time.Time
+	seeded   bool
+}
+
 func (w *fakeWorld) Track(rows []collect.Rows, current string, snap time.Time, seeded bool) ([]alert.Alert, bool) {
+	var names []string
+	for _, r := range rows {
+		names = append(names, r.Profile)
+	}
+	w.comparisons = append(w.comparisons, trackCall{strings.Join(names, " "), snap, seeded})
 	return w.tracker.Track(rows, current, snap, seeded)
 }
 
 func (w *fakeWorld) Select(p viewer.Pick) {
 	w.selects = append(w.selects, p)
 	w.target = p.Key
+	if !w.slowSwitch {
+		w.on = p.Key
+	}
 	prof, name, _ := viewer.SplitKey(p.Key)
 	w.tracker.Store.Read(prof, name)
 }
@@ -356,10 +377,23 @@ type harness struct {
 	raw    []string // tea.Raw commands: escape sequences written past the renderer
 	osc52  []string // tea.SetClipboard commands: copies through the terminal
 	bgAsks int      // tea.RequestBackgroundColor commands
+
+	hold map[string]bool    // machines whose answers are kept back: slow ones, with no waiting
+	held map[string]scanMsg // their answers, until release
 }
 
 func start(t *testing.T, w *fakeWorld, opt func(*Options)) *harness {
-	h := &harness{t: t, w: w}
+	return begin(&harness{t: t, w: w}, opt)
+}
+
+// startHeld is start with a machine that has not answered yet.
+func startHeld(t *testing.T, w *fakeWorld, name string) *harness {
+	return begin(&harness{t: t, w: w, hold: map[string]bool{name: true}}, nil)
+}
+
+func begin(h *harness, opt func(*Options)) *harness {
+	t, w := h.t, h.w
+	t.Helper()
 	o := Options{ID: "7", Motion: true, PRs: true, WheelLines: 1}
 	// A timer is armed when its command runs, as Bubble Tea would: a command the model drops arms nothing.
 	o.After = func(d time.Duration, msg tea.Msg) tea.Cmd {
@@ -400,9 +434,32 @@ func (h *harness) run(cmd tea.Cmd) {
 		h.quit = true
 	case tea.RawMsg:
 		h.raw = append(h.raw, fmt.Sprint(msg.Msg))
+	case scanMsg:
+		if h.hold[msg.name] {
+			if h.held == nil {
+				h.held = map[string]scanMsg{}
+			}
+			if _, twice := h.held[msg.name]; twice {
+				h.t.Fatalf("%s was asked while it had not answered", msg.name)
+			}
+			h.held[msg.name] = msg
+			return
+		}
+		h.send(msg)
 	default:
 		h.other(msg)
 	}
+}
+
+// release delivers the answer a held machine gave.
+func (h *harness) release(name string) {
+	h.t.Helper()
+	msg, ok := h.held[name]
+	if !ok {
+		h.t.Fatalf("%s was not asked", name)
+	}
+	delete(h.held, name)
+	h.send(msg)
 }
 
 // other is a message of a type Bubble Tea does not export, or one of the model's own.

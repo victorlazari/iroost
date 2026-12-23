@@ -16,7 +16,7 @@ import (
 const noPanel = 2
 
 // keysWithin is how long after a click the keyboard may still be moved into the viewer: later, the person may be
-// typing somewhere else. It bounds nothing else: a switch runs to its end however long it takes.
+// typing somewhere else. It bounds nothing else: a switch has its own limit (viewer.SwitchWithin).
 const keysWithin = 3 * time.Second
 
 // goTo is a click on a notification. args: PROFILE SESSION, or none (the panel only comes forward). The terminal

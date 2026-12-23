@@ -88,8 +88,11 @@ def term(*args):
 for i in range(1, N + 1):
     sessions('-f', '/dev/null', 'new-session', '-d', '-s', f'loc{i:02}', '-c', str(W), '/bin/sh')
     sessions('set-option', '-t', f'=loc{i:02}:', '@iroost_agent', 'term')
-# A viewer that is there (a sleep stands in for it), in a Ghostty split: focusing it is an osascript call.
-viewer = subprocess.Popen(['sleep', '300'])
+# A viewer that is there, in a Ghostty split: focusing it is an osascript call. A shell stands in for it, and says, as
+# a viewer does, which session it is on (ID.target.on): the keyboard is moved only once that is the one clicked. While
+# the file `deaf` is there it says nothing, as a viewer still on another session.
+viewer = subprocess.Popen(['sh', '-c', 'while :; do [ -e "$1/deaf" ] || cp "$1/1.target" "$1/1.target.on" 2>/dev/null; '
+                           'sleep 0.05; done', 'sh', str(STATE)])
 (STATE / '1.vterm').write_text('viewer-terminal')
 (STATE / '1.vpid').write_text(str(viewer.pid))
 (STATE / '1.me').write_text('panel-terminal')
@@ -178,9 +181,13 @@ def run():
     row = next((y for y, line in enumerate(screen(), 1) if 'loc02' in line), None)
     if not check(row, 'click: loc02 is not on screen (fixture)'):
         return
+    calls, deaf = T / 'calls', STATE / 'deaf'
+    deaf.touch()
     raw(f'\x1b[<0;10;{row}M\x1b[<0;10;{row}m')
     check(wait(lambda: target() == 'local/loc02', 3), f'click: the viewer was not pointed at the session ({target()!r})')
-    calls = T / 'calls'
+    time.sleep(0.5)
+    check(not calls.exists(), 'click: the keyboard was moved before the viewer was on the session')
+    deaf.unlink()
     check(wait(lambda: calls.exists() and 'osascript' in calls.read_text(), 3), 'click: the keyboard was not moved to the viewer')
     t0 = time.monotonic()
     keys('Down')

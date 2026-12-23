@@ -26,15 +26,9 @@ func Scan() string { return Exp + List }
 //go:embed switch.sh
 var switchFile string
 
-//go:embed detach.sh
-var detachFile string
-
 // Switch moves the viewer's tmux client (panel $1) to session $2 on the same machine, and prints "switched" when it
-// did. Detach lets go of the viewer's client (panel $1); bin/iroost reads the same file for its viewer.
-var (
-	Switch = strings.TrimRight(switchFile, "\n")
-	Detach = strings.TrimRight(detachFile, "\n")
-)
+// did.
+var Switch = strings.TrimRight(switchFile, "\n")
 
 // What the panel's menus run on a session's machine.
 var (
@@ -95,7 +89,7 @@ var (
 	// Attach puts this terminal into session $1 (Ctrl-b d leaves it), after Clip.
 	Attach = Clip + attachFile
 	// ViewerAttach is Attach for panel $1's viewer and session $2: it exits 3 when the session is gone, and notes the
-	// viewer's terminal where Switch and Detach find its tmux client.
+	// viewer's terminal and process, where Switch and the next attach find its tmux client.
 	ViewerAttach = viewerAttachFile + Clip + viewerExecFile
 )
 

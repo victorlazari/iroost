@@ -85,26 +85,33 @@ func TestAMachineThatStopsAnsweringKeepsItsRowsStale(t *testing.T) {
 	w.fail["srv-never"] = true
 	h := start(t, w, nil)
 	h.settle()
-	if !strings.Contains(h.screen(), "srv ssh · online · 1") || strings.Contains(h.screen(), "srv-never") {
+	if !strings.Contains(h.screen(), "srv ssh · online · 1") || !strings.Contains(h.screen(), "srv-never ssh · not answering · 0") {
 		t.Fatalf("%s", h.screen())
 	}
 	w.fail["srv"] = true
 	h.key("r")
 	h.settle()
-	if !strings.Contains(h.screen(), "srv ssh · stale · 1") || !strings.Contains(h.screen(), "remote") {
-		t.Fatalf("its last rows stay, stale:\n%s", h.screen())
+	if !strings.Contains(h.screen(), "srv ssh · not answering · 1") || !strings.Contains(h.screen(), "remote") {
+		t.Fatalf("its last rows stay:\n%s", h.screen())
 	}
-	// A down machine is asked again only once a minute.
+	// The clock asks a down machine again only 14 s after it last asked.
 	before := len(w.scans)
-	h.key("r")
-	h.settle()
+	w.now = w.now.Add(13 * time.Second)
+	h.send(refreshMsg{quiet}) // what the clock sends
 	if got := w.scans[before:]; len(got) != 1 || got[0] != "fx" {
 		t.Fatalf("asked %v, want only fx", got)
 	}
-	w.now = w.now.Add(61 * time.Second)
-	w.fail["srv"] = false
+	// r asks every machine now.
+	before = len(w.scans)
 	h.key("r")
 	h.settle()
+	if got := w.scans[before:]; len(got) != 3 {
+		t.Fatalf("asked %v, want all", got)
+	}
+	before = len(w.scans)
+	w.now = w.now.Add(15 * time.Second)
+	w.fail["srv"] = false
+	h.send(refreshMsg{quiet}) // what the clock sends
 	if !strings.Contains(h.screen(), "srv ssh · online · 1") {
 		t.Fatalf("%s", h.screen())
 	}
