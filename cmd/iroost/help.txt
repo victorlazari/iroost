@@ -25,6 +25,8 @@ listed by profile in a clickable panel on the left, with a viewer on the right t
   iroost doctor [--fix]                            check everything the panel needs, with the fix for what is
                                                    missing; --fix offers to apply each fix, one yes at a time
   iroost notify                                    a sample alert: the tone and a notification, to check them
+                                                   (on a Mac, once iroost doctor --fix has made its app,
+                                                   a click on a notification opens iroost)
   iroost profile list|show|add|edit|test|remove    manage profiles (iroost profile help)
   iroost keys                                      the panel's keys
                                                    (IROOST_POKEMON=off|text|sprite: a Pokémon per session; docs/pokemon.md)

@@ -109,6 +109,26 @@ func closeTerminalWindow(tty string) string {
 		quoted(tty) + "\" then close w\n  end repeat\nend tell\n"
 }
 
+// appOf is the Mac app that shows a panel laid out as mode, started in terminal term (TERM_PROGRAM); empty when not
+// known. Only names from this table ever reach `open -a`.
+func appOf(mode, term string) string {
+	switch mode {
+	case "ghostty":
+		return "Ghostty"
+	case "tmux":
+		return map[string]string{"Apple_Terminal": "Terminal", "iTerm.app": "iTerm", "ghostty": "Ghostty",
+			"WezTerm": "WezTerm"}[term]
+	}
+	return ""
+}
+
+// raiseTerminalWindow is the AppleScript that brings the macOS Terminal window and tab on tty forward.
+func raiseTerminalWindow(tty string) string {
+	return "tell application \"Terminal\"\n  repeat with w in windows\n    repeat with t in tabs of w\n      if tty of t is \"" +
+		quoted(tty) + "\" then\n        set selected of t to true\n        set frontmost of w to true\n      end if\n" +
+		"    end repeat\n  end repeat\n  activate\nend tell\n"
+}
+
 // ---- the browser's titles -------------------------------------------------------------------------------------------
 
 // A browser's layout names what it shows in its title, which the phone's header and the strip read
@@ -147,6 +167,8 @@ func parsePs(out string) []proc {
 	}
 	return ps
 }
+
+var panelCommand = regexp.MustCompile(` _panel ([0-9]+)$`)
 
 var layoutVerb = regexp.MustCompile(`^ (_panel|_quit|_viewer) ([0-9]+)( |$)`)
 

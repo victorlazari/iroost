@@ -32,6 +32,7 @@ type world struct {
 	ps      []proc
 	became  []string // the program this one was replaced with
 	env     []string
+	fronted []string // the Mac apps brought forward
 }
 
 func fake(t *testing.T, kv ...string) *world {
@@ -74,6 +75,7 @@ func fake(t *testing.T, kv ...string) *world {
 		}
 		return out, w.osaErr
 	}
+	w.box.front = func(app string) { w.fronted = append(w.fronted, app) }
 	w.box.signal = func(pid int, sig syscall.Signal) error {
 		w.killed = append(w.killed, strconv.Itoa(pid)+" "+sig.String())
 		return nil

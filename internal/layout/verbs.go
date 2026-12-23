@@ -21,6 +21,7 @@ func Verbs() map[string]cli.Verb {
 		"_respawn": on((*box).respawn), "_focus": on((*box).focus), "_fit": on((*box).fit), "_back": on((*box).back),
 		"_full": on((*box).full), "_tab": on((*box).tab), "_attach": on((*box).attach),
 		"_sweep": on((*box).sweep), "_reap": on((*box).reap),
+		"_goto": on((*box).goTo), "_raise": on((*box).raise),
 	}
 }
 

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>iroost</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#262B38"/><stop offset="1" stop-color="#0C0E13"/></linearGradient>
+    <linearGradient id="bird" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7BFF8C"/><stop offset="1" stop-color="#2FD65A"/></linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#night)"/>
+  <!-- the bird: tail, then head and body in one shape -->
+  <path d="M212 356 L388 452 C388 326 470 246 572 246 C674 246 744 322 744 420 L744 470 C744 610 640 700 508 700 C360 700 262 596 212 356 Z" fill="url(#bird)"/>
+  <!-- the wing -->
+  <path d="M372 508 C412 540 500 548 560 500 C556 588 500 628 440 616 C400 606 378 566 372 508 Z" fill="#14803A"/>
+  <circle cx="612" cy="372" r="36" fill="#0C0E13"/>
+  <!-- the beak is the prompt -->
+  <path d="M752 338 L826 402 L752 466" fill="none" stroke="#FFB52E" stroke-width="52" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- the legs, and the cursor it roosts on -->
+  <path d="M462 690 V752 M554 690 V752" stroke="#FFB52E" stroke-width="32" stroke-linecap="round"/>
+  <rect x="292" y="752" width="440" height="60" rx="18" fill="#F4F1E8"/>
+</svg>

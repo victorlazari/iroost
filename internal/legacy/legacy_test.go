@@ -382,3 +382,29 @@ func TestAlertsRunInASessionOfTheirOwn(t *testing.T) {
 		t.Fatalf("pid and process group = %v, want them equal", got)
 	}
 }
+
+func TestRaiseTakesTheRequestOnceAndIgnoresAStaleOne(t *testing.T) {
+	f := newFixture(t)
+	if _, ok := f.Raise(); ok {
+		t.Fatal("there is none")
+	}
+	f.put(t, "7.goto", "viewer")
+	if viewer, ok := f.Raise(); !ok || !viewer {
+		t.Fatal(viewer, ok)
+	}
+	if _, ok := f.Raise(); ok || f.has("7.goto") {
+		t.Fatal("taken twice")
+	}
+	f.put(t, "7.goto", "")
+	if viewer, ok := f.Raise(); !ok || viewer {
+		t.Fatal(viewer, ok)
+	}
+	f.put(t, "7.goto", "viewer")
+	old := time.Now().Add(-time.Minute)
+	if err := os.Chtimes(filepath.Join(f.state, "7.goto"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := f.Raise(); ok || f.has("7.goto") {
+		t.Fatal("a stale request is removed and ignored")
+	}
+}

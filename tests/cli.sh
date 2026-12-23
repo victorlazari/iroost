@@ -98,6 +98,17 @@ sh -c 'sleep 20; :' "$P" _panel 43 & live=$!
 "$P" _sweep >/dev/null 2>&1
 kill $live 2>/dev/null; wait $live 2>/dev/null
 [ -e "$C/43.mode" ] || say "_sweep deleted the files of a panel that is still open"
+
+# _goto (a click on a notification) asks an open panel to come forward, and says 2 when none is. No session is named,
+# so no viewer is touched; a tmux layout with no terminal recorded, so no app is brought forward.
+printf tmux >"$C/43.mode"
+sh -c 'sleep 20; :' "$P" _panel 43 & live=$!
+"$P" _goto >/dev/null 2>&1; rc=$?
+[ "$rc" = 0 ] && [ -e "$C/43.goto" ] || say "_goto with a panel open: want rc 0 and 43.goto, got $rc"
+kill $live 2>/dev/null; wait $live 2>/dev/null
+rm -f "$C/43.goto"
+"$P" _goto >/dev/null 2>&1; rc=$?
+[ "$rc" = 2 ] && [ ! -e "$C/43.goto" ] || say "_goto with no panel open: want rc 2 and nothing written, got $rc"
 [ "$(cat "$C/pokemon/local/work" 2>/dev/null)" = 25 ] || say "_sweep deleted the Pokémon picked for a session"
 [ -e "$C/pokemon-art/0025/term.png" ] || say "_sweep deleted the downloaded Pokémon art"
 [ -e "$C/remote/session" ] || say "_sweep deleted the remote's files"

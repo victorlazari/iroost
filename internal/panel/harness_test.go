@@ -50,6 +50,8 @@ type fakeWorld struct {
 	web     bool
 	tracker alert.Tracker
 
+	raise, raiseViewer bool // a clicked notification asks the panel forward
+
 	scans      []string
 	selects    []viewer.Pick
 	quiet      []string
@@ -329,6 +331,12 @@ func (w *fakeWorld) Follow() string {
 	f := w.follow
 	w.follow = ""
 	return f
+}
+
+func (w *fakeWorld) Raise() (bool, bool) {
+	viewer, ok := w.raiseViewer, w.raise
+	w.raise, w.raiseViewer = false, false
+	return viewer, ok
 }
 
 type timer struct {

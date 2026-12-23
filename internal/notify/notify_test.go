@@ -37,7 +37,11 @@ func (f *fake) host(goos string, have []string, readable ...string) Host {
 		return false
 	}
 	return Host{GOOS: goos, Has: func(p string) bool { return in(have, p) }, Readable: func(p string) bool { return in(readable, p) },
-		Run:  func(wait bool, stdin string, argv ...string) { f.calls = append(f.calls, call{wait, stdin, argv}) },
+		Run: func(wait bool, stdin string, argv ...string) { f.calls = append(f.calls, call{wait, stdin, argv}) },
+		Do: func(stdin string, argv ...string) error {
+			f.calls = append(f.calls, call{true, stdin, argv})
+			return nil
+		},
 		Bell: func(string) { f.bells++ }}
 }
 
@@ -48,7 +52,8 @@ func env(t *testing.T, kv ...string) *cli.Env {
 		m[kv[i]] = kv[i+1]
 	}
 	return &cli.Env{Getenv: func(k string) string { return m[k] }, Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{},
-		Paths: profile.Paths{Config: t.TempDir()}}
+		Self:  "/opt/bin/iroost",
+		Paths: profile.Paths{Config: t.TempDir(), State: filepath.Join(t.TempDir(), "iroost")}}
 }
 
 func use(t *testing.T, h Host) {
@@ -132,7 +137,7 @@ func TestAnAlertNamesTheSessionItsAgentItsFolderAndWhatItAsks(t *testing.T) {
 	want := []call{
 		{false, "", []string{"afplay", glass}},
 		{true, "", []string{"terminal-notifier", "-title", "tmux: api (opus) — needs input", "-subtitle", "profile: mac · iroost (main)",
-			"-message", "Do you want to proceed?", "-group", "iroost-mac-api"}},
+			"-message", "Do you want to proceed?", "-group", "iroost/mac/api"}},
 	}
 	if !reflect.DeepEqual(f.calls, want) {
 		t.Fatalf("calls:\n%#v\nwant:\n%#v", f.calls, want)
@@ -155,7 +160,7 @@ func TestAFinishedSessionAndAShortRecord(t *testing.T) {
 		t.Errorf("a finished session with no text: %q", a)
 	}
 	// A leading dash would read as one of terminal-notifier's options.
-	if b[2] != "tmux: web — needs input" || b[6] != " -rf is fine?" || b[8] != "iroost-srv-web" {
+	if b[2] != "tmux: web — needs input" || b[6] != " -rf is fine?" || b[8] != "iroost/srv/web" {
 		t.Errorf("a four-field record: %q", b)
 	}
 }
@@ -178,7 +183,7 @@ func TestOneToneHoweverManyAndAtMostThreeNotifications(t *testing.T) {
 	f := &fake{}
 	use(t, f.host("darwin", []string{"terminal-notifier"}, glass))
 	Alerts(env(t), recs[:3])
-	if len(f.calls) != 4 || f.calls[0].Argv[0] != "afplay" || f.calls[3].Argv[8] != "iroost-mac-c" {
+	if len(f.calls) != 4 || f.calls[0].Argv[0] != "afplay" || f.calls[3].Argv[8] != "iroost/mac/c" {
 		t.Fatalf("three alerts: want the tone and three notifications, each its own: %#v", f.calls)
 	}
 	f.calls = nil
@@ -190,7 +195,7 @@ func TestOneToneHoweverManyAndAtMostThreeNotifications(t *testing.T) {
 	if more[2] != "2 more tmux sessions need you" || more[4] != "iroost" || more[6] != "mac/c (opus), mac/d (opus)" || more[8] != "iroost-more" {
 		t.Fatalf("the rest: %q", more)
 	}
-	if f.calls[1].Argv[8] != "iroost-mac-a" || f.calls[2].Argv[8] != "iroost-mac-b" {
+	if f.calls[1].Argv[8] != "iroost/mac/a" || f.calls[2].Argv[8] != "iroost/mac/b" {
 		t.Fatalf("the first two are shown one by one: %q %q", f.calls[1].Argv, f.calls[2].Argv)
 	}
 }
@@ -238,14 +243,33 @@ func TestLinuxNotifiesOnlyWithADisplayAndEscapesMarkup(t *testing.T) {
 	if len(f.calls) != 0 {
 		t.Fatalf("no display: %#v", f.calls)
 	}
-	One(env(t, "WAYLAND_DISPLAY", "wayland-0"), "a<b", "x&y", "1>0", "g")
-	want := []string{"notify-send", "-a", "iroost", "--", "a&lt;b", "x&amp;y — 1&gt;0"}
+	e := env(t, "WAYLAND_DISPLAY", "wayland-0")
+	One(e, "a<b", "x&y", "1>0", "g")
+	png := filepath.Join(e.Paths.State, "notify-icon.png")
+	want := []string{"notify-send", "-a", "iroost", "-i", png, "--", "a&lt;b", "x&amp;y — 1&gt;0"}
 	if len(f.calls) != 1 || !reflect.DeepEqual(f.calls[0].Argv, want) || !f.calls[0].Wait {
 		t.Fatalf("%#v, want %q", f.calls, want)
 	}
+	if b, _ := os.ReadFile(png); !bytes.Equal(b, picture) {
+		t.Fatalf("the icon at %s is not the embedded one", png)
+	}
+	// A short file is written again.
+	os.WriteFile(png, []byte("half"), 0o600)
+	One(e, "t", "s", "b", "g")
+	if b, _ := os.ReadFile(png); !bytes.Equal(b, picture) {
+		t.Fatal("a short icon stayed")
+	}
+	// A state folder that cannot be written: no icon.
+	f.calls = nil
+	blocked := env(t, "DISPLAY", ":0")
+	os.WriteFile(blocked.Paths.State, nil, 0o600)
+	One(blocked, "t", "s", "b", "g")
+	if got := f.calls[0].Argv; !reflect.DeepEqual(got, []string{"notify-send", "-a", "iroost", "--", "t", "s — b"}) {
+		t.Fatalf("no state folder: %q", got)
+	}
 	f.calls = nil
 	One(env(t, "DISPLAY", ":0"), "t", "", "b", "g")
-	if got := f.calls[0].Argv; got[5] != "b" {
+	if got := f.calls[0].Argv; got[len(got)-1] != "b" {
 		t.Fatalf("no subtitle: %q", got)
 	}
 	f.calls = nil
@@ -259,7 +283,7 @@ func TestLinuxNotifiesOnlyWithADisplayAndEscapesMarkup(t *testing.T) {
 func TestTheVerbs(t *testing.T) {
 	f := &fake{}
 	use(t, f.host("darwin", []string{"terminal-notifier"}))
-	v := Verbs()
+	v := Verbs(nil)
 	if code := v["_notify"](env(t), []string{rec("done", "p", "s", "m", "r", "b", "t")}); code != 0 || len(f.calls) != 1 {
 		t.Fatalf("_notify: code %d, calls %#v", code, f.calls)
 	}
@@ -296,10 +320,12 @@ func TestTheDoctorsAlertLines(t *testing.T) {
 		e    *cli.Env
 		want []string
 	}{
-		{"a mac with everything", f.host("darwin", []string{"terminal-notifier"}, glass), env(t),
-			[]string{"✓ tone: afplay", "✓ notifications: terminal-notifier", test}},
+		{"a mac with terminal-notifier", f.host("darwin", []string{"terminal-notifier"}, glass), env(t),
+			[]string{"✓ tone: afplay",
+				"· notifications: terminal-notifier (a click does nothing) → iroost doctor --fix makes a click open the session", test}},
 		{"a mac without terminal-notifier", f.host("darwin", nil, glass), env(t),
-			[]string{"✓ tone: afplay", "· notifications: osascript → brew install terminal-notifier (groups them per session)", test}},
+			[]string{"✓ tone: afplay",
+				"· notifications: osascript (a click opens Script Editor) → iroost doctor --fix makes a click open the session", test}},
 		{"both off", f.host("darwin", nil, glass), env(t, "IROOST_SOUND", "0", "IROOST_NOTIFY", "0"),
 			[]string{"· tone off (IROOST_SOUND=0)", "· notifications off (IROOST_NOTIFY=0)", test}},
 		{"a sound file that is not there", f.host("darwin", nil), env(t, "IROOST_SOUND", "/x.aiff", "IROOST_NOTIFY", "0"),
