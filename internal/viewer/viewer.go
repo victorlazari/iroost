@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/victorlazari/iroost/internal/collect"
@@ -53,6 +54,28 @@ func (f Files) TakeFollow() string {
 		_ = os.Remove(f.path("follow"))
 	}
 	return key
+}
+
+// gotoFor is how long a request to come forward stands: a panel that was frozen must not take the keyboard late.
+const gotoFor = 10 * time.Second
+
+// TakeGoto returns, once, the request a click on a notification left for this panel (ID.goto): where the keyboard
+// goes, "viewer" or empty for the panel. ok is false when there is none, or only a stale one.
+func (f Files) TakeGoto(now time.Time) (where string, ok bool) {
+	// Moved aside, then read: a newer request written meanwhile is left for the next time.
+	if os.Rename(f.path("goto"), f.path("goto.taken")) != nil {
+		return "", false
+	}
+	st, err := os.Stat(f.path("goto.taken"))
+	if err != nil {
+		return "", false
+	}
+	where = f.read("goto.taken")
+	_ = os.Remove(f.path("goto.taken"))
+	if now.Sub(st.ModTime()) > gotoFor {
+		return "", false
+	}
+	return where, true
 }
 
 // Renamed moves the target, and the session the viewer's client is on, from a session's old key to its new one. It
@@ -157,12 +180,18 @@ type Pick struct {
 }
 
 // Select points the viewer at a pick.
-func (v Viewer) Select(ctx context.Context, pick Pick) {
+func (v Viewer) Select(ctx context.Context, pick Pick) { v.Point(pick)(ctx) }
+
+// Point is Select in two halves. It names the target in the files at once, so a viewer that starts from now on shows
+// the pick, and returns the rest: moving a viewer that is on another session, which asks its machine and may take as
+// long as that does.
+func (v Viewer) Point(pick Pick) (move func(context.Context)) {
+	stay := func(context.Context) {}
 	key := pick.Key
 	snap := v.snapshot()
 	step := Decide(snap, key, pick.Force)
 	if step == Ignore {
-		return
+		return stay
 	}
 	prof, session, _ := SplitKey(key)
 	if step == Show {
@@ -173,12 +202,29 @@ func (v Viewer) Select(ctx context.Context, pick Pick) {
 	v.View(key, pick.State)
 	if step == Respawn {
 		v.Respawn()
-		return
+		return stay
 	}
 	was := snap.Target
 	if was == "" {
-		return // an idle viewer picks the target up by itself
+		return stay // an idle viewer picks the target up by itself
 	}
+	return func(ctx context.Context) { v.move(ctx, was, key) }
+}
+
+// Lock takes the panel's lock of that name (ID.name), which every process of this computer respects, and returns
+// how to give it back. A lock that cannot be taken is done without.
+func (f Files) Lock(name string) (unlock func()) {
+	file, err := os.OpenFile(f.path(name), os.O_CREATE|os.O_RDWR, 0o644)
+	if err != nil {
+		return func() {}
+	}
+	_ = syscall.Flock(int(file.Fd()), syscall.LOCK_EX)
+	return func() { _ = file.Close() }
+}
+
+// move takes a viewer that is on the session was to the one of key.
+func (v Viewer) move(ctx context.Context, was, key string) {
+	prof, session, _ := SplitKey(key)
 	wasProf, _, _ := strings.Cut(was, "/")
 	p, err := v.Load(wasProf)
 	if err != nil {
@@ -189,8 +235,16 @@ func (v Viewer) Select(ctx context.Context, pick Pick) {
 		_, _ = v.Runner.Run(ctx, p, scripts.Detach, v.ID)
 		return
 	}
-	// Same machine: switch the attached client in place; .on tells the viewer its client is on key now.
-	if out, _ := v.Runner.Run(ctx, p, scripts.Switch, v.ID, session); strings.TrimSpace(out) == "switched" {
+	// Same machine: switch the attached client in place; .on tells the viewer its client is on key now. Not one that
+	// a later pick overtook.
+	if v.read("target") != key {
+		return
+	}
+	// Until the machine says so, what the client is on is not known: a switch may happen and its answer be lost.
+	v.write("target.on", "")
+	out, _ := v.Runner.Run(ctx, p, scripts.Switch, v.ID, session)
+	// A later pick while the machine answered: its own switch says what the client is on.
+	if strings.TrimSpace(out) == "switched" && v.read("target") == key {
 		v.write("target.on", key)
 	}
 }

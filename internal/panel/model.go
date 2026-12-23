@@ -88,8 +88,9 @@ type (
 	wheelMsg struct{}
 	pickMsg  struct{ seq int }
 	pollMsg  struct {
-		follow string
-		locked bool
+		follow             string
+		locked             bool
+		raise, raiseViewer bool // a notification was clicked
 	}
 	shownMsg struct {
 		target string
@@ -368,7 +369,11 @@ func (m Model) show(key string, force, focus bool) tea.Cmd {
 func (m *Model) poll() tea.Cmd {
 	m.input.polls++
 	w := m.world
-	cmds := []tea.Cmd{m.opts.After(pollEvery, tickMsg{}), func() tea.Msg { return pollMsg{follow: w.Follow(), locked: w.Locked()} }}
+	cmds := []tea.Cmd{m.opts.After(pollEvery, tickMsg{}), func() tea.Msg {
+		msg := pollMsg{follow: w.Follow(), locked: w.Locked()}
+		msg.raiseViewer, msg.raise = w.Raise()
+		return msg
+	}}
 	if m.input.polls%refreshEvery == 0 {
 		cmds = append(cmds, m.startRefresh(quiet))
 	}
@@ -380,11 +385,39 @@ func (m *Model) poll() tea.Cmd {
 
 func (m *Model) polled(msg pollMsg) tea.Cmd {
 	m.locked = msg.locked
-	if msg.follow == "" {
-		return nil
+	var cmds []tea.Cmd
+	if msg.follow != "" {
+		m.want(msg.follow)
+		m.scrollTo(msg.follow)
+		cmds = append(cmds, m.rebuild(), m.startRefresh(quiet))
 	}
-	m.want(msg.follow)
-	return tea.Batch(m.rebuild(), m.startRefresh(quiet))
+	if msg.raise {
+		cmds = append(cmds, m.raise(msg.raiseViewer))
+	}
+	return tea.Batch(cmds...)
+}
+
+// raise brings the panel's window forward, with the keyboard in the viewer or in the panel.
+func (m *Model) raise(viewer bool) tea.Cmd {
+	w, args := m.world, []string{"_raise", m.opts.ID}
+	if viewer {
+		args = append(args, "viewer")
+	}
+	return func() tea.Msg { w.Quiet(args...); return nil }
+}
+
+// scrollTo moves a capped sessions list so that key is inside its window: a row that is not listed cannot take the
+// highlight.
+func (m *Model) scrollTo(key string) {
+	n := 0
+	for _, r := range m.rows() {
+		for _, s := range r.Sessions {
+			n++
+			if r.Profile+"/"+s.Name == key && m.layout.SessMax > 0 {
+				m.sessScroll = max(min(m.sessScroll, n-1), n-m.layout.SessMax)
+			}
+		}
+	}
 }
 
 // want moves the highlight to key as soon as the list has it (a session just started is listed a moment later).

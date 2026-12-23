@@ -42,6 +42,7 @@ type box struct {
 	tmux func(args ...string) (string, error)
 	// osascript runs an AppleScript, given on stdin, and returns what it printed.
 	osascript func(script string) (string, error)
+	front     func(app string) // bring a Mac app forward
 	// run runs a script on a profile's machine; tty runs one on this terminal and returns when it ends.
 	run      func(p profile.Profile, script string, args ...string) (string, error)
 	tty      func(p profile.Profile, script string, args ...string) error
@@ -71,6 +72,7 @@ func system(e *cli.Env) *box {
 	b.sizes = settings(e.Getenv, string(saved), onPath)
 	b.tmux = func(args ...string) (string, error) { return output(nil, tmuxctl.Argv(e.Getenv, args...)...) }
 	b.osascript = func(script string) (string, error) { return output(strings.NewReader(script), "osascript", "-") }
+	b.front = func(app string) { _ = exec.Command("open", "-a", app).Run() }
 	b.run = func(p profile.Profile, script string, args ...string) (string, error) {
 		return host.Run(context.Background(), p, script, args...)
 	}

@@ -68,12 +68,12 @@ func TestAPanelToldToEndClosesItsViewerThenWaitsToPutTheTerminalBack(t *testing.
 
 func TestTheVerbsAreTheLayouts(t *testing.T) {
 	verbs := Verbs()
-	for _, name := range strings.Fields("open close _panel _viewer _quit _respawn _focus _fit _back _full _tab _attach _sweep _reap") {
+	for _, name := range strings.Fields("open close _panel _viewer _quit _respawn _focus _fit _back _full _tab _attach _sweep _reap _goto _raise") {
 		if verbs[name] == nil {
 			t.Errorf("no %s", name)
 		}
 	}
-	if len(verbs) != 14 {
+	if len(verbs) != 16 {
 		t.Errorf("%d verbs", len(verbs))
 	}
 }

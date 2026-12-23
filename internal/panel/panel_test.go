@@ -856,3 +856,59 @@ func TestCtrlLRedrawsTheWholeScreen(t *testing.T) {
 		t.Fatalf("clears = %d, want one full redraw", h.clears)
 	}
 }
+
+// raises are the `_raise` commands the panel ran.
+func (w *fakeWorld) raises() []string {
+	var got []string
+	for _, q := range w.quiet {
+		if strings.HasPrefix(q, "_raise") {
+			got = append(got, q)
+		}
+	}
+	return got
+}
+
+func TestAClickedNotificationBringsThePanelForwardOnce(t *testing.T) {
+	for viewer, want := range map[bool]string{true: "_raise 7 viewer", false: "_raise 7"} {
+		w := newWorld(t)
+		three(w)
+		h := start(t, w, nil)
+		h.settle()
+		w.raise, w.raiseViewer = true, viewer
+		h.fire(tickMsg{})
+		h.fire(tickMsg{})
+		if got := w.raises(); len(got) != 1 || got[0] != want {
+			t.Fatalf("%q, want %q", got, want)
+		}
+	}
+}
+
+func TestAClickedNotificationMovesTheHighlightAsItComesForward(t *testing.T) {
+	w := newWorld(t)
+	three(w)
+	h := start(t, w, nil)
+	h.settle()
+	w.follow, w.raise, w.raiseViewer = "fx/docs", true, true
+	h.fire(tickMsg{})
+	if !strings.Contains(h.highlighted(), "docs") || len(w.raises()) != 1 {
+		t.Fatalf("highlight on %q, %q", h.highlighted(), w.raises())
+	}
+}
+
+func TestAFollowedSessionScrolledOutOfACappedListIsHighlighted(t *testing.T) {
+	w := newWorld(t)
+	w.layout.SessMax = 2
+	for _, name := range []string{"one", "two", "three", "four", "five"} {
+		w.raw["fx"] += session(name, "idle")
+	}
+	h := start(t, w, nil)
+	h.settle()
+	for _, name := range []string{"five", "one", "three"} {
+		w.follow = "fx/" + name
+		h.fire(tickMsg{})
+		h.settle()
+		if !strings.Contains(h.highlighted(), name) {
+			t.Fatalf("follow %s: highlight on %q\n%s", name, h.highlighted(), h.screen())
+		}
+	}
+}

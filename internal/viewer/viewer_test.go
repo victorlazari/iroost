@@ -134,14 +134,14 @@ func TestSelectOnTheSameMachineSwitchesTheClientInPlace(t *testing.T) {
 	}
 }
 
-func TestSelectLeavesOnAloneWhenTheSwitchDidNotHappen(t *testing.T) {
+func TestSelectDoesNotClaimAClientWhoseSwitchDidNotHappen(t *testing.T) {
 	w := newWorld(t)
 	w.put("vpid", "4242")
 	w.put("target", "fx/api")
 	w.put("target.on", "fx/api")
 	w.v.Select(context.Background(), Pick{Key: "fx/web", Force: false})
-	if w.get("target") != "fx/web" || w.get("target.on") != "fx/api" {
-		t.Fatalf("the viewer attaches by itself: target %q on %q", w.get("target"), w.get("target.on"))
+	if w.get("target") != "fx/web" || w.get("target.on") != "" {
+		t.Fatalf("what the client is on is not known; the viewer attaches by itself: target %q on %q", w.get("target"), w.get("target.on"))
 	}
 }
 
@@ -276,5 +276,75 @@ func TestClearLeavesNoSessionToShow(t *testing.T) {
 	w.v.Clear()
 	if w.get("target") != "" {
 		t.Fatalf("target %q", w.get("target"))
+	}
+}
+
+func TestTakeGotoIsTakenOnceAndNeverLate(t *testing.T) {
+	f := Files{State: t.TempDir(), ID: "7"}
+	now := time.Now()
+	if _, ok := f.TakeGoto(now); ok {
+		t.Fatal("there is none")
+	}
+	for _, where := range []string{"viewer", ""} {
+		f.write("goto", where)
+		if got, ok := f.TakeGoto(now); !ok || got != where {
+			t.Fatalf("%q %v, want %q", got, ok, where)
+		}
+		if _, ok := f.TakeGoto(now); ok {
+			t.Fatal("taken twice")
+		}
+	}
+	f.write("goto", "viewer")
+	if _, ok := f.TakeGoto(now.Add(11 * time.Second)); ok {
+		t.Fatal("a stale request is not taken")
+	}
+	if _, err := os.Stat(f.path("goto")); err == nil {
+		t.Fatal("the stale file stays")
+	}
+}
+
+func TestASwitchThatALaterPickOvertookIsNotRun(t *testing.T) {
+	w := newWorld(t)
+	w.put("vpid", "4242")
+	w.put("target", "fx/api")
+	move := w.v.Point(Pick{Key: "fx/web"})
+	w.put("target", "fx/docs")
+	move(context.Background())
+	if len(w.scripts) != 0 {
+		t.Fatalf("%v", w.scripts)
+	}
+}
+
+// slowMachine is a machine whose switch takes until answering returns.
+type slowMachine func(ctx context.Context)
+
+func (m slowMachine) Run(ctx context.Context, _ profile.Profile, _ string, _ ...string) (string, error) {
+	m(ctx)
+	return "switched\n", nil
+}
+
+func TestAReplyThatComesAfterALaterPickDoesNotSayWhatTheClientIsOn(t *testing.T) {
+	w := newWorld(t)
+	w.put("vpid", "4242")
+	w.put("target", "fx/api")
+	w.v.Runner = slowMachine(func(context.Context) { w.put("target", "fx/docs") })
+	w.v.Select(context.Background(), Pick{Key: "fx/web"})
+	if w.get("target.on") != "" {
+		t.Fatalf("on %q", w.get("target.on"))
+	}
+}
+
+func TestASwitchIsGivenAllTheTimeItTakes(t *testing.T) {
+	w := newWorld(t)
+	w.put("vpid", "4242")
+	w.put("target", "fx/api")
+	w.v.Runner = slowMachine(func(ctx context.Context) {
+		if at, limited := ctx.Deadline(); limited {
+			t.Errorf("the switch is cut off at %v", at)
+		}
+	})
+	w.v.Select(context.Background(), Pick{Key: "fx/web"})
+	if w.get("target.on") != "fx/web" {
+		t.Fatalf("on %q", w.get("target.on"))
 	}
 }

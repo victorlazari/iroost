@@ -259,6 +259,12 @@ func (b *Bridge) Target() string { return b.files.Target() }
 // Follow is the session the viewer moved to by itself, once.
 func (b *Bridge) Follow() string { return b.files.TakeFollow() }
 
+// Raise is a click on a notification asking this panel to come forward, once.
+func (b *Bridge) Raise() (viewer, ok bool) {
+	where, ok := b.files.TakeGoto(b.Now())
+	return where == "viewer", ok
+}
+
 // LastShown is the session a browser's layout showed before it reconnected.
 func (b *Bridge) LastShown() string {
 	u := b.files.Remote()

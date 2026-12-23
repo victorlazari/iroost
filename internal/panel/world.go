@@ -53,6 +53,9 @@ type World interface {
 	Target() string
 	Follow() string    // the session the viewer moved to by itself, once
 	LastShown() string // a reconnecting browser: the session it showed
+	// Raise reports that a click on a notification asked this panel to come forward, once; viewer: with the keyboard
+	// in the viewer.
+	Raise() (viewer, ok bool)
 	Locked() bool
 	SaveLayout(l profile.Layout)
 	Quiet(args ...string) // run a bin/iroost verb that draws nothing (_focus, _tab, _full)

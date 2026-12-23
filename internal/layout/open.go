@@ -13,7 +13,7 @@ func (b *box) open([]string) int {
 	id := itoa(b.pid)
 	// A reused ID is a new panel: its first refresh only records, it starts wide, and it is not a browser's layout.
 	b.sweep(nil)
-	b.remove(id, "narrow", "fit", "remote")
+	b.remove(id, "narrow", "fit", "remote", "goto")
 	Splash(b.e, "open")
 	if b.goos == "darwin" && isGhostty(b.e.Getenv) && b.e.Getenv("TMUX") == "" {
 		return b.openGhostty(id)

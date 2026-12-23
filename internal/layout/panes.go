@@ -53,15 +53,23 @@ func (r runner) Run(_ context.Context, p profile.Profile, script string, args ..
 	return r(p, script, args...)
 }
 
-// show points panel ID's viewer at a session, as a click on its row does: a viewer that was closed comes back.
-func (b *box) show(id, key string) {
+// show points panel ID's viewer at a session, as a click on its row does. respawn: a viewer that was closed comes
+// back.
+func (b *box) show(id, key string, respawn bool) { b.point(id, key, respawn)(context.Background()) }
+
+// point is show in two halves (viewer.Viewer.Point): the files at once, then what asks a machine.
+func (b *box) point(id, key string, respawn bool) (move func(context.Context)) {
 	v := viewer.Viewer{Files: viewer.Files{State: b.e.Paths.State, ID: id}, Runner: runner(b.run), Load: b.load,
-		Respawn: func() { b.respawn([]string{id}) },
-		View:    func(key string, _ collect.State) { b.remoteLast(id, key) },
-		Read:    alert.Store{Dir: b.e.Paths.State}.Read,
-		Alive:   b.alive,
-		Now:     b.now}
-	v.Select(context.Background(), viewer.Pick{Key: key, Force: true})
+		Respawn: func() {
+			if respawn {
+				b.respawn([]string{id})
+			}
+		},
+		View:  func(key string, _ collect.State) { b.remoteLast(id, key) },
+		Read:  alert.Store{Dir: b.e.Paths.State}.Read,
+		Alive: b.alive,
+		Now:   b.now}
+	return v.Point(viewer.Pick{Key: key, Force: true})
 }
 
 // tab opens a session in a new Ghostty tab; in the tmux layout, which has no tabs, the viewer switches to it.
@@ -74,7 +82,7 @@ func (b *box) tab(args []string) int {
 		_, _ = b.ghostty(newTab(b.me()+" _attach "+sh(key), b.e.Getenv))
 		return 0
 	}
-	b.show(id, key)
+	b.show(id, key, true)
 	return b.focus([]string{id})
 }
 

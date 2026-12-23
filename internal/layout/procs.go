@@ -15,12 +15,7 @@ import (
 // and a folder's age says nothing about the age of what is in it.
 func (b *box) sweep([]string) int {
 	entries, _ := os.ReadDir(b.e.Paths.State)
-	open := map[string]bool{}
-	for _, p := range b.procs() {
-		if i := strings.LastIndex(p.cmd, " _panel "); i >= 0 {
-			open[p.cmd[i+len(" _panel "):]] = true
-		}
-	}
+	open := b.openPanels()
 	for _, entry := range entries {
 		id := panelFile(entry.Name())
 		info, err := entry.Info()
@@ -33,6 +28,18 @@ func (b *box) sweep([]string) int {
 		}
 	}
 	return 0
+}
+
+// openPanels are the IDs of the panels a process runs: a command line ending " _panel ID". An ID is digits only: it
+// names files.
+func (b *box) openPanels() map[string]bool {
+	open := map[string]bool{}
+	for _, p := range b.procs() {
+		if id := idIn(panelCommand, p.cmd); id != "" {
+			open[id] = true
+		}
+	}
+	return open
 }
 
 // orphanScript prints who took this process in once the shell that started it is gone ($1: that shell).
