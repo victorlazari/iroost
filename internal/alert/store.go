@@ -169,7 +169,7 @@ func (s Store) Rename(old, renamed string) {
 	}
 	_ = os.Rename(filepath.Join(s.Dir, "raw-"+old), filepath.Join(s.Dir, "raw-"+renamed))
 	_ = os.Remove(filepath.Join(s.Dir, "down-"+old))
-	for _, pattern := range []string{"*.target", "*.target.detached"} {
+	for _, pattern := range []string{"*.target", "*.target.on", "*.target.detached"} {
 		targets, _ := filepath.Glob(filepath.Join(s.Dir, pattern))
 		for _, t := range targets {
 			if b, err := os.ReadFile(t); err == nil && strings.HasPrefix(string(b), old+"/") {

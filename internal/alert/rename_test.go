@@ -27,6 +27,7 @@ func TestARenamedProfileKeepsWhatThePanelKnewAboutItsSessions(t *testing.T) {
 	put("raw-old", "rows")
 	put("down-old", "")
 	put("7.target", "old/web")
+	put("7.target.on", "old/web")
 	put("8.target", "older/web") // another profile whose name starts the same
 	put("9.target.detached", "old/api")
 	put("9.target", "")
@@ -34,7 +35,7 @@ func TestARenamedProfileKeepsWhatThePanelKnewAboutItsSessions(t *testing.T) {
 	Store{Dir: dir}.Rename("old", "new")
 
 	for path, want := range map[string]string{"seen/new/web": "1\x1fwork\x1f\n", "unread/new/web": "done\n", "pokemon/new/web": "25\n",
-		"raw-new": "rows", "7.target": "new/web", "8.target": "older/web", "9.target.detached": "new/api", "9.target": ""} {
+		"raw-new": "rows", "7.target": "new/web", "7.target.on": "new/web", "8.target": "older/web", "9.target.detached": "new/api", "9.target": ""} {
 		if got := get(path); got != want {
 			t.Errorf("%s holds %q, want %q", path, got, want)
 		}

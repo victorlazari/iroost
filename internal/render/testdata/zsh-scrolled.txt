@@ -1,6 +1,6 @@
 	6 sessions · 1▶ 2⧗ 3· · 2✱
 +sess:up/	 ▲ 1 earlier session · click or [ to scroll up
-srv/	 ⠿ srv ssh · stale · 1 ──────────────────────────────
+srv/	 ⠿ srv ssh · not answering · 1 ──────────────────────
 fx/	
 
  ⠿ fx local · online · 5 ──────────────────────── ↕2L

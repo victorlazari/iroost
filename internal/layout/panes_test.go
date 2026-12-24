@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"context"
 	"os"
 	"reflect"
 	"strings"
@@ -96,7 +97,7 @@ func TestTabInATmuxLayoutShowsTheSessionInTheViewerAndFocusesIt(t *testing.T) {
 	w.write("7", "target", "mac/a")
 	w.write("7", "target.detached", "mac/b")
 	var ran []string
-	w.box.run = func(p profile.Profile, script string, args ...string) (string, error) {
+	w.box.run = func(_ context.Context, p profile.Profile, script string, args ...string) (string, error) {
 		ran = append(ran, p.Name+" "+strings.Join(args, " "))
 		if script != scripts.Switch {
 			t.Errorf("ran %q", script)
@@ -123,15 +124,46 @@ func TestTabBringsBackAViewerThatWasClosed(t *testing.T) {
 	w.write("7", "mode", "tmux")
 	w.write("7", "me", "%1")
 	w.box.alive = func(int) bool { return false }
+	w.clock()
+	w.answers["split-window"] = "%3"
+	w.box.sleep = func(d time.Duration) {
+		w.slept += d
+		w.mustNotRun("select-pane") // not before the new viewer is there
+		w.write("7", "target.on", "mac/b")
+	}
 	w.tab([]string{"7", "mac/b"})
 	w.mustRun("split-window -h -t %1")
+	w.mustRun("select-pane -t %3")
+}
+
+func TestTabKeepsTheKeyboardWhileTheViewerIsNotOnTheSession(t *testing.T) {
+	for name, meanwhile := range map[string]func(w *world){
+		"it never gets there": func(*world) {},
+		"another pick came":   func(w *world) { w.write("7", "target", "mac/c"); w.write("7", "target.on", "mac/c") },
+	} {
+		w := fake(t)
+		w.profile("mac", "type=local\n")
+		w.write("7", "mode", "tmux")
+		w.write("7", "vterm", "%2")
+		w.write("7", "vpid", "40")
+		w.write("7", "target", "mac/a")
+		w.box.alive = func(pid int) bool { return pid == 40 }
+		w.box.run = func(context.Context, profile.Profile, string, ...string) (string, error) { return "", nil }
+		w.clock()
+		w.box.sleep = func(d time.Duration) { w.slept += d; meanwhile(w) }
+		w.tab([]string{"7", "mac/b"})
+		w.mustNotRun("select-pane")
+		if w.slept > keysWithin {
+			t.Errorf("%s: waited %v", name, w.slept)
+		}
+	}
 }
 
 func TestAttachPutsThisTerminalIntoTheSession(t *testing.T) {
 	w := fake(t)
 	w.profile("mac", "type=local\n")
 	var got []string
-	w.box.tty = func(p profile.Profile, script string, args ...string) error {
+	w.box.tty = func(p profile.Profile, _ func() bool, script string, args ...string) error {
 		got = append(got, p.Name, script, strings.Join(args, "|"))
 		return nil
 	}
@@ -153,7 +185,7 @@ func TestAttachSaysWhenThereIsNoSuchProfileAndPassesAFailureOn(t *testing.T) {
 	}
 	w = fake(t)
 	w.profile("mac", "type=local\n")
-	w.box.tty = func(profile.Profile, string, ...string) error { return os.ErrNotExist }
+	w.box.tty = func(profile.Profile, func() bool, string, ...string) error { return os.ErrNotExist }
 	if code := w.attach([]string{"mac/s"}); code != 1 {
 		t.Fatalf("a failed attach: code %d", code)
 	}

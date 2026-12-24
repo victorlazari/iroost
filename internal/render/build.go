@@ -289,15 +289,19 @@ func (b *sessions) count(s collect.Session) {
 	}
 }
 
+// healthWords is what a heading says of a machine's health.
+var healthWords = map[collect.Health]string{collect.Online: "online", collect.Stale: "not answering"}
+
 func heading(r collect.Rows, gap, idx, w int) Item {
 	info := ""
 	if (idx == 0 && gap > 0) || (idx > 0 && gap != 1) {
 		info = fmt.Sprintf(" ↕%dL", gap)
 	}
 	count := fmt.Sprintf(" · %d ", len(r.Sessions))
-	plain := fmt.Sprintf(" ⠿ %s %s · %s%s%s ", r.Profile, r.Kind, r.Health, strings.TrimSuffix(count, " "), info)
+	word := healthWords[r.Health]
+	plain := fmt.Sprintf(" ⠿ %s %s · %s%s%s ", r.Profile, r.Kind, word, strings.TrimSuffix(count, " "), info)
 	rule := strings.Repeat("─", max(w-ansi.StringWidth(plain)-1, 0))
-	health := Span{string(r.Health), Dim}
+	health := Span{word, Dim}
 	if r.Health == collect.Stale {
 		health.Style = Yellow
 	}

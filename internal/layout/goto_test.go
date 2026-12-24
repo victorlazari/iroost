@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -306,7 +307,7 @@ func TestAViewerBroughtBackAfterAClickAttachesTheClickedSession(t *testing.T) {
 	w.goTo([]string{"fx", "api"})
 	w.raise([]string{"7", "viewer"})
 	w.mustRun("split-window", "_viewer 7")
-	w.viewerTurn("7", nil) // what the new pane runs
+	w.viewerTurn("7", watch{}) // what the new pane runs
 	if !reflect.DeepEqual(m.attached, []string{"fx:7,api"}) {
 		t.Fatalf("attached %q", m.attached)
 	}
@@ -324,7 +325,7 @@ func onWeb(t *testing.T) *world {
 // held is a machine that answers each switch when told to; entered names the session it was asked for.
 func held(w *world) (entered chan string, answer chan string) {
 	entered, answer = make(chan string), make(chan string)
-	w.box.run = func(_ profile.Profile, _ string, args ...string) (string, error) {
+	w.box.run = func(_ context.Context, _ profile.Profile, _ string, args ...string) (string, error) {
 		entered <- args[1]
 		return <-answer, nil
 	}
@@ -381,7 +382,7 @@ func TestGotoLeavesTheKeyboardInTheListWhenTheSwitchFailsIsSlowOrIsOvertaken(t *
 		},
 	} {
 		w := onWeb(t)
-		w.box.run = func(profile.Profile, string, ...string) (string, error) { return during(w), nil }
+		w.box.run = func(context.Context, profile.Profile, string, ...string) (string, error) { return during(w), nil }
 		if code := w.goTo([]string{"fx", "api"}); code != 0 {
 			t.Fatal(name, code)
 		}
@@ -405,7 +406,7 @@ func TestGotoFollowsAViewerThatGetsThereByItself(t *testing.T) {
 		w.profile("other", "type=local\n")
 		w.openPanel("7", "ghostty")
 		w.put("7.target", was)
-		w.box.run = func(profile.Profile, string, ...string) (string, error) { return "", nil }
+		w.box.run = func(context.Context, profile.Profile, string, ...string) (string, error) { return "", nil }
 		sleep := w.box.sleep
 		w.box.sleep = func(d time.Duration) {
 			w.wantGoto("")
@@ -428,7 +429,7 @@ func TestAHungSwitchHoldsUpNoLaterPickOrClick(t *testing.T) {
 		entered, answer := held(w)
 		other := *w.box
 		other.pid, other.front = 4343, func(string) {}
-		other.run = func(profile.Profile, string, ...string) (string, error) { return "switched", nil }
+		other.run = func(context.Context, profile.Profile, string, ...string) (string, error) { return "switched", nil }
 		first, second := make(chan int), make(chan int)
 		go func() { first <- w.goTo([]string{"fx", "api"}) }()
 		receive(t, entered)
@@ -458,7 +459,7 @@ func TestAHungSwitchHoldsUpNoLaterPickOrClick(t *testing.T) {
 func TestOnlyTheKeyboardHasATimeLimit(t *testing.T) {
 	for took, want := range map[time.Duration]string{2 * time.Second: "viewer", 4 * time.Second: "", 11 * time.Second: ""} {
 		w := onWeb(t)
-		w.box.run = func(profile.Profile, string, ...string) (string, error) {
+		w.box.run = func(context.Context, profile.Profile, string, ...string) (string, error) {
 			w.box.sleep(took)
 			return "switched", nil
 		}

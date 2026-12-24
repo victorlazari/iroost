@@ -1,6 +1,7 @@
 package layout
 
 import (
+	"github.com/victorlazari/iroost/internal/viewer"
 	"regexp"
 	"strconv"
 	"strings"
@@ -152,18 +153,8 @@ type proc struct {
 // parsePs reads `ps -axo pid=,ppid=,command=`.
 func parsePs(out string) []proc {
 	var ps []proc
-	for _, line := range strings.Split(out, "\n") {
-		f := strings.Fields(line)
-		if len(f) < 2 {
-			continue
-		}
-		pid, err1 := strconv.Atoi(f[0])
-		ppid, err2 := strconv.Atoi(f[1])
-		if err1 != nil || err2 != nil {
-			continue
-		}
-		rest := strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(line), f[0])), f[1]))
-		ps = append(ps, proc{pid, ppid, rest})
+	for _, p := range viewer.ParseProcesses(out) {
+		ps = append(ps, proc{p.PID, p.Parent, p.Command})
 	}
 	return ps
 }

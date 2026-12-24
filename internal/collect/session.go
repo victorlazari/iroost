@@ -1,6 +1,6 @@
 // Package collect asks every profile's machine for its sessions and keeps what each said last. The scan itself is
 // the POSIX sh in scripts/list.sh; this package parses its records and holds the rules about machines that do not
-// answer: their last rows stay, stale, and they are asked again once a minute.
+// answer: their last rows stay, stale, and they are asked again at the next 15 s refresh.
 package collect
 
 import (

@@ -37,7 +37,7 @@ func List(ctx context.Context, w World, o ListOptions) render.List {
 	for i, name := range l.Names {
 		w.Keep(name, raws[i], errs[i] != nil)
 		if errs[i] != nil {
-			board.Failed(name, w.Now())
+			board.Failed(name, l.Profiles[name].Type, w.Now())
 		} else {
 			board.Landed(name, l.Profiles[name].Type, collect.ParseSessions(raws[i]))
 		}

@@ -22,7 +22,8 @@ func TestLocalRunsShWithTheScriptAndItsArguments(t *testing.T) {
 func TestSSHSharesOneConnectionAndQuotesForTheRemoteShell(t *testing.T) {
 	p := profile.Profile{Type: profile.SSH, Host: "u@h", Key: "/h/.ssh/k", Port: "2222"}
 	got := Argv(p, "/h", "echo 'it''s' $1", "a'b", "")
-	want := []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ControlMaster=auto",
+	want := []string{"ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=5", "-o", "ServerAliveInterval=5",
+		"-o", "ServerAliveCountMax=3", "-o", "ControlMaster=auto",
 		"-o", "ControlPath=/h/.ssh/cm/iroost-%C", "-o", "ControlPersist=10m", "-i", "/h/.ssh/k", "-p", "2222", "--", "u@h",
 		"sh -c " + quote(homebrewPath+"echo 'it''s' $1") + ` sh 'a'\''b' ''`}
 	if !reflect.DeepEqual(got, want) {

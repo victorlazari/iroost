@@ -50,6 +50,8 @@ type World interface {
 	Unread(rows []collect.Rows) map[string]alert.Kind
 	Notify(alerts []alert.Alert)
 	Select(pick viewer.Pick)
+	// On is the session the viewer is on, or attaching; empty when that is not known.
+	On() string
 	Target() string
 	Follow() string    // the session the viewer moved to by itself, once
 	LastShown() string // a reconnecting browser: the session it showed

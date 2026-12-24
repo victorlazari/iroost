@@ -19,7 +19,8 @@ func ago(secs int) string {
 }
 
 // fixture is the data behind testdata/zsh-*.txt: those files are what the zsh panel (bin/iroost _list, colors
-// stripped) printed for the same rows, so the Go list is compared with the fzf panel's own text.
+// stripped) printed for the same rows, so the Go list is compared with the fzf panel's own text. One line was
+// changed on purpose since: a machine that does not answer is said to be that, where zsh said "stale".
 func fixture() Data {
 	fx := collect.Rows{Profile: "fx", Kind: profile.Local, Health: collect.Online, Sessions: []collect.Session{
 		{Name: "billing-portal", State: collect.Work, Attached: 1, IdleSecs: 720, Model: "opus", Dir: "/r/billing-portal",

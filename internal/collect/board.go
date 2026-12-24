@@ -22,8 +22,10 @@ type Rows struct {
 	Sessions []Session
 }
 
-// RetryDown is how long a machine that did not answer is left alone.
-const RetryDown = time.Minute
+// RetryDown is how long after it was asked a machine that did not answer is left alone by the panel's 15 s clock.
+// No refresh waits for it, so asking costs little. It is a second short of the clock's period: at 15 s exactly, a
+// few milliseconds of drift between two ticks would skip a round and make it 30.
+const RetryDown = 14 * time.Second
 
 type entry struct {
 	kind     profile.Kind
@@ -52,8 +54,17 @@ func (b *Board) Landed(name string, kind profile.Kind, sessions []Session) {
 	*b.at(name) = entry{kind: kind, sessions: sessions, heard: true}
 }
 
-// Failed records that a machine did not answer: its last rows stay, stale.
-func (b *Board) Failed(name string, now time.Time) { b.at(name).downAt = now }
+// Failed records that a machine asked at now did not answer: its last rows stay, stale.
+func (b *Board) Failed(name string, kind profile.Kind, now time.Time) {
+	e := b.at(name)
+	e.kind, e.downAt = kind, now
+}
+
+// Down reports whether a machine's last ask failed.
+func (b *Board) Down(name string) bool {
+	e := b.m[name]
+	return e != nil && !e.downAt.IsZero()
+}
 
 // Seed shows a profile's rows from the last run before its machine has answered this one.
 func (b *Board) Seed(name string, kind profile.Kind, sessions []Session, down bool, now time.Time) {
@@ -64,18 +75,25 @@ func (b *Board) Seed(name string, kind profile.Kind, sessions []Session, down bo
 	*b.at(name) = e
 }
 
-// Due reports whether a profile's machine should be asked now: always, unless it failed less than a minute ago.
+// Heard reports whether a machine ever answered (or its last rows were seeded).
+func (b *Board) Heard(name string) bool {
+	e := b.m[name]
+	return e != nil && e.heard
+}
+
+// Due reports whether a profile's machine should be asked now: always, unless it failed less than RetryDown ago.
 func (b *Board) Due(name string, now time.Time) bool {
 	e := b.m[name]
 	return e == nil || e.downAt.IsZero() || now.Sub(e.downAt) >= RetryDown
 }
 
-// Rows lists the named profiles in order. One never heard from is left out until its machine answers.
+// Rows lists the named profiles in order. One whose machine was asked and never answered is listed, stale, with no
+// sessions; one never asked is left out until it is.
 func (b *Board) Rows(names []string) []Rows {
 	var out []Rows
 	for _, n := range names {
 		e := b.m[n]
-		if e == nil || !e.heard {
+		if e == nil || !e.heard && e.downAt.IsZero() {
 			continue
 		}
 		h := Online

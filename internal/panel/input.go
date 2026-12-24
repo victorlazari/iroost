@@ -78,6 +78,7 @@ func (m *Model) page(down bool) tea.Cmd {
 func (m *Model) row(i int) int { return max(min(i, len(m.list.Items)-1), 0) }
 
 func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
+	m.lastPick = "" // the person went on: the keyboard follows no earlier pick, unless this key asks again (show)
 	k := msg.String()
 	switch k {
 	case "ctrl+c":

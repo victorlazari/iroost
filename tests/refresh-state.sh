@@ -42,7 +42,7 @@ chmod 000 "$T/sock"
 chmod 700 "$T/sock"
 cmp -s "$S/raw-fx" "$T/raw.seed" || say "socket refused: the last rows were replaced by: '$(cat "$S/raw-fx")'"
 [ -e "$S/down-fx" ] || say "socket refused: the profile was not marked down"
-heading | grep -q 'stale · 2' || say "socket refused: heading is not 'stale · 2': '$(heading)'"
+heading | grep -q 'not answering · 2' || say "socket refused: heading is not 'not answering · 2': '$(heading)'"
 grep -q 's1' "$T/out" && grep -q 's2' "$T/out" || say "socket refused: the last rows are not listed"
 
 rm -f "$S/down-fx"

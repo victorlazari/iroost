@@ -53,7 +53,10 @@ func (m *Model) newSession(a newAsk) tea.Cmd {
 func (m *Model) answering() []string {
 	var all []string
 	for _, r := range m.rows() {
-		all = append(all, r.Profile)
+		// A machine listed only to say it does not answer has nothing to start a session on.
+		if m.board.Heard(r.Profile) {
+			all = append(all, r.Profile)
+		}
 	}
 	if len(all) == 0 {
 		return m.names

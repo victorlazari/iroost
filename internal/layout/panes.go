@@ -47,10 +47,10 @@ func (b *box) respawn(args []string) int {
 	return 0
 }
 
-type runner func(p profile.Profile, script string, args ...string) (string, error)
+type runner func(ctx context.Context, p profile.Profile, script string, args ...string) (string, error)
 
-func (r runner) Run(_ context.Context, p profile.Profile, script string, args ...string) (string, error) {
-	return r(p, script, args...)
+func (r runner) Run(ctx context.Context, p profile.Profile, script string, args ...string) (string, error) {
+	return r(ctx, p, script, args...)
 }
 
 // show points panel ID's viewer at a session, as a click on its row does. respawn: a viewer that was closed comes
@@ -65,10 +65,11 @@ func (b *box) point(id, key string, respawn bool) (move func(context.Context)) {
 				b.respawn([]string{id})
 			}
 		},
-		View:  func(key string, _ collect.State) { b.remoteLast(id, key) },
-		Read:  alert.Store{Dir: b.e.Paths.State}.Read,
-		Alive: b.alive,
-		Now:   b.now}
+		View:    func(key string, _ collect.State) { b.remoteLast(id, key) },
+		Read:    alert.Store{Dir: b.e.Paths.State}.Read,
+		Release: func() { b.release(id) },
+		Alive:   b.alive,
+		Now:     b.now}
 	return v.Point(viewer.Pick{Key: key, Force: true})
 }
 
@@ -82,8 +83,16 @@ func (b *box) tab(args []string) int {
 		_, _ = b.ghostty(newTab(b.me()+" _attach "+sh(key), b.e.Getenv))
 		return 0
 	}
+	start := b.now()
 	b.show(id, key, true)
-	return b.focus([]string{id})
+	// The keyboard only once the pane cannot show another session, as for a click on a notification (follow).
+	for b.now().Sub(start) < keysWithin && b.read(id, "target") == key {
+		if b.read(id, "target.on") == key {
+			return b.focus([]string{id})
+		}
+		b.sleep(50 * time.Millisecond)
+	}
+	return 0
 }
 
 // attach puts this terminal into the session of a row's key (Ctrl-b d leaves it).
@@ -93,7 +102,7 @@ func (b *box) attach(args []string) int {
 	if err != nil {
 		return b.e.Die("%v", err)
 	}
-	if b.tty(p, scripts.Attach, session) != nil {
+	if b.tty(p, nil, scripts.Attach, session) != nil {
 		return 1
 	}
 	return 0

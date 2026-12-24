@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -42,6 +43,9 @@ func newFixture(t *testing.T) fixture {
 	paths := profile.Paths{Config: filepath.Join(dir, "config"), Profiles: f.profiles, State: f.state}
 	f.Bridge = New(paths, dir, "7", self)
 	f.Player = spotify.Player{} // never this computer's Spotify
+	// Never this computer's processes.
+	f.Processes = func() []viewer.Process { return nil }
+	f.Signal = func(pid int, _ syscall.Signal) error { t.Errorf("signalled %d", pid); return nil }
 	return f
 }
 

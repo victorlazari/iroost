@@ -27,8 +27,13 @@ func (b *Bridge) Mode() string { return b.files.Mode() }
 // Browser reports whether this panel is a browser's (iroost remote opened it).
 func (b *Bridge) Browser() bool { return b.files.Remote() != "" }
 
+// machineWithin is how long a machine has for what a menu asks of it: every one of them says when it failed.
+const machineWithin = 20 * time.Second
+
 // Run runs a script on a profile's machine.
 func (b *Bridge) Run(ctx context.Context, p profile.Profile, script string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, machineWithin)
+	defer cancel()
 	return b.Runner.Run(ctx, p, script, args...)
 }
 
@@ -38,7 +43,7 @@ func (b *Bridge) Run(ctx context.Context, p profile.Profile, script string, args
 // wait for it (ID.hold).
 func (b *Bridge) Start(ctx context.Context, s panel.Start) (key, log string, err error) {
 	name := s.Name
-	if free, _ := b.Runner.Run(ctx, s.Profile, scripts.FreeName, name); strings.TrimSpace(free) != "" {
+	if free, _ := b.Run(ctx, s.Profile, scripts.FreeName, name); strings.TrimSpace(free) != "" {
 		name = strings.TrimSpace(free)
 	}
 	said := b.mine("startlog")
@@ -56,7 +61,7 @@ func (b *Bridge) Start(ctx context.Context, s panel.Start) (key, log string, err
 	}
 	ended := make(chan struct{})
 	go func() { _ = c.Wait(); close(ended) }()
-	if _, err := b.Runner.Run(ctx, s.Profile, scripts.Started, name); err != nil {
+	if _, err := b.Run(ctx, s.Profile, scripts.Started, name); err != nil {
 		// A start that failed has said why by now, or is about to.
 		select {
 		case <-ended:
@@ -81,7 +86,7 @@ func (b *Bridge) End(ctx context.Context, p profile.Profile, session string) {
 		}
 		replace(b.state("raw-"+p.Name), kept.String())
 	}
-	_, _ = b.Runner.Run(ctx, p, scripts.End, session)
+	_, _ = b.Run(ctx, p, scripts.End, session)
 }
 
 // Renamed tells the viewer that the session it shows has a new name.
@@ -91,13 +96,10 @@ func (b *Bridge) Renamed(old, renamed string) {
 	}
 }
 
-// Clear leaves the viewer on no session, and lets go of the one it showed.
-func (b *Bridge) Clear(key string) {
+// Clear leaves the viewer on no session, and ends its attach from this side: the machine is asked nothing.
+func (b *Bridge) Clear(string) {
 	b.files.Clear()
-	prof, _, _ := strings.Cut(key, "/")
-	if p, err := b.profile(prof); err == nil {
-		_, _ = b.Runner.Run(context.Background(), p, scripts.Detach, b.ID)
-	}
+	b.release()
 }
 
 // RemoveProfile removes a profile's file and what the panel kept about its sessions. The sessions keep running.

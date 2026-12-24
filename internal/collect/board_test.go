@@ -17,20 +17,41 @@ func names(rows []Rows) string {
 	return s
 }
 
-func TestAProfileNeverHeardFromIsLeftOut(t *testing.T) {
+// A new profile whose machine is down must not be invisible.
+func TestAMachineAskedAndNeverHeardIsListedWithNoSessions(t *testing.T) {
 	b := NewBoard()
-	b.Failed("down", t0)
+	b.Failed("down", profile.SSH, t0)
 	b.Landed("up", profile.Local, []Session{{Name: "s"}})
 	got := b.Rows([]string{"down", "up", "unasked"})
-	if names(got) != "up:online " {
+	if names(got) != "down:stale up:online " || len(got[0].Sessions) != 0 || got[0].Kind != profile.SSH {
 		t.Fatalf("%s", names(got))
+	}
+}
+
+func TestDownIsAMachineWhoseLastAskFailed(t *testing.T) {
+	b := NewBoard()
+	b.Failed("never", profile.SSH, t0)
+	b.Seed("seeded", profile.SSH, nil, true, t0)
+	if b.Heard("never") || b.Heard("unasked") || !b.Heard("seeded") {
+		t.Fatal("heard is a machine that answered")
+	}
+	if b.Down("srv") {
+		t.Fatal("never asked")
+	}
+	b.Failed("srv", profile.SSH, t0)
+	if !b.Down("srv") {
+		t.Fatal("it failed")
+	}
+	b.Landed("srv", profile.SSH, nil)
+	if b.Down("srv") {
+		t.Fatal("it answered")
 	}
 }
 
 func TestAMachineThatStopsAnsweringKeepsItsLastRowsStale(t *testing.T) {
 	b := NewBoard()
 	b.Landed("srv", profile.SSH, []Session{{Name: "a"}, {Name: "b"}})
-	b.Failed("srv", t0.Add(15*time.Second))
+	b.Failed("srv", profile.SSH, t0.Add(15*time.Second))
 	got := b.Rows([]string{"srv"})
 	if len(got) != 1 || got[0].Health != Stale || len(got[0].Sessions) != 2 || got[0].Kind != profile.SSH {
 		t.Fatalf("%+v", got)
@@ -42,20 +63,20 @@ func TestAMachineThatStopsAnsweringKeepsItsLastRowsStale(t *testing.T) {
 	}
 }
 
-func TestADownMachineIsAskedAgainOnceAMinute(t *testing.T) {
+func TestADownMachineIsDueAtTheNextClockRefresh(t *testing.T) {
 	b := NewBoard()
 	if !b.Due("srv", t0) {
 		t.Fatal("never asked: due")
 	}
-	b.Failed("srv", t0)
-	if b.Due("srv", t0.Add(59*time.Second)) {
-		t.Fatal("down 59s ago: not yet")
+	b.Failed("srv", profile.SSH, t0)
+	if b.Due("srv", t0.Add(13*time.Second)) {
+		t.Fatal("down 13s ago: not yet")
 	}
-	if !b.Due("srv", t0.Add(60*time.Second)) {
-		t.Fatal("down a minute ago: due")
+	if !b.Due("srv", t0.Add(15*time.Second-10*time.Millisecond)) {
+		t.Fatal("the 15 s clock a few milliseconds early must not skip a round")
 	}
 	b.Landed("srv", profile.SSH, nil)
-	if !b.Due("srv", t0.Add(62*time.Second)) {
+	if !b.Due("srv", t0.Add(22*time.Second)) {
 		t.Fatal("answering: always due")
 	}
 }
@@ -69,7 +90,7 @@ func TestSeedShowsTheLastRowsBeforeAnyMachineAnswers(t *testing.T) {
 		t.Fatalf("%s", names(got))
 	}
 	if b.Due("b", t0.Add(time.Second)) {
-		t.Fatal("seeded down: waits its minute")
+		t.Fatal("seeded down: waits its turn")
 	}
 }
 

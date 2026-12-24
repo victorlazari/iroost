@@ -16,7 +16,7 @@ fx/bye	 ✕   bye                            5s
      ⧗ Claude exited · Enter resumes   
      x
 srv/	
- ⠿ srv ssh · stale · 1 ────────────────
+ ⠿ srv ssh · not answering · 1 ────────
 srv/garden	 ·   garden               sonnet · 30s  
      Review the tmux layer             
      ⎇ main · garden
