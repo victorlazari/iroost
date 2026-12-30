@@ -200,7 +200,7 @@ func TestMusicShowsAboveTheMenuLineAndItsButtonsWork(t *testing.T) {
 	}
 	// The last screenful of the list ends above the block.
 	h.key("end")
-	if !strings.Contains(h.screen(), "words") {
+	if !strings.Contains(h.highlighted(), "1 more pull request") {
 		t.Fatalf("the last row shows:\n%s", h.screen())
 	}
 	w.music = nil

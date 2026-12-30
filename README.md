@@ -63,10 +63,14 @@
 
 
  pull requests victorlazari · gh · 2 ────────────────
-   ⧗ #906 fix(auth): refresh expired tokens sil… 2h
-     billing-portal · ⎇ fix/token-refresh · revie…
-   ✓ #1398 chore: bump dependencies              3d
-     atlas · ⎇ chore/deps · checks passed
+   #906 - fix(auth): refresh expired tokens
+     silently before they expire - 2h
+     ⎇ fix/token-refresh · billing-portal
+     ⧗ review required
+
+   #1398 - chore: bump dependencies - 3d
+     ⎇ chore/deps · atlas
+     ✓ checks passed
  ────────────────────────────────────────────────────
   [≡ menu]  [↻]
 ```
@@ -218,7 +222,7 @@ so every open panel runs the new program. Your profiles, layout and cache are un
 | 📋 **Every session, at a glance** | Three lines each: its state (a chevron `▸▹▹` while it works, `❯` when it waits on you, `✓` answered, `✕` exited, `·` idle; `IROOST_MOTION=on` makes the chevron run and the `❯` blink, at the cost of some missed keys and clicks while a session works; `✱` finished or asking since you last looked), name, model and age; what Claude is doing, or the question it is waiting on; its git branch and folder. |
 | 🤖 **agy and opencode too** | New `agy` (`--dangerously-skip-permissions`) and `opencode` (`--auto`) sessions start from the same keys, menus and shortcuts, and are listed and alerted like Claude's (models `agy` and `opencode`). |
 | 🔔 **Told when it's your turn** | When a session finishes its reply or asks you something, its row gets `✱`, a tone plays and your system shows a detailed notification with the tmux session name, profile, repo/branch, and the exact agent request or completion summary (macOS and Linux). On a Mac, once `iroost doctor --fix` has made iroost's notification app and you have clicked its test, a click on a notification opens that session in the open iroost. Looking at it in the viewer clears the mark. |
-| 🔀 **Your pull requests** | Below the sessions, the open PRs of the GitHub account on this computer, found by itself. `✓` checks passed · `✗` failed or changes requested · `⧗` running or waiting for review · `◌` draft. |
+| 🔀 **Your pull requests** | Below the sessions, the open PRs of the GitHub account on this computer, found by itself. `✓` checks passed · `✗` failed or changes requested · `⧗` running or waiting for review · `◌` draft. When the sidebar is full, they stay at the bottom with their own scrollbar: the mouse wheel over them moves only them. |
 | 👆 **Click to view** | Click a session and the viewer on the right shows it, live, with your keyboard in it. The arrow keys only show it; Enter moves the keyboard there. |
 | 🖱 **Right-click menus** | On a session: links, copy, rename, end. On a PR: open it, ask Claude to review it or fix its checks, merge. |
 | 📱 **Remote Control** | Every session is also on your phone and at claude.ai/code. |

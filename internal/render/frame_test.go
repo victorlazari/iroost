@@ -141,7 +141,7 @@ func TestTheHighlightMarksEveryLineOfTheRowAndOnlyThose(t *testing.T) {
 
 func TestAClickLandsOnTheRowUnderIt(t *testing.T) {
 	l := Build(fixture())
-	f := l.Frame(View{Width: 56, Height: 40, Status: "↻"})
+	f := l.Frame(View{Width: 56, Height: 46, Status: "↻"})
 	at := func(y int) string {
 		i, ok := f.ItemAt(y)
 		if !ok {
@@ -151,7 +151,7 @@ func TestAClickLandsOnTheRowUnderIt(t *testing.T) {
 	}
 	bp, last := "fx/billing-portal", "+pr/https://github.com/o/api/pull/12"
 	for y, want := range map[int]string{0: "", 1: "", 2: "fx/", 3: bp, 5: bp, 6: "fx/atlas", 17: "fx/bye", 18: "srv/", 19: "srv/", 20: "srv/garden",
-		25: "+pr/", 26: "+pr/", 27: "+pr/https://github.com/o/billing-portal/pull/906", 34: last, 35: "", 38: "", 39: "", 40: "", -1: ""} {
+		25: "+pr/", 26: "+pr/", 27: "+pr/https://github.com/o/billing-portal/pull/906", 31: "+pr/https://github.com/o/atlas/pull/1398", 40: last, 44: "", 45: "", 46: "", -1: ""} {
 		if got := at(y); got != want {
 			t.Errorf("line %d: got %q want %q", y, got, want)
 		}

@@ -14,17 +14,17 @@
     ▀▀▀▀▀▀        no task yet                          |
     ▀████▀        sh|
 |
-|
-|
    ↕ pull requests me · gh · 3 ────────────────────────|
-   ✓ #9 a change                                    0s|
-     api · ⎇ feat · checks passed|
-   ◌ #4 broken                                      0s|
-     web · ⎇ fix · draft|
-   ⧗ #2 words                                       0s|
-     docs · review required|
+   #9 - a change - 0s|
+     ⎇ feat · api|
+     ✓ checks passed|
 |
+   #4 - broken - 0s|
+     ⎇ fix · web|
+     ◌ draft|
 |
-|
+   #2 - words - 0s|
+     docs|
+     ⧗ review required|
 ────────────────────────────────────────────────────────|
    [≡ menu]  [↻] |

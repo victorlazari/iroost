@@ -219,6 +219,7 @@ func TestASessionsPullRequestIsTheOneOfItsBranchInItsRepository(t *testing.T) {
 	h, _ := open(t, func(w *fakeWorld) {
 		w.raw["fx"] += rec("lib", "idle", "0", "60", "", "opus", "/r/lib", "task", "feat", "0", "", "")
 	})
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 44})
 	h.click(" lib ", tea.MouseRight)
 	for _, id := range h.choices() {
 		if id == "pr" {
@@ -229,6 +230,7 @@ func TestASessionsPullRequestIsTheOneOfItsBranchInItsRepository(t *testing.T) {
 
 func TestANewSessionFromARowsMenuIsOnThatRowsMachine(t *testing.T) {
 	h, w := open(t, func(w *fakeWorld) { w.names = []string{"fx", "gx"}; w.raw["gx"] = session("other", "idle") })
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 44})
 	h.click("other", tea.MouseRight)
 	h.choose("opus")
 	if h.title() != "new opus on gx › " {

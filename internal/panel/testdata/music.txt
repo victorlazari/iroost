@@ -12,17 +12,17 @@
        |
    ·   sh                                   shell · 5s  |
        no task yet                                     |
-       sh|
 |
+   ↕ pull requests me · gh · 1-2/3 ────────────────────|
+   #9 - a change - 0s                                  █|
+     ⎇ feat · api                                      █|
+     ✓ checks passed                                   █|
+                                                       █|
+   #4 - broken - 0s                                    █|
+     ⎇ fix · web                                       ░|
+     ◌ draft                                           ░|
+   ▼ 1 more pull request · click or ] to scroll down|
 |
-|
-   ↕ pull requests me · gh · 3 ────────────────────────|
-   ✓ #9 a change                                    0s|
-     api · ⎇ feat · checks passed|
-   ◌ #4 broken                                      0s|
-     web · ⎇ fix · draft|
-   ⧗ #2 words                                       0s|
-     docs · review required|
 ────────────────────────────────────────────────────────|
    ♪ Song · Band|
    0:30 ━━━━━━────────────────────────────────── 3:20|

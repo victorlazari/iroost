@@ -17,8 +17,11 @@ fx/calm	 ·   calm                               shell · 2h   ░
 +pr/	
  ↕ pull requests victorlazari · gh · 2-3/4 ──────────
 +pr:up/	 ▲ 1 earlier pull request · click or [ to scroll up
-+pr/https://github.com/o/atlas/pull/1398	 ✓ #1398 chore: bump dependencies               3d ░
-   atlas · ⎇ chore/deps · checks passed · approved  █
-+pr/https://github.com/o/web/pull/7	 ◌ #7 wip                                      50s █
-   web · draft                                      ░
++pr/https://github.com/o/atlas/pull/1398	 #1398 - chore: bump dependencies - 3d               ░
+   ⎇ chore/deps · atlas                              ░
+   ✓ checks passed · approved                        █
++pr/https://github.com/o/web/pull/7	                                                     █
+ #7 - wip - 50s                                      █
+   web                                               █
+   ◌ draft                                           ░
 +pr:dn/	 ▼ 1 more pull request · click or ] to scroll down

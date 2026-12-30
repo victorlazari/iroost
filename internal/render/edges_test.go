@@ -137,14 +137,14 @@ func TestThePullRequestsStepRowsShowOnlyWhereThereIsMore(t *testing.T) {
 func TestAScrolledPullRequestIsPaddedForItsScrollbarWithOrWithoutStatusWords(t *testing.T) {
 	plain, checked := prList(2), prList(2)
 	checked.PRs[0].Checks = "SUCCESS"
-	var widths [2][2]int
+	var widths [2][3]int
 	for i, list := range []*prs.List{plain, checked} {
 		l := Build(Data{Width: 56, PRs: list, Layout: profile.Layout{PRMax: 1}, Now: time.Unix(0, 0)})
 		pr := l.Items[index(l, "+pr/u1")]
-		widths[i] = [2]int{pr.Lines[0].Width(), pr.Lines[1].Width()}
+		widths[i] = [3]int{pr.Lines[0].Width(), pr.Lines[1].Width(), pr.Lines[2].Width()}
 	}
-	// The widths the zsh panel gives a scrolled pull request (testdata/zsh-scrolled.txt): the bar ends both lines.
-	if widths[0] != widths[1] || widths[0] != [2]int{52, 53} {
+	// The bar ends all three lines, in the same column.
+	if widths[0] != widths[1] || widths[0] != [3]int{54, 54, 54} {
 		t.Fatalf("widths without and with status words: %v", widths)
 	}
 }

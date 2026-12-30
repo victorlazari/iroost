@@ -122,6 +122,7 @@ func TestWithSeveralMachinesANewSessionAsksWhichOne(t *testing.T) {
 		w.fail["hx"] = true
 	}
 	h, w := open(t, two)
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 44})
 	h.click("other", tea.MouseLeft)
 	h.key("n")
 	golden(t, "prompt-machine.txt", h)
@@ -140,7 +141,8 @@ func TestWithSeveralMachinesANewSessionAsksWhichOne(t *testing.T) {
 	}
 	// From the pull requests, no row names a machine: the first one is offered first.
 	h, w = open(t, two)
-	h.click("#9 a change", tea.MouseRight)
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 44})
+	h.click("#9 - a change", tea.MouseRight)
 	h.choose("session")
 	if h.title() != "new opus on › " || strings.Join(h.choices(), " ") != "fx gx" {
 		t.Fatalf("%q %v", h.title(), h.choices())

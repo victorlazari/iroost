@@ -170,7 +170,7 @@ func TestPrintIsTheListForATerminal(t *testing.T) {
 
 func TestPrintCanKeepToThePullRequests(t *testing.T) {
 	out := ansi.Strip(Build(fixture()).Print(true))
-	if !strings.HasPrefix(out, " ↕ pull requests victorlazari · gh · 4 ") || strings.Count(out, "\n") != 9 || strings.Contains(out, "sessions") {
+	if !strings.HasPrefix(out, " ↕ pull requests victorlazari · gh · 4 ") || strings.Count(out, "\n") != 17 || strings.Contains(out, "sessions") {
 		t.Fatalf("%q", out)
 	}
 	d := fixture()

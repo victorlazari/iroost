@@ -25,16 +25,16 @@
 |
 |
    ↕ pull requests victorlazari · gh · 4 ──────────────|
-   ⧗ #906 fix(auth): refresh expired tokens silent… 2h|
-     billing-portal · ⎇ fix/token-refresh · review req…|
-   ✓ #1398 chore: bump dependencies                 3d|
-     atlas · ⎇ chore/deps · checks passed · approved|
-   ◌ #7 wip                                        50s|
-     web · draft|
-   ✗ #12 broken                                    11m|
-     api · ⎇ fix/x · checks failed|
+   #906 - fix(auth): refresh expired tokens silently|
+     before they expire - 2h|
+     ⎇ fix/token-refresh · billing-portal|
+     ⧗ review required|
 |
+   #1398 - chore: bump dependencies - 3d|
+     ⎇ chore/deps · atlas|
+     ✓ checks passed · approved|
 |
-|
+   #7 - wip - 50s|
+     web|
 ────────────────────────────────────────────────────────|
    [≡ menu]  [↻] |

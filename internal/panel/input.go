@@ -18,6 +18,7 @@ type inputState struct {
 	pickSeq   int    // the latest highlight move: older waits are void
 	wheel     int    // lines the wheel asked for since the last redraw
 	wheelSet  bool   // a redraw is armed
+	prWheel   int    // of them, the lines asked for over the pull requests' own scrollbar
 	polls     int
 	animating bool
 	clickKey  string
@@ -279,13 +280,18 @@ func (m *Model) tap(i int, key string) tea.Cmd {
 }
 
 // wheel adds a wheel event to the lines asked for. A flick sends dozens of events at once: they are summed, and
-// one redraw moves the list. The highlight, and so the viewer, stays where it is.
-func (m *Model) wheel(button tea.MouseButton) tea.Cmd {
+// one redraw moves the list. Over the pull requests, when they have a scrollbar, it moves them and nothing else.
+// The highlight, and so the viewer, stays where it is.
+func (m *Model) wheel(y int, button tea.MouseButton) tea.Cmd {
+	lines := &m.input.wheel
+	if m.list.PRWindowed && m.frame().OverPRs(y) {
+		lines = &m.input.prWheel
+	}
 	switch button {
 	case tea.MouseWheelUp:
-		m.input.wheel -= m.opts.WheelLines
+		*lines -= m.opts.WheelLines
 	case tea.MouseWheelDown:
-		m.input.wheel += m.opts.WheelLines
+		*lines += m.opts.WheelLines
 	default:
 		return nil
 	}
@@ -296,7 +302,18 @@ func (m *Model) wheel(button tea.MouseButton) tea.Cmd {
 	return m.opts.After(wheelAfter, wheelMsg{})
 }
 
-func (m *Model) flushWheel() {
+func (m *Model) flushWheel() tea.Cmd {
 	m.offset = min(max(m.offset+m.input.wheel, 0), m.list.MaxOffset(m.room()))
-	m.input.wheel, m.input.wheelSet = 0, false
+	prs := m.input.prWheel
+	m.input.wheel, m.input.prWheel, m.input.wheelSet = 0, 0, false
+	if prs == 0 {
+		return nil
+	}
+	// A pull request takes four lines; one notch still moves by one.
+	step := prs / 4
+	if step == 0 {
+		step = max(min(prs, 1), -1)
+	}
+	m.prScroll += step
+	return m.rebuild()
 }

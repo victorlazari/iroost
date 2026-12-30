@@ -58,10 +58,11 @@ func (l Line) Width() int { return ansi.StringWidth(l.Text()) }
 // Item is one row of the list that can hold the highlight: a profile's heading, a session's card, the pull
 // requests' heading, a pull request, or a row that scrolls a section.
 type Item struct {
-	Key   string // PROFILE/, PROFILE/SESSION, +pr/, +pr/URL, +pr:up/, +pr:dn/, +sess:up/, +sess:dn/
-	Gap   int    // blank lines above it
-	Lines []Line
-	Art   []string // a session's Pokémon: one string of ArtWidth cells for each line, drawn before it as it is
+	Key     string // PROFILE/, PROFILE/SESSION, +pr/, +pr/URL, +pr:up/, +pr:dn/, +sess:up/, +sess:dn/
+	Gap     int    // lines above it
+	GapLine Line   // what each of them shows: nil is blank, else a scrollbar passing by
+	Lines   []Line
+	Art     []string // a session's Pokémon: one string of ArtWidth cells for each line, drawn before it as it is
 }
 
 // ArtGutter is the columns before a card's art: the pointer and a blank cell.
@@ -102,11 +103,16 @@ type List struct {
 	Items      []Item
 	SessScroll int // the scroll positions, kept inside their ranges
 	PRScroll   int
+	// When not all fits, the pull requests stay at the bottom: the items from Pin on take PinHeight lines that the
+	// sidebar's offset does not move. PinHeight 0: nothing is pinned.
+	Pin, PinHeight int
+	PRWindowed     bool // some pull requests are scrolled out: the section has its scrollbar
 }
 
 // Data is everything the list is made from.
 type Data struct {
 	Width      int // the panel's columns
+	Height     int // the lines the list is shown in; 0: no limit (printed, not drawn)
 	Rows       []collect.Rows
 	NoProfiles bool
 	Layout     profile.Layout
@@ -155,8 +161,8 @@ func Ago(secs int) string {
 // bar is a section's scrollbar: which of its lines the thumb covers.
 type bar struct{ top, height int }
 
-func newBar(visible, total, scroll, linesEach int) bar {
-	lines := visible * linesEach
+// newBar is the scrollbar of a window of visible out of total, drawn over lines screen lines.
+func newBar(visible, total, scroll, lines int) bar {
 	h := (visible*lines + total/2) / total
 	h = min(max(h, 2), lines-1)
 	maxOff := total - visible
@@ -199,8 +205,52 @@ func Build(d Data) List {
 	if d.Web {
 		l.Summary += " · ⇄ web"
 	}
-	buildPRs(&l, d, w)
+	sessions, at := l.Height(), len(l.Items)
+	buildPRs(&l, d, w, 0)
+	if d.Height > 0 && l.Height() > d.Height && len(l.Items) > at {
+		l.pin(d, w, at, sessions)
+	}
 	return l
+}
+
+// minAboveThePin is the fewest lines the sessions keep above the pinned pull requests.
+const minAboveThePin = 4
+
+// pin rebuilds the pull requests' section, from item at on, to stay at the bottom of the list: it takes what the
+// sessions leave, or half the list when they leave less, and shows as many pull requests as that holds (at least
+// one, at most the layout's cap). A list too short for that scrolls as a whole.
+func (l *List) pin(d Data, w, at, sessions int) {
+	gap := min(d.Layout.PRGap, 1)
+	height, budget := gap+1, 0
+	if d.Layout.PRMax > 0 {
+		room := max(d.Height-sessions, d.Height/2)
+		all, _ := spread(prBlocks(d, w, false))
+		if len(d.PRs.PRs) <= d.Layout.PRMax && height+all <= room {
+			budget = all
+			height += all
+		} else {
+			// Windowed, the heading and both step rows are taken too; the tallest pull request always fits.
+			_, tallest := spread(prBlocks(d, w-2, true))
+			budget = max(room-height-2, tallest)
+			height += budget + 2
+		}
+	}
+	if d.Height-height < min(sessions, minAboveThePin) {
+		return
+	}
+	d.Layout.PRGap = gap
+	l.Items = l.Items[:at]
+	buildPRs(l, d, w, budget)
+	l.Pin, l.PinHeight = at, height
+}
+
+// spread is the lines the blocks take with a blank one between them, and the tallest block's.
+func spread(blocks [][]Line) (all, tallest int) {
+	for i, b := range blocks {
+		all += len(b) + min(i, 1)
+		tallest = max(tallest, len(b))
+	}
+	return all, tallest
 }
 
 const minSpriteCard = 36
@@ -242,7 +292,7 @@ func (b *sessions) all(l *List) {
 func (b *sessions) window(l *List, total, visible int) {
 	d := b.d
 	l.SessScroll = clamp(d.SessScroll, 0, total-visible)
-	sb := newBar(visible, total, l.SessScroll, 3)
+	sb := newBar(visible, total, l.SessScroll, visible*3)
 	if l.SessScroll > 0 {
 		l.Items = append(l.Items, stepRow("+sess:up/", "▲", l.SessScroll, "earlier session", "click or [ to scroll up"))
 	}
@@ -439,15 +489,28 @@ func place(s collect.Session) string {
 
 var toneStyle = map[prs.Tone]Style{prs.Dim: Dim, prs.Good: Green, prs.Pending: Yellow, prs.Bad: Red}
 
-// buildPRs adds the pull requests' section after the sessions.
-func buildPRs(l *List, d Data, w int) {
+// buildPRs adds the pull requests' section after the sessions. budget is the lines the pull requests and the blank
+// ones between them may take; 0: no limit but the layout's cap.
+func buildPRs(l *List, d Data, w, budget int) {
 	if d.PRs == nil || len(d.PRs.PRs) == 0 {
 		return
 	}
 	all := d.PRs.PRs
 	total := len(all)
-	visible := prsVisible(total, d.Layout.PRMax)
-	l.PRScroll = clamp(d.PRScroll, 0, total-visible)
+	blocks, windowed := prBlocks(d, w, false), false
+	height, _ := spread(blocks)
+	if d.Layout.PRMax > 0 && (total > d.Layout.PRMax || (budget > 0 && height > budget)) {
+		blocks, windowed = prBlocks(d, w-2, true), true
+	}
+	visible, maxScroll := 0, 0
+	if d.Layout.PRMax > 0 {
+		for maxScroll+fitting(blocks[maxScroll:], d.Layout.PRMax, budget) < total {
+			maxScroll++
+		}
+		l.PRScroll = clamp(d.PRScroll, 0, maxScroll)
+		visible = fitting(blocks[l.PRScroll:], d.Layout.PRMax, budget)
+	}
+	l.PRWindowed = windowed
 	who := fmt.Sprintf("%s · %s · %s ", d.PRs.Login, d.PRs.Source, prCount(total, visible, l.PRScroll))
 	rule := strings.Repeat("─", max(w-ansi.StringWidth(" ↕ pull requests "+who)-1, 0))
 	l.Items = append(l.Items, Item{Key: "+pr/", Gap: d.Layout.PRGap, Lines: []Line{{{" ", Plain}, {"↕", Cyan}, {" ", Plain},
@@ -455,34 +518,58 @@ func buildPRs(l *List, d Data, w int) {
 	if visible == 0 {
 		return
 	}
-	if total == visible {
-		for _, p := range all {
-			l.Items = append(l.Items, Item{Key: "+pr/" + p.URL, Lines: prLines(p, d.Now, w, false)})
+	if !windowed {
+		for i, p := range all {
+			l.Items = append(l.Items, Item{Key: "+pr/" + p.URL, Gap: min(i, 1), Lines: blocks[i]})
 		}
 		return
 	}
-	// More than fit: a scrollbar beside them, and a row to click above and below.
-	sb := newBar(visible, total, l.PRScroll, 2)
+	// More than fit: a scrollbar beside them, the blank lines included, and a row to click above and below.
+	shown := blocks[l.PRScroll : l.PRScroll+visible]
+	lines, _ := spread(shown)
+	sb := newBar(visible, maxScroll+visible, l.PRScroll, lines)
 	if l.PRScroll > 0 {
 		l.Items = append(l.Items, stepRow("+pr:up/", "▲", l.PRScroll, "earlier pull request", "click or [ to scroll up"))
 	}
-	for i, p := range all[l.PRScroll : l.PRScroll+visible] {
-		lines := prLines(p, d.Now, w-2, true)
-		lines[0] = append(lines[0], Span{" ", Plain}, sb.at(i*2))
-		lines[1] = append(lines[1], Span{" ", Plain}, sb.at(i*2+1))
-		l.Items = append(l.Items, Item{Key: "+pr/" + p.URL, Lines: lines})
+	line := 0
+	for i, block := range shown {
+		it := Item{Key: "+pr/" + all[l.PRScroll+i].URL, Lines: block}
+		if i > 0 {
+			it.Gap = 1
+			it.GapLine = Line{{strings.Repeat(" ", w-1), Plain}, sb.at(line)}
+			line++
+		}
+		for j := range block {
+			block[j] = append(block[j], Span{" ", Plain}, sb.at(line))
+			line++
+		}
+		l.Items = append(l.Items, it)
 	}
 	if rest := total - l.PRScroll - visible; rest > 0 {
 		l.Items = append(l.Items, stepRow("+pr:dn/", "▼", rest, "more pull request", "click or ] to scroll down"))
 	}
 }
 
-// prsVisible is how many pull requests show: all of them up to the layout's cap; a cap of 0 collapses the section.
-func prsVisible(total, cap int) int {
-	if cap == 0 {
-		return 0
+// prBlocks is every pull request's lines.
+func prBlocks(d Data, w int, padded bool) [][]Line {
+	blocks := make([][]Line, len(d.PRs.PRs))
+	for i, p := range d.PRs.PRs {
+		blocks[i] = prLines(p, d.Now, w, padded)
 	}
-	return min(total, cap)
+	return blocks
+}
+
+// fitting is how many of the blocks, from the first, a window holds: at least one, at most cap, and no more lines
+// than budget (0: no limit).
+func fitting(blocks [][]Line, cap, budget int) int {
+	n := 1
+	for n < min(len(blocks), cap) {
+		if lines, _ := spread(blocks[:n+1]); budget > 0 && lines > budget {
+			break
+		}
+		n++
+	}
+	return n
 }
 
 // prCount is the heading's count: 7, "7 · collapsed", or the window shown, 2-4/7.
@@ -496,35 +583,74 @@ func prCount(total, visible, scroll int) string {
 	return fmt.Sprintf("%d", total)
 }
 
-// prLines is a pull request's two lines: its mark, number, title and age; its repository, branch and status.
+// prRowWidth is the most a title's row takes, its indent included: a narrower panel wraps sooner.
+const prRowWidth = 70
+
+// wrap breaks text into rows of at most w cells, between words; a word longer than a row is cut across rows.
+func wrap(words []string, w int) []string {
+	var rows []string
+	row := ""
+	for _, word := range words {
+		if row != "" && ansi.StringWidth(row+" "+word) <= w {
+			row += " " + word
+			continue
+		}
+		if row != "" {
+			rows = append(rows, row)
+		}
+		for ansi.StringWidth(word) > w {
+			head := ansi.Truncate(word, w, "")
+			if head == "" { // a character wider than the row
+				break
+			}
+			rows, word = append(rows, head), word[len(head):]
+		}
+		row = word
+	}
+	return append(rows, row)
+}
+
+// prLines is a pull request's lines: its number, title and age, wrapped; its branch and repository; its status.
+// padded keeps them all the same width, for a scrollbar beside them.
 func prLines(p prs.PR, now time.Time, w int, padded bool) []Line {
 	st := p.Status()
-	color := toneStyle[st.Tone]
-	age := Ago(int(p.Age(now) / time.Second))
-	titleW := w - 6 - ansi.StringWidth(age)
-	l1 := Line{{" ", Plain}, {st.Glyph, color}, {" ", Plain}, {fit("#"+p.Number+" "+p.Title, titleW), White}, {" ", Plain}, {age, Dim}}
-
-	pre := p.RepoName()
+	words := st.Words
+	if words == "" {
+		words = "open"
+	}
+	where := p.RepoName()
 	if p.Branch != "" {
-		pre += " · ⎇ " + p.Branch
+		where = "⎇ " + p.Branch + " · " + where
 	}
-	if st.Words != "" {
-		pre += " · "
-	}
-	text := cut(pre+st.Words, w-4)
-	l2 := Line{{"   ", Plain}}
-	if rest, ok := strings.CutPrefix(text, pre); ok && rest != "" {
+	size := func(s string, w int) string {
 		if padded {
-			rest = fit(rest, w-4-ansi.StringWidth(pre))
+			return fit(s, w)
 		}
-		l2 = append(l2, Span{pre, Dim}, Span{rest, color})
-	} else {
-		if padded {
-			text = fit(text, w-4)
-		}
-		l2 = append(l2, Span{text, Dim})
+		return cut(s, w)
 	}
-	return []Line{l1, l2}
+	// The age never breaks away from its dash.
+	age := "- " + Ago(int(p.Age(now)/time.Second))
+	title := append(append([]string{"#" + p.Number, "-"}, strings.Fields(p.Title)...), age)
+	var out []Line
+	// The first row is indented by one, the rest by three.
+	rows := wrap(title, min(w, prRowWidth)-3)
+	for i, row := range rows {
+		indent := " "
+		if i > 0 {
+			indent = "   "
+		}
+		l := Line{{indent, Plain}, {row, White}}
+		if i == len(rows)-1 && strings.HasSuffix(row, age) {
+			l = Line{{indent, Plain}, {strings.TrimSuffix(row, age), White}, {age, Dim}}
+		}
+		if padded {
+			l = append(l, Span{strings.Repeat(" ", max(w-l.Width(), 0)), Plain})
+		}
+		out = append(out, l)
+	}
+	return append(out,
+		Line{{"   ", Plain}, {size(where, w-3), Dim}},
+		Line{{"   ", Plain}, {size(st.Glyph+" "+words, w-3), toneStyle[st.Tone]}})
 }
 
 // Plain is the list as text, in the shape the zsh tool hands its rows to fzf (KEY, a tab, the lines): the first
@@ -533,7 +659,10 @@ func (l List) Plain() string {
 	var b strings.Builder
 	b.WriteString("\t" + l.Summary + "\n")
 	for _, it := range l.Items {
-		b.WriteString(it.Key + "\t" + strings.Repeat("\n", it.Gap))
+		b.WriteString(it.Key + "\t")
+		for range it.Gap {
+			b.WriteString(it.GapLine.Text() + "\n")
+		}
 		for _, ln := range it.Lines {
 			b.WriteString(ln.Text() + "\n")
 		}
@@ -554,7 +683,9 @@ func (l List) Print(prsOnly bool) string {
 			continue
 		}
 		if !prsOnly || !first {
-			b.WriteString(strings.Repeat("\n", it.Gap))
+			for range it.Gap {
+				b.WriteString(spans(theme.Terminal, it.GapLine, "") + "\n")
+			}
 		}
 		first = false
 		for _, ln := range it.Lines {

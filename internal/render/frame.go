@@ -28,7 +28,12 @@ type Frame struct {
 	rows   []int // for each screen line, the item drawn there, or -1
 	music  block // the music's block, and
 	musicY int   // the screen line it starts on
+	prTop  int   // the screen line the pull requests start on; 0: none shows
+	prEnd  int   // and the line after the list
 }
+
+// OverPRs says whether screen line y is in the pull requests' part of the list.
+func (f Frame) OverPRs(y int) bool { return f.prTop > 0 && y >= f.prTop && y < f.prEnd }
 
 // FooterPart is what a click on the footer hits.
 type FooterPart int
@@ -76,8 +81,33 @@ func Fit(offset, top, bottom, height int) int {
 	return min(offset, top)               // and never past the first
 }
 
-// MaxOffset is the offset that shows the list's last screenful.
-func (l List) MaxOffset(height int) int { return max(l.Height()-ListHeight(height), 0) }
+// scrolling is the items the sidebar's offset moves, and the lines they have in a list of height lines.
+func (l List) scrolling(height int) (List, int) {
+	if l.PinHeight == 0 || height <= l.PinHeight {
+		return l, height
+	}
+	return List{Items: l.Items[:l.Pin]}, height - l.PinHeight
+}
+
+// MaxOffset is the offset that shows the last screenful of what scrolls.
+func (l List) MaxOffset(height int) int {
+	s, h := l.scrolling(ListHeight(height))
+	return max(s.Height()-h, 0)
+}
+
+// Reveal returns the offset, nearest to offset, at which item i shows in a window of height lines. A pinned item
+// always shows; the first item brings the lines above it.
+func (l List) Reveal(offset, i, height int) int {
+	if l.PinHeight > 0 && i >= l.Pin {
+		return offset
+	}
+	top, bottom := l.Span(i)
+	if i == 0 {
+		top = 0
+	}
+	_, h := l.scrolling(ListHeight(height))
+	return min(max(Fit(offset, top, bottom, h), 0), l.MaxOffset(height))
+}
 
 type sgr string
 
@@ -196,9 +226,16 @@ func (l List) Frame(v View) Frame {
 	room := v.Height - MusicLines(v.Width, v.Music)
 	height := ListHeight(room)
 	f.Offset = min(max(v.Offset, 0), l.MaxOffset(room))
-	l.window(f.Offset, height, func(item, i int, ln Line) {
-		if ln == nil {
-			add("", item) // an item's gap: never highlighted
+	draw := func(item, i int, ln Line) {
+		if f.prTop == 0 && strings.HasPrefix(l.Items[item].Key, "+pr") {
+			f.prTop = len(f.Lines)
+		}
+		if i < 0 { // an item's gap: never highlighted
+			if ln != nil {
+				add(clip("  "+spans(t, ln, ""), v.Width), item)
+			} else {
+				add("", item)
+			}
 			return
 		}
 		art := ""
@@ -206,10 +243,20 @@ func (l List) Frame(v View) Frame {
 			art = l.Items[item].Art[i]
 		}
 		add(row(t, ln, art, v.Width, item == v.Selected), item)
-	})
-	for len(f.Lines) < min(headerLines+height, v.Height) {
-		add("", -1)
 	}
+	pad := func(n int) {
+		for len(f.Lines) < min(headerLines+n, v.Height) {
+			add("", -1)
+		}
+	}
+	scrolled, h := l.scrolling(height)
+	scrolled.window(f.Offset, h, draw)
+	pad(h)
+	if h < height { // the pinned pull requests, under what scrolls
+		l.window(List{Items: l.Items[:l.Pin]}.Height(), height-h, draw)
+		pad(height)
+	}
+	f.prEnd = headerLines + height
 	add(rule(t, v.Width, ""), -1)
 	if v.Music != nil {
 		f.music, f.musicY = v.Music.layout(t, v.Width), len(f.Lines)
@@ -222,11 +269,12 @@ func (l List) Frame(v View) Frame {
 }
 
 // window calls emit for each of the list's lines from offset on, height of them at most, with the item it belongs
-// to and which of the item's lines it is. A blank line above an item (its gap) is a nil line of that item.
+// to and which of the item's lines it is. A line above an item (its gap) has a negative number and is the item's
+// GapLine.
 func (l List) window(offset, height int, emit func(item, i int, ln Line)) {
 	n := 0
 	for i, it := range l.Items {
-		lines := slices.Concat(make([]Line, it.Gap), it.Lines)
+		lines := slices.Concat(slices.Repeat([]Line{it.GapLine}, it.Gap), it.Lines)
 		for j, ln := range lines {
 			if n >= offset && n < offset+height {
 				emit(i, j-it.Gap, ln)
