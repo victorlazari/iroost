@@ -25,16 +25,16 @@
 
 
    [36m↕[m [1mpull requests[m [90mvictorlazari · gh · 4 ──────────────[m
-   [33m⧗[m [37m#906 fix(auth): refresh expired tokens silent…[m [90m2h[m
-     [90mbilling-portal · ⎇ fix/token-refresh · [m[33mreview req…[m
-   [32m✓[m [37m#1398 chore: bump dependencies                [m [90m3d[m
-     [90matlas · ⎇ chore/deps · [m[32mchecks passed · approved[m
-   [90m◌[m [37m#7 wip                                       [m [90m50s[m
-     [90mweb · [m[90mdraft[m
-   [31m✗[m [37m#12 broken                                   [m [90m11m[m
-     [90mapi · ⎇ fix/x · [m[31mchecks failed[m
+   [37m#906 - fix(auth): refresh expired tokens silently[m
+     [37mbefore they expire [m[90m- 2h[m
+     [90m⎇ fix/token-refresh · billing-portal[m
+     [33m⧗ review required[m
 
+   [37m#1398 - chore: bump dependencies [m[90m- 3d[m
+     [90m⎇ chore/deps · atlas[m
+     [32m✓ checks passed · approved[m
 
-
+   [37m#7 - wip [m[90m- 50s[m
+     [90mweb[m
 [90m────────────────────────────────────────────────────────[m
   [33m [≡ menu]  [↻] [m

@@ -227,8 +227,11 @@ func (m *Model) askMusic() tea.Cmd {
 // playing takes in what Spotify plays. The block's lines are the list's when it goes, so the highlight is kept in
 // sight either way.
 func (m *Model) playing(mu *render.Music) tea.Cmd {
+	room := m.room()
 	m.music = mu
-	m.offset = min(m.offset, m.list.MaxOffset(m.room()))
+	if m.room() != room {
+		return m.rebuild() // the pinned pull requests are sized to the list's lines
+	}
 	return nil
 }
 

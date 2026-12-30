@@ -24,11 +24,19 @@ srv/garden	 ·   garden                                                     sonn
 
 
  ↕ pull requests victorlazari · gh · 4 ──────────────────────────────────────
-+pr/https://github.com/o/billing-portal/pull/906	 ⧗ #906 fix(auth): refresh expired tokens silently before they expire     2h
-   billing-portal · ⎇ fix/token-refresh · review required
-+pr/https://github.com/o/atlas/pull/1398	 ✓ #1398 chore: bump dependencies                                         3d
-   atlas · ⎇ chore/deps · checks passed · approved
-+pr/https://github.com/o/web/pull/7	 ◌ #7 wip                                                                50s
-   web · draft
-+pr/https://github.com/o/api/pull/12	 ✗ #12 broken                                                            11m
-   api · ⎇ fix/x · checks failed
++pr/https://github.com/o/billing-portal/pull/906	 #906 - fix(auth): refresh expired tokens silently before they
+   expire - 2h
+   ⎇ fix/token-refresh · billing-portal
+   ⧗ review required
++pr/https://github.com/o/atlas/pull/1398	
+ #1398 - chore: bump dependencies - 3d
+   ⎇ chore/deps · atlas
+   ✓ checks passed · approved
++pr/https://github.com/o/web/pull/7	
+ #7 - wip - 50s
+   web
+   ◌ draft
++pr/https://github.com/o/api/pull/12	
+ #12 - broken - 11m
+   ⎇ fix/x · api
+   ✗ checks failed

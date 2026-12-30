@@ -152,11 +152,11 @@ func (m *Model) person(msg tea.Msg) tea.Cmd {
 			m.overlayWheel(msg.Button)
 			return nil
 		}
-		return m.wheel(msg.Button)
+		return m.wheel(msg.Y, msg.Button)
 	case tea.BackgroundColorMsg:
 		m.background(msg.Color)
 	case wheelMsg:
-		m.flushWheel()
+		return m.flushWheel()
 	case pickMsg:
 		return m.picked(msg)
 	}
@@ -237,7 +237,7 @@ func (m *Model) rebuild() tea.Cmd {
 	if !m.opts.PRs {
 		list = nil
 	}
-	m.list = render.Build(render.Data{Width: m.width, Rows: rows, NoProfiles: m.loaded && len(m.names) == 0, Layout: m.layout,
+	m.list = render.Build(render.Data{Width: m.width, Height: render.ListHeight(m.room()), Rows: rows, NoProfiles: m.loaded && len(m.names) == 0, Layout: m.layout,
 		PRs: list, Unread: m.unread, Tick: tick, Now: m.world.Now(), Web: m.web, SessScroll: m.sessScroll, PRScroll: m.prScroll,
 		Pets: m.petsData(rows)})
 	m.sessScroll, m.prScroll = m.list.SessScroll, m.list.PRScroll
@@ -277,12 +277,7 @@ func (m *Model) highlight() {
 
 // reveal scrolls the list until the highlighted row shows.
 func (m *Model) reveal() {
-	top, bottom := m.list.Span(m.selIdx)
-	if m.selIdx == 0 {
-		top = 0
-	}
-	m.offset = render.Fit(m.offset, top, bottom, render.ListHeight(m.room()))
-	m.offset = min(max(m.offset, 0), m.list.MaxOffset(m.room()))
+	m.offset = m.list.Reveal(m.offset, m.selIdx, m.room())
 }
 
 // firstPick shows a session in the viewer once the first rows are in: the one a reconnecting browser showed, else

@@ -193,8 +193,8 @@ func TestTheListBehindAMenuKeepsRefreshingAndAResizeKeepsTheMenu(t *testing.T) {
 	for i := 0; i < refreshEvery; i++ {
 		h.fire(tickMsg{})
 	}
-	h.send(tea.WindowSizeMsg{Width: 60, Height: 20})
-	if h.title() != "api" || len(h.lines()) != 20 {
+	h.send(tea.WindowSizeMsg{Width: 60, Height: 40})
+	if h.title() != "api" || len(h.lines()) != 40 {
 		t.Fatalf("menu %q, %d lines", h.title(), len(h.lines()))
 	}
 	h.key("esc")
@@ -466,6 +466,7 @@ func TestAnotherSessionInTheSameFolder(t *testing.T) {
 
 func TestAProfilesMenu(t *testing.T) {
 	h, w := open(t, func(w *fakeWorld) { w.names = []string{"fx", "gx"}; w.raw["gx"] = session("other", "idle") })
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 44})
 	menu := func() {
 		t.Helper()
 		h.key("esc")
@@ -548,6 +549,7 @@ func TestRemovingTheOnlyProfileLeavesTheViewerOnNothing(t *testing.T) {
 func TestRemovingAProfileTheViewerIsNotOnLeavesTheViewerAlone(t *testing.T) {
 	h, w := open(t, func(w *fakeWorld) { w.names = []string{"fx", "gx"}; w.raw["gx"] = session("other", "idle") })
 	n := len(w.selects)
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 44})
 	h.click("gx local", tea.MouseRight)
 	h.choose("remove")
 	h.key("y")
@@ -559,31 +561,32 @@ func TestRemovingAProfileTheViewerIsNotOnLeavesTheViewerAlone(t *testing.T) {
 func prMenu(t *testing.T, row string, opt func(*fakeWorld)) (*harness, *fakeWorld) {
 	t.Helper()
 	h, w := open(t, opt)
+	h.send(tea.WindowSizeMsg{Width: 56, Height: 44}) // room for every pull request
 	h.click(row, tea.MouseRight)
 	return h, w
 }
 
 func TestAPullRequestsMenuListsWhatItsStateAllows(t *testing.T) {
-	h, _ := prMenu(t, "#9 a change", nil)
+	h, _ := prMenu(t, "#9 - a change", nil)
 	golden(t, "menu-pr.txt", h)
 	if got := strings.Join(h.choices(), " "); got != "open checks files copy copybranch session review merge close cancel" {
 		t.Fatalf("green and ready: %s", got)
 	}
-	h, _ = prMenu(t, "#4 broken", nil)
+	h, _ = prMenu(t, "#4 - broken", nil)
 	if got := strings.Join(h.choices(), " "); got != "open checks files copy copybranch session review fix rerun ready close cancel" {
 		t.Fatalf("a failing draft: %s", got)
 	}
-	h, _ = prMenu(t, "#2 words", nil)
+	h, _ = prMenu(t, "#2 - words", nil)
 	if got := strings.Join(h.choices(), " "); got != "open checks files copy session review close cancel" {
 		t.Fatalf("waiting for a review, no branch: %s", got)
 	}
 	for review, merge := range map[string]bool{"CHANGES_REQUESTED": false, "APPROVED": true} {
-		h, _ = prMenu(t, "#9 a change", func(w *fakeWorld) { w.prs.PRs[0].Review = review })
+		h, _ = prMenu(t, "#9 - a change", func(w *fakeWorld) { w.prs.PRs[0].Review = review })
 		if strings.Contains(strings.Join(h.choices(), " "), "merge") != merge {
 			t.Errorf("%s: %v", review, h.choices())
 		}
 	}
-	h, _ = prMenu(t, "#4 broken", func(w *fakeWorld) { w.prs.PRs[1].Checks = "ERROR" })
+	h, _ = prMenu(t, "#4 - broken", func(w *fakeWorld) { w.prs.PRs[1].Checks = "ERROR" })
 	if !strings.Contains(strings.Join(h.choices(), " "), "fix rerun") {
 		t.Fatalf("%v", h.choices())
 	}
@@ -592,30 +595,30 @@ func TestAPullRequestsMenuListsWhatItsStateAllows(t *testing.T) {
 func TestAPullRequestsMenuActs(t *testing.T) {
 	for act, want := range map[string]string{"open": "https://github.com/o/api/pull/9", "checks": "https://github.com/o/api/pull/9/checks",
 		"files": "https://github.com/o/api/pull/9/files"} {
-		h, w := prMenu(t, "#9 a change", nil)
+		h, w := prMenu(t, "#9 - a change", nil)
 		h.choose(act)
 		if strings.Join(w.browsed, ",") != want {
 			t.Errorf("%s opened %v", act, w.browsed)
 		}
 	}
 	for act, want := range map[string]string{"copy": "https://github.com/o/api/pull/9", "copybranch": "feat"} {
-		h, w := prMenu(t, "#9 a change", nil)
+		h, w := prMenu(t, "#9 - a change", nil)
 		h.choose(act)
 		if strings.Join(w.copied, ",") != want {
 			t.Errorf("%s copied %v", act, w.copied)
 		}
 	}
-	h, w := prMenu(t, "#9 a change", nil)
+	h, w := prMenu(t, "#9 - a change", nil)
 	h.choose("session")
 	if len(w.starts) != 1 || w.starts[0].Name != "api" || w.starts[0].Model != "opus" || w.starts[0].Prompt != "" {
 		t.Fatalf("%+v", w.starts)
 	}
-	h, w = prMenu(t, "#9 a change", nil)
+	h, w = prMenu(t, "#9 - a change", nil)
 	h.choose("review")
 	if len(w.starts) != 1 || w.starts[0].Name != "api-pr9" || !strings.HasPrefix(w.starts[0].Prompt, "Review pull request #9 of o/api (https://github.com/o/api/pull/9). If this folder is not a clone of o/api, clone it first. Check it out with gh pr checkout 9,") {
 		t.Fatalf("%+v", w.starts)
 	}
-	h, w = prMenu(t, "#4 broken", nil)
+	h, w = prMenu(t, "#4 - broken", nil)
 	h.choose("fix")
 	if len(w.starts) != 1 || w.starts[0].Name != "web-pr4" || !strings.Contains(w.starts[0].Prompt, "are failing.") || !strings.Contains(w.starts[0].Prompt, "gh pr checks 4, fix it and push.") {
 		t.Fatalf("%+v", w.starts)
@@ -623,7 +626,7 @@ func TestAPullRequestsMenuActs(t *testing.T) {
 }
 
 func TestChangesOnGitHubShowGhsAnswerAndAskForTheListAgain(t *testing.T) {
-	h, w := prMenu(t, "#4 broken", func(w *fakeWorld) { w.outputOut = "77\n" })
+	h, w := prMenu(t, "#4 - broken", func(w *fakeWorld) { w.outputOut = "77\n" })
 	asks := len(w.prAsks)
 	h.choose("rerun")
 	if strings.Join(w.outputs, "|") != "gh run list --repo o/web --branch fix --status failure -L 1 --json databaseId -q .[0].databaseId|gh run rerun 77 --failed --repo o/web" {
@@ -635,14 +638,14 @@ func TestChangesOnGitHubShowGhsAnswerAndAskForTheListAgain(t *testing.T) {
 	if len(w.prAsks) != asks+1 || !w.prAsks[asks] {
 		t.Fatal("the pull requests are asked for again, now")
 	}
-	h, w = prMenu(t, "#4 broken", nil)
+	h, w = prMenu(t, "#4 - broken", nil)
 	h.choose("ready")
 	if strings.Join(w.outputs, "|") != "gh pr ready 4 --repo o/web" {
 		t.Fatalf("%v", w.outputs)
 	}
 	for act, c := range map[string][2]string{"merge": {"Merge #9 of o/api (squash)? [y/N]", "gh pr merge 9 --repo o/api --squash"},
 		"close": {"Close #9 of o/api without merging? [y/N]", "gh pr close 9 --repo o/api"}} {
-		h, w = prMenu(t, "#9 a change", nil)
+		h, w = prMenu(t, "#9 - a change", nil)
 		h.choose(act)
 		if h.title() != c[0] {
 			t.Errorf("%s asks %q", act, h.title())
@@ -651,7 +654,7 @@ func TestChangesOnGitHubShowGhsAnswerAndAskForTheListAgain(t *testing.T) {
 		if len(w.outputs) != 0 {
 			t.Errorf("%s: anything but y changes nothing", act)
 		}
-		h.click("#9 a change", tea.MouseRight)
+		h.click("#9 - a change", tea.MouseRight)
 		h.choose(act)
 		h.key("y")
 		if strings.Join(w.outputs, "|") != c[1] {

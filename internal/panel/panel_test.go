@@ -418,7 +418,7 @@ func TestPullRequestsShowUnderTheSessionsAndEnterOpensOne(t *testing.T) {
 	three(w)
 	w.prs = &prs.List{Login: "me", Source: "gh", PRs: []prs.PR{{Repo: "o/api", Number: "9", Title: "a change", URL: "https://github.com/o/api/pull/9", Checks: "SUCCESS"}}}
 	h := start(t, w, nil)
-	if !strings.Contains(h.screen(), "pull requests me · gh · 1") || !strings.Contains(h.screen(), "#9 a change") {
+	if !strings.Contains(h.screen(), "pull requests me · gh · 1") || !strings.Contains(h.screen(), "#9 - a change") {
 		t.Fatalf("%s", h.screen())
 	}
 	h.key("alt+p")
