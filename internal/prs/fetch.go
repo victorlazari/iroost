@@ -15,10 +15,13 @@ import (
 	"time"
 )
 
-const ghQuery = `{ viewer { login }
-      search(query: "is:pr is:open author:@me sort:updated-desc", type: ISSUE, first: 20) { nodes { ... on PullRequest {
-        number title url isDraft updatedAt headRefName reviewDecision repository { nameWithOwner }
-        commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`
+// gh follows the pages by $endCursor and pageInfo, running ghJQ on each.
+const ghQuery = `query($endCursor: String) { viewer { login }
+      search(query: "is:pr is:open author:@me sort:updated-desc", type: ISSUE, first: 50, after: $endCursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes { ... on PullRequest {
+          number title url isDraft updatedAt headRefName reviewDecision repository { nameWithOwner }
+          commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }`
 
 const ghJQ = `
       "\(.data.viewer.login)\u001fgh",
@@ -54,11 +57,13 @@ func (f Fetcher) Fetch(ctx context.Context) (List, error) {
 // GITHUB_TOKEN or GH_TOKEN (a tmux server keeps the one it started with) outranks the login gh keeps in the keyring:
 // when gh fails with one set, it gets a second try without them.
 func (f Fetcher) gh(ctx context.Context) (List, bool) {
-	out, err := f.runGh(ctx, "api", "graphql", "-f", "query="+ghQuery, "--jq", ghJQ)
+	out, err := f.runGh(ctx, "api", "graphql", "--paginate", "-f", "query="+ghQuery, "--jq", ghJQ)
 	if err != nil {
 		return List{}, false
 	}
-	return Parse(out)
+	// Every page starts with the header line: only the first stays.
+	header, rest, _ := strings.Cut(out, "\n")
+	return Parse(header + "\n" + strings.ReplaceAll("\n"+rest, "\n"+header+"\n", "\n"))
 }
 
 // runGh is gh with the second try without the tokens.
@@ -93,9 +98,26 @@ func (f Fetcher) viaSSHKey(ctx context.Context) (List, error) {
 	if m == nil {
 		return List{}, errors.New("no GitHub account found (sign in with: gh auth login)")
 	}
-	body, err := f.Get(ctx, "https://api.github.com/search/issues?q=is:pr+is:open+author:"+m[1]+"&sort=updated&per_page=20")
+	l := List{Login: m[1], Source: "ssh"}
+	// GitHub's search gives 100 a page and 1000 in all.
+	for page := 1; page <= 10; page++ {
+		prs, err := f.searchPage(ctx, m[1], page)
+		if err != nil {
+			return List{}, err
+		}
+		l.PRs = append(l.PRs, prs...)
+		if len(prs) < 100 {
+			break
+		}
+	}
+	return l, nil
+}
+
+// searchPage is one page of an account's public open pull requests.
+func (f Fetcher) searchPage(ctx context.Context, login string, page int) ([]PR, error) {
+	body, err := f.Get(ctx, "https://api.github.com/search/issues?q=is:pr+is:open+author:"+login+"&sort=updated&per_page=100&page="+strconv.Itoa(page))
 	if err != nil {
-		return List{}, err
+		return nil, err
 	}
 	var res struct {
 		Items []struct {
@@ -108,14 +130,14 @@ func (f Fetcher) viaSSHKey(ctx context.Context) (List, error) {
 		} `json:"items"`
 	}
 	if err := json.Unmarshal(body, &res); err != nil {
-		return List{}, err
+		return nil, err
 	}
-	l := List{Login: m[1], Source: "ssh"}
+	var prs []PR
 	for _, it := range res.Items {
 		_, repo, _ := strings.Cut(it.RepositoryURL, "/repos/")
-		l.PRs = append(l.PRs, PR{Repo: repo, Number: strconv.Itoa(it.Number), Title: it.Title, URL: it.HTMLURL, Draft: it.Draft, Updated: it.UpdatedAt})
+		prs = append(prs, PR{Repo: repo, Number: strconv.Itoa(it.Number), Title: it.Title, URL: it.HTMLURL, Draft: it.Draft, Updated: it.UpdatedAt})
 	}
-	return l, nil
+	return prs, nil
 }
 
 // runCommand returns stdout and stderr together: GitHub's SSH greeting comes on stderr, and gh's output only counts
